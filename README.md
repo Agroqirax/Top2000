@@ -87,7 +87,7 @@ to test the live screen, notifications and widgets outside of December.
 [GNU General Public License v3.0 or later](LICENSE).
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), except the
-full-screen icons and the TV banner, which were drawn for this app. Lyrics come
+app icon, the full-screen icons and the TV banner, which were drawn for this app. Lyrics come
 from [LRCLIB](https://lrclib.net) and [Unison](https://unison.betterlyrics.org) (ODbL); the app
 credits the source with each song. Release years come from the Dutch Wikipedia page
 [Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
