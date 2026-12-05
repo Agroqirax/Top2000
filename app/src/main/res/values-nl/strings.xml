@@ -154,7 +154,7 @@
     <string name="channel_new_list">Nieuwe lijst</string>
     <string name="channel_new_list_body">Als NPO een nieuwe Top 2000 publiceert</string>
     <string name="notify_soon_body">%1$s · rond %2$s</string>
-    <string name="notify_now_body">%1$s · begint nu</string>
+    <string name="notify_now_body">%1$s · begint ongeveer nu</string>
     <string name="notify_new_list_title">De Top 2000 van %1$d is uit</string>
     <string name="notify_new_list_body">Bekijk de lijst en markeer je favorieten.</string>
     <plurals name="notify_new_list_favorites">
@@ -164,7 +164,9 @@
     <string name="settings_notifications">Meldingen</string>
     <string name="settings_notify">Voor mijn favorieten</string>
     <string name="settings_notify_body">Een melding %1$d minuten voor de geplande start</string>
+    <string name="settings_notify_body_start">Een melding bij de geplande start</string>
     <string name="settings_lead_time">Hoe vroeg</string>
+    <string name="settings_lead_time_minutes">Minuten voor de geplande start</string>
     <string name="settings_notifications_blocked">Meldingen staan uit</string>
     <string name="settings_notifications_blocked_body">Sta meldingen voor deze app toe in de systeeminstellingen</string>
     <string name="settings_exact">Precieze timing</string>

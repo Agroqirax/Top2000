@@ -288,7 +288,9 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     }
     ListItem(
         onClick = { vm.setNotifyFavorites(!s.notifyFavorites) },
-        supportingContent = { Text(stringResource(R.string.settings_notify_body, s.leadMinutes)) },
+        supportingContent = {
+            Text(if (s.leadMinutes == 0) stringResource(R.string.settings_notify_body_start) else stringResource(R.string.settings_notify_body, s.leadMinutes))
+        },
         leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
         trailingContent = { Switch(checked = s.notifyFavorites, onCheckedChange = null) },
     ) { Text(stringResource(R.string.settings_notify)) }
@@ -296,9 +298,11 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     Choice(
         icon = R.drawable.ic_timer,
         title = stringResource(R.string.settings_lead_time),
-        options = listOf(5, 10, 15, 30).map { it to stringResource(R.string.duration_minutes, it) },
+        // Plain numbers: five "N min" buttons don't fit next to each other on a phone.
+        options = listOf(0, 5, 10, 15, 30).map { it to it.toString() },
         selected = s.leadMinutes,
         onSelect = vm::setLeadMinutes,
+        supporting = stringResource(R.string.settings_lead_time_minutes),
     )
     if (!canPost) {
         ListItem(

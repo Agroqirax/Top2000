@@ -170,7 +170,7 @@
     <string name="channel_new_list">New list</string>
     <string name="channel_new_list_body">When NPO publishes a new Top 2000</string>
     <string name="notify_soon_body">%1$s · around %2$s</string>
-    <string name="notify_now_body">%1$s · starting now</string>
+    <string name="notify_now_body">%1$s · starting about now</string>
     <string name="notify_new_list_title">The Top 2000 of %1$d is out</string>
     <string name="notify_new_list_body">See what\'s in it and mark your favourites.</string>
     <plurals name="notify_new_list_favorites">
@@ -180,7 +180,9 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notify">Before my favourites</string>
     <string name="settings_notify_body">A notification %1$d minutes before the planned start</string>
+    <string name="settings_notify_body_start">A notification at the planned start</string>
     <string name="settings_lead_time">How early</string>
+    <string name="settings_lead_time_minutes">Minutes before the planned start</string>
     <string name="settings_notifications_blocked">Notifications are turned off</string>
     <string name="settings_notifications_blocked_body">Allow notifications for this app in system settings</string>
     <string name="settings_exact">Exact timing</string>
