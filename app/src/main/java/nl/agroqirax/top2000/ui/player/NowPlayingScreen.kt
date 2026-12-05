@@ -168,7 +168,8 @@ private fun VisualRadioToggle(video: VisualRadioPlayer, actions: PlayerActions) 
 
 /**
  * Cover (or the visual radio), what's on, progress and the controls. When there's little height
- * (a phone in landscape), the cover moves beside the song info so it stays big enough to see.
+ * (a phone in landscape), the square cover moves beside the song info so it stays big enough to
+ * see. The visual radio is wide, so it stays on top with the info below it.
  */
 @Composable
 private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, modifier: Modifier) {
@@ -181,7 +182,8 @@ private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioP
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 16.dp),
         ) {
-            if (short) {
+            val videoOn = video.status != VisualRadioPlayer.Status.OFF
+            if (short && !videoOn) {
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Artwork(np, video, Modifier.weight(1f).fillMaxHeight())
                     StackedSongInfo(np, Modifier.weight(1f))

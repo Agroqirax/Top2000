@@ -17,8 +17,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +26,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -50,8 +52,8 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 
 /**
- * Visual radio in the Now Playing sheet: NPO Radio 2's studio cameras with the radio sound.
- * Fetched only when someone taps Watch, and never played in the background: closing the sheet or
+ * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
+ * Fetched only when someone taps Watch, and never played in the background: closing the player or
  * leaving the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
  */
 @Stable
@@ -123,7 +125,7 @@ class VisualRadioPlayer(
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
-        // The sheet shows it at phone width: 720p is plenty and saves data.
+        // 720p is plenty for a studio camera seen across the room, and saves data.
         val tracks = DefaultTrackSelector(context).apply {
             setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
         }
@@ -140,29 +142,32 @@ class VisualRadioPlayer(
     }
 }
 
+/** Keeps the visual radio playing while the screen is recreated, e.g. on rotation. */
+class VisualRadioViewModel(context: Context, container: AppContainer) : ViewModel() {
+    val video = VisualRadioPlayer(context, container, viewModelScope)
+
+    override fun onCleared() = video.stop()
+}
+
 /**
- * A visual radio player for the sheet. When the sheet closes or the app is paused while it plays,
- * [onHandOver] runs first (to switch to the audio stream: that can only reliably start while the
- * app is still on screen), then the video stops.
+ * The visual radio player, kept across rotations. When the app is left (paused) or this leaves
+ * the screen for good while it plays, [onHandOver] runs first (to switch to the audio stream:
+ * that can only reliably start while the app is still on screen), then the video stops. A
+ * rotation doesn't count as leaving: the video just carries on.
  */
 @Composable
 fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    val video = remember { VisualRadioPlayer(context, context.container, scope) }
+    val activity = LocalActivity.current
+    val video = viewModel { VisualRadioViewModel(context, context.container) }.video
     val handOver by rememberUpdatedState(onHandOver)
-    DisposableEffect(video) {
-        onDispose {
-            if (video.active) handOver()
-            video.stop()
-        }
+    fun leave() {
+        if (activity?.isChangingConfigurations == true) return
+        if (video.active) handOver()
+        video.stop()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        if (video.active) {
-            handOver()
-            video.stop()
-        }
-    }
+    DisposableEffect(video) { onDispose { leave() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (video.active) leave() }
     return video
 }
 
@@ -177,7 +182,7 @@ fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier) {
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        // A TextureView, unlike a SurfaceView, follows the rounded clip and the sheet's animations.
+        // A TextureView, unlike a SurfaceView, follows the rounded clip and the player's animations.
         video.player?.let { PlayerSurface(it, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
         when (video.status) {
             VisualRadioPlayer.Status.LOADING -> LoadingIndicator(color = Color.White)
