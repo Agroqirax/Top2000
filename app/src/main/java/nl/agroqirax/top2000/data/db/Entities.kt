@@ -96,6 +96,7 @@ data class TimelineRow(
     val title: String,
     val coverUrl: String?,
     @ColumnInfo(name = "isFavorite") val isFavorite: Boolean,
+    val releaseYear: Int?,
 )
 
 data class HistoryPoint(val year: Int, val position: Int, val plannedTime: Long?)

@@ -132,7 +132,7 @@
     <string name="settings_time_travel_on">De app denkt dat het %1$s is</string>
     <string name="settings_time_travel_reset">Echte tijd</string>
     <string name="settings_about">Over</string>
-    <string name="settings_about_body">Vrije en open-source software (GPL-3.0). Onofficiële app, niet verbonden aan NPO of NPO Radio 2. Lijstgegevens © NPO Radio 2.</string>
+    <string name="settings_about_body">Vrije en open-source software (GPL-3.0). Onofficiële app, niet verbonden aan NPO of NPO Radio 2. Lijstgegevens © NPO Radio 2. Jaren van uitgave van Wikipedia (CC BY-SA 4.0).</string>
 
     <string name="action_listen_live">Luister live</string>
     <string name="action_pause">Pauzeren</string>
@@ -280,4 +280,12 @@
     <string name="lyrics_follow">Meelezen</string>
     <string name="lyrics_from">Songtekst van</string>
     <string name="lyrics_by">door</string>
+    <string name="song_released">Uitgebracht in %1$d</string>
+    <string name="stats_decades">Decennia</string>
+    <string name="stats_average_year">Gemiddeld jaar van uitgave %1$d</string>
+    <string name="stats_years_known">jaar bekend voor %1$d van %2$d nummers</string>
+    <string name="stats_oldest">Oudste nummer</string>
+    <string name="stats_newest">Nieuwste nummer</string>
+    <string name="decade_20th">jaren \'%2$02d</string>
+    <string name="decade_21st">jaren %1$d</string>
 </resources>

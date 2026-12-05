@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.data.db.ArtistCount
 import nl.agroqirax.top2000.data.db.TimelineRow
+import kotlin.math.roundToInt
 
 /** A song with a number to show next to it (places moved, editions, …). */
 data class StatRow(val row: TimelineRow, val value: Int)
@@ -25,6 +26,18 @@ data class EditionSummary(
     val fallers: Int,
     val unchanged: Int,
     val dropouts: Int,
+)
+
+/** When the songs in one edition were released (years from Wikipedia, bundled with the app). */
+data class DecadeStats(
+    /** Songs per decade (1960, 1970, …), oldest first, empty decades included. */
+    val decades: List<Pair<Int, Int>>,
+    /** Songs with a known year; new songs only get one when the bundled data is rebuilt. */
+    val dated: Int,
+    val total: Int,
+    val averageYear: Int,
+    val oldest: TimelineRow,
+    val newest: TimelineRow,
 )
 
 data class StatsState(
@@ -41,6 +54,7 @@ data class StatsState(
     val topArtists: List<ArtistCount> = emptyList(),
     /** Songs in every edition so far. */
     val everPresent: List<TimelineRow> = emptyList(),
+    val decades: DecadeStats? = null,
     val totalEditions: Int = 0,
     val loading: Boolean = true,
 )
@@ -98,6 +112,7 @@ class StatsViewModel(container: AppContainer) : ViewModel() {
                 // Only meaningful for the newest edition: counts include all editions.
                 everPresent = if (year == all.firstOrNull()) rows.filter { countByTrack[it.trackId] == editionsUpToYear } else emptyList(),
                 totalEditions = editionsUpToYear,
+                decades = decadeStats(rows),
                 loading = false,
             )
         }
@@ -105,6 +120,22 @@ class StatsViewModel(container: AppContainer) : ViewModel() {
 
     fun selectYear(year: Int) {
         chosenYear.value = year
+    }
+
+    private fun decadeStats(rows: List<TimelineRow>): DecadeStats? {
+        val dated = rows.filter { it.releaseYear != null }
+        if (dated.isEmpty()) return null
+        val counts = dated.groupingBy { it.releaseYear!! / 10 * 10 }.eachCount()
+        // The best-placed song breaks ties: several songs share the newest year.
+        val byPosition = compareBy<TimelineRow> { it.position }
+        return DecadeStats(
+            decades = (counts.keys.min()..counts.keys.max() step 10).map { it to (counts[it] ?: 0) },
+            dated = dated.size,
+            total = rows.size,
+            averageYear = dated.map { it.releaseYear!! }.average().roundToInt(),
+            oldest = dated.minWith(compareBy<TimelineRow> { it.releaseYear }.then(byPosition)),
+            newest = dated.minWith(compareByDescending<TimelineRow> { it.releaseYear }.then(byPosition)),
+        )
     }
 
     private companion object {

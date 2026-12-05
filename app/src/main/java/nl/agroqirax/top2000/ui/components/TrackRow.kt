@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.data.db.TimelineRow
 
-/** One song in a chart list: position, cover, title/artist, movement, time and favourite toggle. */
+/** One song in a chart list: position, cover, title/artist/year, movement, time and favourite toggle. */
 @Composable
 fun TrackRow(
     row: TimelineRow,
@@ -71,6 +71,14 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                row.releaseYear?.let { year ->
+                    Text(
+                        "· $year",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         if (showTime && row.plannedTime != null) {

@@ -145,7 +145,7 @@
     <string name="settings_time_travel_on">The app thinks it is %1$s</string>
     <string name="settings_time_travel_reset">Real time</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2.</string>
+    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2. Release years from Wikipedia (CC BY-SA 4.0).</string>
 
     <!-- Player -->
     <string name="station_name" translatable="false">NPO Radio 2</string>
@@ -297,4 +297,12 @@
     <string name="lyrics_follow">Follow along</string>
     <string name="lyrics_from">Lyrics from</string>
     <string name="lyrics_by">by</string>
+    <string name="song_released">Released in %1$d</string>
+    <string name="stats_decades">Decades</string>
+    <string name="stats_average_year">Average release year %1$d</string>
+    <string name="stats_years_known">year known for %1$d of %2$d songs</string>
+    <string name="stats_oldest">Oldest song</string>
+    <string name="stats_newest">Newest song</string>
+    <string name="decade_20th">%1$ds</string>
+    <string name="decade_21st">%1$ds</string>
 </resources>

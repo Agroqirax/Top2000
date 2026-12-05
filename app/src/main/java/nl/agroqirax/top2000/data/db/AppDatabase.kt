@@ -111,7 +111,7 @@ interface ChartDao {
     @Query(
         """
         SELECT c.year, c.position, c.trackId, c.plannedTime, c.previousPosition, c.isReentry,
-               t.artist, t.title, t.coverUrl,
+               t.artist, t.title, t.coverUrl, t.releaseYear,
                EXISTS(SELECT 1 FROM favorite f WHERE f.trackId = c.trackId) AS isFavorite
         FROM chart_entry c JOIN track t ON t.id = c.trackId
         WHERE c.year = :year
@@ -201,7 +201,7 @@ interface FavoriteDao {
         """
         SELECT :year AS year, COALESCE(c.position, 0) AS position, t.id AS trackId, c.plannedTime AS plannedTime,
                c.previousPosition AS previousPosition, COALESCE(c.isReentry, 0) AS isReentry,
-               t.artist AS artist, t.title AS title, t.coverUrl AS coverUrl, 1 AS isFavorite
+               t.artist AS artist, t.title AS title, t.coverUrl AS coverUrl, t.releaseYear AS releaseYear, 1 AS isFavorite
         FROM favorite f JOIN track t ON t.id = f.trackId
         LEFT JOIN chart_entry c ON c.trackId = f.trackId AND c.year = :year
         ORDER BY c.position IS NULL, c.position, t.artist

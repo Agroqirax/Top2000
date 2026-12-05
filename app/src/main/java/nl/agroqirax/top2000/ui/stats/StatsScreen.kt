@@ -2,6 +2,12 @@ package nl.agroqirax.top2000.ui.stats
 
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -98,6 +104,7 @@ fun StatsScreen(
                     )
                 }
             }
+            state.decades?.let { d -> item { DecadesCard(d, onOpenSong) } }
             if (state.risers.isNotEmpty()) item {
                 SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, showDelta = true)
             }
@@ -182,28 +189,102 @@ private fun SummaryCard(title: String, tiles: List<Pair<Int, Int>>) {
 private fun SongListCard(title: String, rows: List<TimelineRow>, onOpenSong: (String) -> Unit, showDelta: Boolean = false) {
     StatCard(title) {
         rows.forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    row.position.toString(),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 44.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                CoverImage(row.coverUrl, 40.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(row.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (showDelta) {
-                    DeltaChip(row.position, row.previousPosition, row.isReentry, Modifier.padding(start = 8.dp))
-                }
+            SongLine(row, onOpenSong) {
+                if (showDelta) DeltaChip(row.position, row.previousPosition, row.isReentry, Modifier.padding(start = 8.dp))
             }
         }
     }
 }
+
+/** Position, cover, title and artist; [trailing] goes at the end. */
+@Composable
+private fun SongLine(row: TimelineRow, onOpenSong: (String) -> Unit, trailing: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            row.position.toString(),
+            style = MaterialTheme.typography.titleMedium.tabular(),
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 44.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        CoverImage(row.coverUrl, 40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing()
+    }
+}
+
+/** Songs per decade as bars, the average year, and the oldest and newest song. */
+@Composable
+private fun DecadesCard(d: DecadeStats, onOpenSong: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    StatCard(stringResource(R.string.stats_decades)) {
+        Text(
+            stringResource(R.string.stats_average_year, d.averageYear) +
+                if (d.dated < d.total) " · " + stringResource(R.string.stats_years_known, d.dated, d.total) else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        val max = d.decades.maxOf { it.second }.coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            d.decades.forEach { (decade, count) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        decadeLabel(decade),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.width(76.dp),
+                    )
+                    Box(Modifier.weight(1f).height(16.dp)) {
+                        if (count > 0) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(count.toFloat() / max)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(colors.primary),
+                            )
+                        }
+                    }
+                    Text(
+                        count.toString(),
+                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.widthIn(min = 40.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        listOf(R.string.stats_oldest to d.oldest, R.string.stats_newest to d.newest).forEach { (label, row) ->
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            SongLine(row, onOpenSong) {
+                Text(
+                    row.releaseYear.toString(),
+                    style = MaterialTheme.typography.titleMedium.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** "1960s"; in Dutch "jaren '60", but "jaren 2020" so it can't be mistaken for the 1920s. */
+@Composable
+private fun decadeLabel(decade: Int): String =
+    if (decade < 2000) stringResource(R.string.decade_20th, decade, decade % 100) else stringResource(R.string.decade_21st, decade)

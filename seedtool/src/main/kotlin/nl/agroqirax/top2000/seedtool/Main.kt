@@ -8,6 +8,7 @@ import nl.agroqirax.top2000.core.identity.TrackMerger
 import nl.agroqirax.top2000.core.npo.ChartResponse
 import nl.agroqirax.top2000.core.npo.EditionSlugs
 import nl.agroqirax.top2000.core.npo.NpoJson
+import nl.agroqirax.top2000.core.seed.ReleaseYears
 import nl.agroqirax.top2000.core.seed.Seed
 import nl.agroqirax.top2000.core.seed.SeedEdition
 import nl.agroqirax.top2000.core.seed.SeedTrack
@@ -26,8 +27,9 @@ import java.util.zip.GZIPOutputStream
 /**
  * Builds the bundled seed from all finished Top 2000 editions.
  *
- * Every NPO response is cached in `seedtool/cache/` and network requests are spaced at least
- * [REQUEST_INTERVAL_MS] apart, so re-running the tool is free and NPO sees ~28 requests once.
+ * Every response is cached in `seedtool/cache/` and network requests are spaced at least
+ * [REQUEST_INTERVAL_MS] apart, so re-running the tool is free: NPO sees ~28 requests once, and
+ * Wikipedia one (release years, see [ReleaseYears]).
  *
  * Usage: ./gradlew :seedtool:run [--args="--include-current"]
  */
@@ -103,8 +105,22 @@ fun main(args: Array<String>) {
             )
         }
     }
+    // Release years: NPO's charts have none. One request to Wikipedia's table of every song,
+    // matched by placement (see ReleaseYears).
+    val (releaseYears, revision) = ReleaseYears.fromApiResponse(cached("wikipedia/lijst-van-radio-2-top-2000s.json", ReleaseYears.API_URL))
+    val placements = HashMap<String, MutableList<Pair<Int, Int>>>()
+    canonicalByYear.forEach { (year, ids) ->
+        ids.forEachIndexed { i, id -> placements.getOrPut(id) { mutableListOf() } += year to i + 1 }
+    }
+    val ambiguous = placements.filterValues(releaseYears::isAmbiguous).keys
+    if (ambiguous.isNotEmpty()) problems += "${ambiguous.size} songs match more than one Wikipedia row (majority used): ${ambiguous.take(5)}"
+    val missingEditions = canonicalByYear.keys - releaseYears.editions.toSet()
+    if (missingEditions.isNotEmpty()) problems += "Wikipedia has no column yet for $missingEditions (rebuild once it does)"
+
     val npoIds = index.npoIdsByCanonical()
-    val trackList = tracks.values.map { it.copy(npoIds = npoIds[it.id].orEmpty().sorted()) }
+    val trackList = tracks.values.map {
+        it.copy(npoIds = npoIds[it.id].orEmpty().sorted(), releaseYear = releaseYears.yearFor(placements[it.id].orEmpty()))
+    }
     val trackIndex = trackList.withIndex().associate { (i, t) -> t.id to i }
 
     val seedEditions = editions.map { (year, chart) ->
@@ -120,8 +136,12 @@ fun main(args: Array<String>) {
         )
     }
 
+    // The build date, or one more than the bundled version when rebuilt on the same day: the app
+    // only re-imports when the number goes up.
+    val versionFile = File(output.parentFile, "version.txt")
+    val previousVersion = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
     val seed = Seed(
-        version = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE).toInt(),
+        version = maxOf(LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE).toInt(), previousVersion + 1),
         generatedAt = Instant.now().toString(),
         editions = seedEditions,
         tracks = trackList,
@@ -129,7 +149,7 @@ fun main(args: Array<String>) {
     output.parentFile.mkdirs()
     GZIPOutputStream(output.outputStream()).bufferedWriter().use { it.write(NpoJson.encodeToString(seed)) }
     // Tiny companion file so the app can skip decoding the seed when it is already imported.
-    File(output.parentFile, "version.txt").writeText(seed.version.toString())
+    versionFile.writeText(seed.version.toString())
 
     // Sanity report
     val perEdition = seedEditions.map { e -> e.tracks.size - e.tracks.toSet().size }
@@ -138,6 +158,10 @@ fun main(args: Array<String>) {
     val bohemianCount = bohemian?.let { b -> seedEditions.count { e -> trackIndex.getValue(b.id) in e.tracks } }
     println()
     println("Tracks: ${trackList.size} (with >1 NPO id: ${trackList.count { it.npoIds.size > 1 }})")
+    println(
+        "Release years: ${trackList.count { it.releaseYear != null }} of ${trackList.size} songs " +
+            "(Wikipedia \"${ReleaseYears.PAGE}\", revision $revision, CC BY-SA 4.0)",
+    )
     println("Editions with schedule: ${seedEditions.filter { it.plannedStart != null }.map { it.year }}")
     println("Bohemian Rhapsody appears in $bohemianCount of ${seedEditions.size} editions")
     println("Wrote ${output.path} (${output.length() / 1024} KiB, seed version ${seed.version})")

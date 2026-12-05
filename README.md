@@ -14,7 +14,7 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 - **Favourites**: get a notification shortly before a favourite is played. Import favourites
   from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
   spreadsheet) or paste a list.
-- **Songs and artists**: position over the years, best/worst/average, streaks, the story behind
+- **Songs and artists**: release year, position over the years, best/worst/average, streaks, the story behind
   the song from nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
   apps.
 - **Visual radio**: watch the NPO Radio 2 studio in the Now Playing sheet.
@@ -22,7 +22,7 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
   songs; tap the line being sung to fine-tune.
 - **Compare** up to five songs in one chart.
 - **Statistics** per edition: risers and fallers, new songs and re-entries, drop-outs, the
-  artists with the most songs, and songs that were in every edition.
+  artists with the most songs, songs that were in every edition, and songs per decade.
 - **Quick Settings tile** and **widgets** for now playing and a countdown to a song.
 - **Material You** (M3 Expressive) design for phones and tablets. Colours come from your
   wallpaper, NPO red, or the cover of the song on air.
@@ -64,8 +64,9 @@ The project has three modules:
   merging across editions, schedule prediction, CSV import and song matching, and deep-link
   parsing.
 - `seedtool`: a command-line tool that builds `app/src/main/assets/seed/seed.json.gz` from all
-  finished editions. Run it with `./gradlew :seedtool:run` once a year after the broadcast. It
-  asks NPO for one edition per second and caches responses in `seedtool/cache/`.
+  finished editions. Run it with `./gradlew :seedtool:run` once a year after the broadcast, once
+  Wikipedia's list has the new edition (for the release years). It asks NPO for one edition per
+  second, makes one request to Wikipedia, and caches responses in `seedtool/cache/`.
 - `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
 
 Debug builds have a *time travel* setting that replays the 2025 broadcast as if it were live,
@@ -77,4 +78,7 @@ to test the live screen, notifications and widgets outside of December.
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0). Lyrics come
 from [LRCLIB](https://lrclib.net) and [Unison](https://unison.betterlyrics.org) (ODbL); the app
-credits the source with each song.
+credits the source with each song. Release years come from the Dutch Wikipedia page
+[Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)); they are bundled with the app,
+which never contacts Wikipedia itself.

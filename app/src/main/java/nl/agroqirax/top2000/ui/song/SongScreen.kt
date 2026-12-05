@@ -134,6 +134,13 @@ fun SongScreen(
                             )
                             AppIcon(R.drawable.ic_person, null, Modifier.padding(start = 6.dp).size(18.dp))
                         }
+                        track.releaseYear?.let { year ->
+                            Text(
+                                stringResource(R.string.song_released, year),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 item { ThisEditionCard(state) }
