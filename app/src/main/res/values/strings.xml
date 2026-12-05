@@ -331,4 +331,18 @@
     <string name="living_room_open">Living-room mode</string>
     <string name="living_room_exit">Leave living-room mode</string>
     <string name="living_room_next">Next</string>
+    <!-- Hidden debug options and time travel -->
+    <plurals name="settings_debug_steps">
+        <item quantity="one">%d more tap to show the debug options</item>
+        <item quantity="other">%d more taps to show the debug options</item>
+    </plurals>
+    <string name="settings_debug_shown">The debug options are now shown in Settings</string>
+    <string name="settings_debug_already">The debug options are already shown</string>
+    <string name="settings_debug_hide">Hide debug options</string>
+    <string name="settings_debug_hide_body">Also turns time travel off</string>
+    <string name="time_travel_body">The app acts as if it\'s this moment (Dutch time), and the clock keeps running from there.</string>
+    <string name="time_travel_set">Travel</string>
+    <string name="time_travel_preset_before">Before 2025</string>
+    <string name="time_travel_preset_live">During 2025</string>
+    <string name="action_cancel">Cancel</string>
 </resources>

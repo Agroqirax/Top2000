@@ -65,6 +65,7 @@ class SettingsRepository(private val context: Context) {
         val lastSync = longPreferencesKey("last_sync")
         val lastScrape = longPreferencesKey("last_scrape")
         val lyricsOffset = longPreferencesKey("lyrics_offset_ms")
+        val debugUnlocked = booleanPreferencesKey("debug_unlocked")
     }
 
     private val defaultColorSource =
@@ -98,6 +99,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun askedNotificationPermission(): Boolean = context.dataStore.data.first()[Keys.askedNotificationPermission] ?: false
     suspend fun setAskedNotificationPermission() = edit { it[Keys.askedNotificationPermission] = true }
     suspend fun setTimeTravelOffset(value: Long) = edit { it[Keys.timeTravelOffset] = value }
+
+    /** Whether the debug options show in Settings (revealed by tapping About a few times). */
+    val debugUnlocked: Flow<Boolean> = context.dataStore.data.map { it[Keys.debugUnlocked] ?: false }.distinctUntilChanged()
+    suspend fun setDebugUnlocked(value: Boolean) = edit { it[Keys.debugUnlocked] = value }
 
     /**
      * Milliseconds between NPO's ICY title change and the song really starting, as learned from

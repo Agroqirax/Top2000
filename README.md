@@ -79,8 +79,9 @@ The project has three modules:
   second, makes one request to Wikipedia, and caches responses in `seedtool/cache/`.
 - `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
 
-Debug builds have a *time travel* setting that replays the 2025 broadcast as if it were live,
-to test the live screen, notifications and widgets outside of December.
+Debug builds have hidden debug options: tap *About* in Settings seven times to show them. They
+include *time travel*, which makes the app act as if it's a moment you pick (e.g. during the 2025
+broadcast) to test the live screen, notifications and widgets outside of December.
 
 ## License
 

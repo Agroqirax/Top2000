@@ -2,6 +2,8 @@ package nl.agroqirax.top2000.ui.settings
 
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
+import android.widget.Toast
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.pm.verify.domain.DomainVerificationManager
 import android.content.pm.verify.domain.DomainVerificationUserState
 import android.os.Build
@@ -20,11 +22,9 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -107,6 +107,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         prefs.setTimeTravelOffset(offset)
     }
 
+    val debugUnlocked = prefs.debugUnlocked
+
+    fun setDebugUnlocked(value: Boolean) = launch {
+        prefs.setDebugUnlocked(value)
+        // Hidden options shouldn't keep changing the app: hiding them returns to real time.
+        if (!value) prefs.setTimeTravelOffset(0L)
+    }
+
     fun checkNow() {
         if (syncing.value) return
         launch {
@@ -121,12 +129,19 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+/** Taps on About that show the debug options. */
+private const val DEBUG_TAPS = 7
+
 @Composable
 fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: SettingsViewModel = viewModel { SettingsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state.settings
+    val debugUnlocked by vm.debugUnlocked.collectAsStateWithLifecycle(false)
+    var timeTravelOpen by remember { mutableStateOf(false) }
+    var aboutTaps by remember { mutableIntStateOf(0) }
+    var toast by remember { mutableStateOf<Toast?>(null) }
 
     Scaffold(
         topBar = {
@@ -237,9 +252,10 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 ) { Text(stringResource(R.string.settings_editions, state.editions.size)) }
             }
 
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.DEBUG && debugUnlocked) {
                 SectionTitle(stringResource(R.string.settings_debug))
                 ListItem(
+                    onClick = { timeTravelOpen = true },
                     supportingContent = {
                         Text(
                             if (s.timeTravelOffset == 0L) stringResource(R.string.settings_time_travel_off)
@@ -256,18 +272,43 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                     onClick = vm::notifyNextNow,
                     leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
                 ) { Text(stringResource(R.string.settings_debug_alert)) }
-                Row(
-                    Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(onClick = { vm.timeTravel(LocalDateTime.of(2025, 12, 24, 20, 0)) }) { Text("24-12-2025") }
-                    OutlinedButton(onClick = { vm.timeTravel(LocalDateTime.of(2025, 12, 27, 13, 55)) }) { Text("27-12-2025") }
-                    TextButton(onClick = { vm.timeTravel(null) }) { Text(stringResource(R.string.settings_time_travel_reset)) }
+                ListItem(
+                    onClick = { vm.setDebugUnlocked(false) },
+                    supportingContent = { Text(stringResource(R.string.settings_debug_hide_body)) },
+                    leadingContent = { AppIcon(R.drawable.ic_close, null) },
+                ) { Text(stringResource(R.string.settings_debug_hide)) }
+                if (timeTravelOpen) {
+                    TimeTravelDialog(
+                        offsetSeconds = s.timeTravelOffset,
+                        onSet = { vm.timeTravel(it); timeTravelOpen = false },
+                        onOff = { vm.timeTravel(null); timeTravelOpen = false },
+                        onDismiss = { timeTravelOpen = false },
+                    )
                 }
             }
 
             SectionTitle(stringResource(R.string.settings_about))
             ListItem(
+                // Like Android's developer options: tapping the version a few times shows the debug options.
+                onClick = {
+                    if (!BuildConfig.DEBUG) return@ListItem
+                    toast?.cancel()
+                    if (debugUnlocked) {
+                        toast = Toast.makeText(context, R.string.settings_debug_already, Toast.LENGTH_SHORT).also { it.show() }
+                        return@ListItem
+                    }
+                    aboutTaps++
+                    val left = DEBUG_TAPS - aboutTaps
+                    toast = when {
+                        left <= 0 -> {
+                            vm.setDebugUnlocked(true)
+                            Toast.makeText(context, R.string.settings_debug_shown, Toast.LENGTH_SHORT)
+                        }
+                        left <= 4 -> Toast.makeText(context, context.resources.getQuantityString(R.plurals.settings_debug_steps, left, left), Toast.LENGTH_SHORT)
+                        else -> null
+                    }
+                    toast?.show()
+                },
                 supportingContent = { Text(stringResource(R.string.settings_about_body)) },
                 leadingContent = { AppIcon(R.drawable.ic_info, null) },
             ) { Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME) }

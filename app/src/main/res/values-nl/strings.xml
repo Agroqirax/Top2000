@@ -314,4 +314,18 @@
     <string name="living_room_open">Woonkamermodus</string>
     <string name="living_room_exit">Woonkamermodus verlaten</string>
     <string name="living_room_next">Hierna</string>
+    <!-- Verborgen debugopties en tijdreizen -->
+    <plurals name="settings_debug_steps">
+        <item quantity="one">Nog %d keer tikken voor de debugopties</item>
+        <item quantity="other">Nog %d keer tikken voor de debugopties</item>
+    </plurals>
+    <string name="settings_debug_shown">De debugopties staan nu in Instellingen</string>
+    <string name="settings_debug_already">De debugopties staan al aan</string>
+    <string name="settings_debug_hide">Debugopties verbergen</string>
+    <string name="settings_debug_hide_body">Zet ook tijdreizen uit</string>
+    <string name="time_travel_body">De app doet alsof het dit moment is (Nederlandse tijd) en de klok loopt vanaf daar gewoon door.</string>
+    <string name="time_travel_set">Reizen</string>
+    <string name="time_travel_preset_before">Voor 2025</string>
+    <string name="time_travel_preset_live">Tijdens 2025</string>
+    <string name="action_cancel">Annuleren</string>
 </resources>
