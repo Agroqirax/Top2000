@@ -88,7 +88,8 @@ import nl.agroqirax.top2000.ui.stats.StatsScreen
 sealed interface LaunchRequest {
     data class Song(val trackId: String) : LaunchRequest
     data object List : LaunchRequest
-    data class Link(val link: DeepLink) : LaunchRequest
+    /** A tapped nporadio2.nl [url]; [startedApp] when the app was opened just for it. */
+    data class Link(val link: DeepLink, val url: String, val startedApp: Boolean) : LaunchRequest
 }
 
 private enum class Tab(val route: NavKey, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
@@ -110,7 +111,12 @@ private fun NavBackStack<NavKey>.selectTab(tab: Tab) {
 }
 
 @Composable
-fun AppNav(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = {}) {
+fun AppNav(
+    launchRequest: LaunchRequest? = null,
+    onLaunchHandled: () -> Unit = {},
+    /** A link the app claims but can't show: it should go to the browser. */
+    onLinkNotInApp: (LaunchRequest.Link) -> Unit = {},
+) {
     val context = LocalContext.current
     val ready by context.container.ready.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(LiveRoute)
@@ -145,6 +151,16 @@ fun AppNav(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = {
                     context.container.db.tracks().artistForSlug(link.slug)?.let { ArtistRoute(it) }
                         ?: SearchRoute(DeepLinks.slugWords(link.slug)),
                 )
+                // Every song on Radio 2 has such a page: ones never in the Top 2000 go to the browser.
+                is DeepLink.NpoSong -> {
+                    val trackId = context.container.db.tracks().trackIdForNpoId(link.npoId)
+                    if (trackId == null) {
+                        onLinkNotInApp(launchRequest)
+                        onLaunchHandled()
+                        return@LaunchedEffect
+                    }
+                    push(SongRoute(trackId))
+                }
             }
         }
         nowPlayingOpen = false

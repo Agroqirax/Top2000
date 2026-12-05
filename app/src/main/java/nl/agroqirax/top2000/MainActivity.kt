@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000
 
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -8,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) handle(intent, startedApp = true)
         val settingsFlow = container.settings.settings
         val coverFlow = container.nowPlaying.state.map { it.coverUrl }.distinctUntilChanged()
         setContent {
@@ -39,7 +42,13 @@ class MainActivity : ComponentActivity() {
                 // "Song" colours follow the cover of whatever is on air.
                 val seed = if (s.colorSource == ColorSource.SONG) rememberCoverSeed(cover) else null
                 CompositionLocalProvider(LocalSongSeed provides seed) {
-                    Top2000Theme(s) { AppNav(request, onLaunchHandled = { launchRequest.value = null }) }
+                    Top2000Theme(s) {
+                        AppNav(
+                            request,
+                            onLaunchHandled = { launchRequest.value = null },
+                            onLinkNotInApp = { openInBrowser(it.url, it.startedApp) },
+                        )
+                    }
                 }
             }
         }
@@ -47,7 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handle(intent)
+        handle(intent, startedApp = false)
     }
 
     override fun onStart() {
@@ -60,15 +69,38 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun handle(intent: Intent?) {
+    private fun handle(intent: Intent?, startedApp: Boolean) {
         when (intent?.action) {
             ACTION_SONG -> intent.getStringExtra(EXTRA_TRACK_ID)?.let { launchRequest.value = LaunchRequest.Song(it) }
             ACTION_LIST -> launchRequest.value = LaunchRequest.List
             ACTION_LISTEN -> container.player.play()
             Intent.ACTION_VIEW -> intent.data?.let { uri ->
-                DeepLinks.parse(uri.host, uri.path)?.let { launchRequest.value = LaunchRequest.Link(it) }
+                val link = DeepLinks.parse(uri.host, uri.path)
+                if (link != null) launchRequest.value = LaunchRequest.Link(link, uri.toString(), startedApp)
+                else openInBrowser(uri.toString(), startedApp)
             }
         }
+    }
+
+    /**
+     * Opens [url], a link the app claims but can't show, in the browser. A plain link would come
+     * straight back here, so a bare "https://" link picks the app: only browsers open any website.
+     * When the app was opened just for the link it closes again, back to where it was tapped.
+     */
+    private fun openInBrowser(url: String, startedApp: Boolean) {
+        val view = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        val inBrowser = Intent(view).apply {
+            selector = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        try {
+            startActivity(inBrowser)
+        } catch (_: ActivityNotFoundException) {
+            // No browser: offer whatever else opens it, except this app.
+            val others = Intent.createChooser(view, null)
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
+            runCatching { startActivity(others) }
+        }
+        if (startedApp) finish()
     }
 
     companion object {

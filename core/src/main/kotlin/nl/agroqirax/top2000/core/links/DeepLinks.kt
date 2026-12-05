@@ -13,21 +13,32 @@ sealed interface DeepLink {
 
     /** `/top2000/statistieken/populaire-artiesten/{artist}/{year}`: the artist part of song slugs. */
     data class Artist(val slug: String) : DeepLink
+
+    /**
+     * `/muziek/nummers/{id}/{title}`: NPO's page for any song Radio 2 plays, by its NPO id. Only
+     * songs that were in a Top 2000 are in the app.
+     */
+    data class NpoSong(val npoId: String) : DeepLink
 }
 
 /**
- * Maps nporadio2.nl URLs to app screens. The manifest only claims the paths handled here; every
- * path under a claimed prefix maps to *some* screen, so a link the app was given never has to
- * be bounced back to a browser (which would just offer the app again).
+ * Maps nporadio2.nl URLs to app screens. The manifest only claims the paths handled here. Every
+ * path under `/top2000/` maps to *some* screen. Song pages (`/muziek/nummers/`) exist for every
+ * song on Radio 2, so the app hands songs it doesn't know, and malformed links, back to the
+ * browser.
  */
 object DeepLinks {
     val HOSTS = setOf("www.nporadio2.nl", "nporadio2.nl")
 
     private val slugPart = Regex("[a-z0-9][a-z0-9-]*")
+    private val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
     fun parse(host: String?, path: String?): DeepLink? {
         if (host?.lowercase() !in HOSTS || path == null) return null
         val s = path.lowercase().trim('/').split('/').filter { it.isNotEmpty() }
+        if (s.getOrNull(0) == "muziek" && s.getOrNull(1) == "nummers") {
+            return s.getOrNull(2)?.takeIf(uuid::matches)?.let { DeepLink.NpoSong(it) }
+        }
         if (s.firstOrNull() != "top2000") return null
         if (s.size == 1) return DeepLink.List
         if (s[1] != "statistieken") return null

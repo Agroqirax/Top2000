@@ -233,7 +233,7 @@
 
     <!-- Links -->
     <string name="settings_links">nporadio2.nl links</string>
-    <string name="settings_links_on">Top 2000 pages on nporadio2.nl open in this app</string>
+    <string name="settings_links_on">Top 2000 and song pages on nporadio2.nl open in this app</string>
     <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by default\"</string>
     <string name="preview_play">Play preview</string>
     <string name="preview_pause">Pause preview</string>

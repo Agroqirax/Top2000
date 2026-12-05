@@ -27,8 +27,9 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 - **Material You** (M3 Expressive) design for phones and tablets. Colours come from your
   wallpaper, NPO red, or the cover of the song on air.
 - **English and Dutch**.
-- **Links**: Top 2000 statistics pages on nporadio2.nl can open in the app (on Android 12+,
-  enable this under *Settings → nporadio2.nl links*).
+- **Links**: Top 2000 statistics pages and song pages on nporadio2.nl can open in the app
+  (on Android 12+, enable this under *Settings → nporadio2.nl links*). Songs that were never
+  in the Top 2000 go on to the browser.
 
 ## Privacy and network use
 

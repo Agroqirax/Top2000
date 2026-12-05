@@ -28,11 +28,25 @@ class DeepLinksTest {
     }
 
     @Test
+    fun songPages() {
+        // A chart entry's detailUrl.
+        val bohemian = DeepLink.NpoSong("0f4a6491-8557-451b-80cb-1f3a67978bbe")
+        assertEquals(bohemian, parse("/muziek/nummers/0f4a6491-8557-451b-80cb-1f3a67978bbe/bohemian-rhapsody"))
+        assertEquals(bohemian, parse("/muziek/nummers/0F4A6491-8557-451B-80CB-1F3A67978BBE/", host = "nporadio2.nl"))
+        assertEquals(bohemian, parse("/muziek/nummers/0f4a6491-8557-451b-80cb-1f3a67978bbe"))
+        // Claimed, but not a song: the app hands these back to the browser.
+        assertNull(parse("/muziek/nummers/"))
+        assertNull(parse("/muziek/nummers/bohemian-rhapsody"))
+        assertNull(parse("/muziek/nummers/0f4a6491-8557-451b-80cb/bohemian-rhapsody"))
+    }
+
+    @Test
     fun everythingElseIsLeftToTheBrowser() {
         assertNull(parse("/top2000/veelgestelde-vragen"))
         assertNull(parse("/top2000/statistieken/locaties/hilversum/Noord-Holland/2025"))
         assertNull(parse("/top2000/statistieken/leeftijden/0-15"))
         assertNull(parse("/nieuws/top2000/9ede0497/pubquiz"))
+        assertNull(parse("/muziek/artiesten/queen"))
         assertNull(parse("/top2000", host = "evil.example"))
     }
 

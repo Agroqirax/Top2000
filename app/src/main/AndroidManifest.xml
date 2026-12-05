@@ -39,7 +39,7 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
             <!--
-                Top 2000 pages on nporadio2.nl the app can show (see core DeepLinks). Not verified
+                Top 2000 and song pages on nporadio2.nl the app can show (see core DeepLinks). Not verified
                 (NPO's site can't vouch for us), so users opt in under "Open by default". Only these
                 paths: everything else on the site keeps opening in the browser.
             -->
@@ -59,6 +59,8 @@
                 <data android:pathPrefix="/top2000/statistieken/door-de-jaren-heen/" />
                 <data android:pathPrefix="/top2000/statistieken/populaire-artiesten/" />
                 <data android:pathPrefix="/top2000/statistieken/stijgers-en-dalers/" />
+                <!-- Any song on Radio 2: those never in the Top 2000 are handed back to the browser. -->
+                <data android:pathPrefix="/muziek/nummers/" />
             </intent-filter>
         </activity>
 
