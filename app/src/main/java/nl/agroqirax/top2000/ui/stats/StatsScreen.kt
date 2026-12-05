@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.stats
 
+import androidx.annotation.StringRes
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
@@ -33,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.ui.components.tabular
 import nl.agroqirax.top2000.container
@@ -53,6 +59,7 @@ import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.YearPicker
+import nl.agroqirax.top2000.ui.list.ListFilter
 
 @Composable
 fun StatsScreen(
@@ -61,10 +68,14 @@ fun StatsScreen(
     onOpenSearch: () -> Unit,
     requestedYear: Int? = null,
     onRequestedYearShown: () -> Unit = {},
+    /** Opens [year]'s list with [filter] on: from the summary's tiles. */
+    onOpenList: (year: Int, filter: ListFilter) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val vm: StatsViewModel = viewModel { StatsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val grid = rememberLazyStaggeredGridState()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(requestedYear) {
         if (requestedYear != null) {
             vm.selectYear(requestedYear)
@@ -82,81 +93,100 @@ fun StatsScreen(
             )
         },
     ) { padding ->
+        val sections = remember(state) { state.sections() }
+        val dropoutsIndex = sections.indexOf(StatsSection.DROPOUTS)
+        val scrollToDropouts: () -> Unit = { scope.launch { grid.animateScrollToItem(dropoutsIndex) } }
         LazyVerticalStaggeredGrid(
+            state = grid,
             columns = StaggeredGridCells.Adaptive(340.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            state.summary?.let { s ->
-                item(span = StaggeredGridItemSpan.FullLine) {
-                    SummaryCard(
-                        title = stringResource(R.string.stats_compared_to, state.previousYear ?: 0),
-                        tiles = listOf(
-                            s.newEntries to R.string.stats_new,
-                            s.reentries to R.string.stats_reentries,
-                            s.risers to R.string.stats_risers,
-                            s.fallers to R.string.stats_fallers,
-                            s.unchanged to R.string.stats_unchanged,
-                            s.dropouts to R.string.stats_dropouts,
-                        ),
+            items(
+                sections,
+                key = { it.name },
+                span = { if (it == StatsSection.SUMMARY) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane },
+            ) { section ->
+                when (section) {
+                    StatsSection.SUMMARY -> state.summary?.let { s ->
+                        fun list(filter: ListFilter): (() -> Unit)? = state.year?.let { year -> { onOpenList(year, filter) } }
+                        SummaryCard(
+                            title = stringResource(R.string.stats_compared_to, state.previousYear ?: 0),
+                            tiles = listOf(
+                                SummaryTile(s.newEntries, R.string.stats_new, list(ListFilter.NEW)),
+                                SummaryTile(s.reentries, R.string.stats_reentries, list(ListFilter.REENTRIES)),
+                                SummaryTile(s.risers, R.string.stats_risers, list(ListFilter.RISERS)),
+                                SummaryTile(s.fallers, R.string.stats_fallers, list(ListFilter.FALLERS)),
+                                SummaryTile(s.unchanged, R.string.stats_unchanged, list(ListFilter.UNCHANGED)),
+                                // Not in this year's list: the card further down shows the highest ones.
+                                SummaryTile(s.dropouts, R.string.stats_dropouts, scrollToDropouts.takeIf { dropoutsIndex >= 0 }),
+                            ),
+                        )
+                    }
+                    StatsSection.DECADES -> state.decades?.let { DecadesCard(it, onOpenSong) }
+                    StatsSection.RISERS ->
+                        SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, showDelta = true)
+                    StatsSection.FALLERS ->
+                        SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row }, onOpenSong, showDelta = true)
+                    StatsSection.NEW -> SongListCard(stringResource(R.string.stats_highest_new), state.newEntries, onOpenSong)
+                    StatsSection.REENTRIES -> SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries, onOpenSong)
+                    StatsSection.DROPOUTS -> SongListCard(
+                        stringResource(R.string.stats_dropouts_title, state.previousYear ?: 0),
+                        state.dropouts,
+                        onOpenSong,
+                    )
+                    StatsSection.ARTISTS ->
+                        StatCard(stringResource(R.string.stats_top_artists)) {
+                            state.topArtists.forEachIndexed { i, a ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { onOpenArtist(a.artist) }.padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(a.artist, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.stats_artist_best, a.best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(
+                                        pluralStringResource(R.plurals.stats_songs, a.songs, a.songs),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    StatsSection.EVER_PRESENT -> SongListCard(
+                        stringResource(R.string.stats_ever_present, state.everPresent.size, state.totalEditions),
+                        state.everPresent,
+                        onOpenSong,
+                        showDelta = true,
                     )
                 }
-            }
-            state.decades?.let { d -> item { DecadesCard(d, onOpenSong) } }
-            if (state.risers.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, showDelta = true)
-            }
-            if (state.fallers.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row }, onOpenSong, showDelta = true)
-            }
-            if (state.newEntries.isNotEmpty() && state.previousYear != null) item {
-                SongListCard(stringResource(R.string.stats_highest_new), state.newEntries, onOpenSong)
-            }
-            if (state.reentries.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries, onOpenSong)
-            }
-            if (state.dropouts.isNotEmpty()) item {
-                SongListCard(
-                    stringResource(R.string.stats_dropouts_title, state.previousYear ?: 0),
-                    state.dropouts,
-                    onOpenSong,
-                )
-            }
-            if (state.topArtists.isNotEmpty()) item {
-                StatCard(stringResource(R.string.stats_top_artists)) {
-                    state.topArtists.forEachIndexed { i, a ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onOpenArtist(a.artist) }.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(a.artist, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(stringResource(R.string.stats_artist_best, a.best), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(
-                                pluralStringResource(R.plurals.stats_songs, a.songs, a.songs),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-            if (state.everPresent.isNotEmpty()) item {
-                SongListCard(
-                    stringResource(R.string.stats_ever_present, state.everPresent.size, state.totalEditions),
-                    state.everPresent,
-                    onOpenSong,
-                    showDelta = true,
-                )
             }
         }
     }
 }
+
+/** The cards on the Stats page, in order. */
+private enum class StatsSection { SUMMARY, DECADES, RISERS, FALLERS, NEW, REENTRIES, DROPOUTS, ARTISTS, EVER_PRESENT }
+
+private fun StatsState.sections(): List<StatsSection> = buildList {
+    if (summary != null) add(StatsSection.SUMMARY)
+    if (decades != null) add(StatsSection.DECADES)
+    if (risers.isNotEmpty()) add(StatsSection.RISERS)
+    if (fallers.isNotEmpty()) add(StatsSection.FALLERS)
+    if (newEntries.isNotEmpty() && previousYear != null) add(StatsSection.NEW)
+    if (reentries.isNotEmpty()) add(StatsSection.REENTRIES)
+    if (dropouts.isNotEmpty()) add(StatsSection.DROPOUTS)
+    if (topArtists.isNotEmpty()) add(StatsSection.ARTISTS)
+    if (everPresent.isNotEmpty()) add(StatsSection.EVER_PRESENT)
+}
+
+/** A number in the summary; [onClick] shows those songs. */
+private class SummaryTile(val value: Int, @StringRes val label: Int, val onClick: (() -> Unit)?)
 
 @Composable
 private fun StatCard(title: String, content: @Composable () -> Unit) {
@@ -170,14 +200,19 @@ private fun StatCard(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SummaryCard(title: String, tiles: List<Pair<Int, Int>>) {
+private fun SummaryCard(title: String, tiles: List<SummaryTile>) {
     StatCard(title) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.forEach { (value, label) ->
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+            tiles.forEach { tile ->
+                Surface(
+                    onClick = { tile.onClick?.invoke() },
+                    enabled = tile.onClick != null && tile.value > 0,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).widthIn(min = 72.dp)) {
-                        Text(value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+                        Text(tile.value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                        Text(stringResource(tile.label), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

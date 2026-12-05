@@ -35,6 +35,7 @@
     <string name="filter_reentries">Terugkomers</string>
     <string name="filter_risers">Stijgers</string>
     <string name="filter_fallers">Dalers</string>
+    <string name="filter_unchanged">Gelijk gebleven</string>
     <string name="search_hint">Zoek in deze editie</string>
 
     <string name="search_all_hint">Zoek in alle nummers en artiesten</string>

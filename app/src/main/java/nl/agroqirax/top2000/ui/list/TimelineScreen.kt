@@ -67,9 +67,12 @@ private sealed interface ListItem {
 fun TimelineScreen(
     onOpenSong: (String) -> Unit,
     initialYear: Int? = null,
+    initialFilter: ListFilter = ListFilter.ALL,
+    /** Shows a back arrow: the list was opened from another screen rather than as a tab. */
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val vm: TimelineViewModel = viewModel { TimelineViewModel(context.container, initialYear) }
+    val vm: TimelineViewModel = viewModel { TimelineViewModel(context.container, initialYear, initialFilter) }
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -97,6 +100,11 @@ fun TimelineScreen(
             } else {
                 TopAppBar(
                     title = { YearPicker(state.year, state.years, vm::selectYear) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
+                        }
+                    },
                     actions = {
                         IconButton(onClick = { searching = true }) {
                             AppIcon(R.drawable.ic_search, stringResource(R.string.action_search))
@@ -191,14 +199,15 @@ private fun SectionHeader(title: String) {
 
 @Composable
 private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
-    val labels = mapOf(
-        ListFilter.ALL to R.string.filter_all,
-        ListFilter.FAVORITES to R.string.filter_favorites,
-        ListFilter.NEW to R.string.filter_new,
-        ListFilter.REENTRIES to R.string.filter_reentries,
-        ListFilter.RISERS to R.string.filter_risers,
-        ListFilter.FALLERS to R.string.filter_fallers,
-    )
+    fun label(f: ListFilter) = when (f) {
+        ListFilter.ALL -> R.string.filter_all
+        ListFilter.FAVORITES -> R.string.filter_favorites
+        ListFilter.NEW -> R.string.filter_new
+        ListFilter.REENTRIES -> R.string.filter_reentries
+        ListFilter.RISERS -> R.string.filter_risers
+        ListFilter.FALLERS -> R.string.filter_fallers
+        ListFilter.UNCHANGED -> R.string.filter_unchanged
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -207,7 +216,7 @@ private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
             FilterChip(
                 selected = f == selected,
                 onClick = { onSelect(if (f == selected) ListFilter.ALL else f) },
-                label = { Text(stringResource(labels.getValue(f))) },
+                label = { Text(stringResource(label(f))) },
             )
         }
     }

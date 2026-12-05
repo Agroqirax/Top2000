@@ -41,6 +41,7 @@
     <string name="filter_reentries">Re-entries</string>
     <string name="filter_risers">Risers</string>
     <string name="filter_fallers">Fallers</string>
+    <string name="filter_unchanged">Unchanged</string>
     <string name="search_hint">Search this edition</string>
 
     <!-- Search -->

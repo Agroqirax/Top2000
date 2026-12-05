@@ -61,6 +61,7 @@ import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.EmptyState
 import nl.agroqirax.top2000.ui.components.LocalBottomOverlay
 import nl.agroqirax.top2000.ui.favorites.FavoritesScreen
+import nl.agroqirax.top2000.ui.list.ListFilter
 import nl.agroqirax.top2000.ui.list.TimelineScreen
 import nl.agroqirax.top2000.ui.live.LiveScreen
 import nl.agroqirax.top2000.ui.player.MiniPlayer
@@ -81,6 +82,9 @@ import nl.agroqirax.top2000.ui.stats.StatsScreen
 @Serializable data class SongRoute(val trackId: String) : NavKey
 @Serializable data class ArtistRoute(val name: String) : NavKey
 @Serializable data class CompareRoute(val trackIds: List<String>) : NavKey
+
+/** One edition's list with a filter on, opened from a Stats tile (e.g. its re-entries). */
+@Serializable data class FilteredListRoute(val year: Int, val filter: ListFilter) : NavKey
 @Serializable data object ImportRoute : NavKey
 @Serializable data object DebugRoute : NavKey
 
@@ -247,7 +251,14 @@ fun AppNav(
                         onOpenSearch = openSearch,
                         requestedYear = statsYear,
                         onRequestedYearShown = { statsYear = null },
+                        onOpenList = { year, filter ->
+                            val route = FilteredListRoute(year, filter)
+                            if (backStack.lastOrNull() != route) backStack.add(route)
+                        },
                     )
+                }
+                entry<FilteredListRoute>(metadata = placeholder) { route ->
+                    TimelineScreen(onOpenSong = openSong, initialYear = route.year, initialFilter = route.filter, onBack = back)
                 }
                 entry<SearchRoute>(metadata = placeholder) { route ->
                     SearchScreen(onOpenSong = openSong, onBack = back, initialQuery = route.query)

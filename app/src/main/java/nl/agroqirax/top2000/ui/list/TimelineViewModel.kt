@@ -20,7 +20,7 @@ import nl.agroqirax.top2000.core.text.TextNormalizer
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
 
-enum class ListFilter { ALL, FAVORITES, NEW, REENTRIES, RISERS, FALLERS }
+enum class ListFilter { ALL, FAVORITES, NEW, REENTRIES, RISERS, FALLERS, UNCHANGED }
 
 data class TimelineState(
     val years: List<Int> = emptyList(),
@@ -41,14 +41,18 @@ data class TimelineState(
 private class LoadedEdition(val year: Int?, val rows: List<TimelineRow>, val search: List<String>, val schedule: Schedule)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TimelineViewModel(container: AppContainer, initialYear: Int? = null) : ViewModel() {
+class TimelineViewModel(
+    container: AppContainer,
+    initialYear: Int? = null,
+    initialFilter: ListFilter = ListFilter.ALL,
+) : ViewModel() {
     private val db = container.db
     private val clock = container.clock
     private val favorites = FavoritesRepository(db, clock)
 
     private val year = MutableStateFlow(initialYear)
     private val query = MutableStateFlow("")
-    private val filter = MutableStateFlow(ListFilter.ALL)
+    private val filter = MutableStateFlow(initialFilter)
     private val orderOverride = MutableStateFlow<Boolean?>(null)
 
     private val editions = db.editions().observeAll()
@@ -91,6 +95,7 @@ class TimelineViewModel(container: AppContainer, initialYear: Int? = null) : Vie
                 ListFilter.REENTRIES -> r.isReentry
                 ListFilter.RISERS -> r.previousPosition != null && r.previousPosition > r.position
                 ListFilter.FALLERS -> r.previousPosition != null && r.previousPosition < r.position
+                ListFilter.UNCHANGED -> r.previousPosition == r.position
             }
         }.let { list ->
             when (f) {
