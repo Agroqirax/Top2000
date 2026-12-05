@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.playback
 
+import androidx.media3.session.DefaultMediaNotificationProvider
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.SystemClock
@@ -67,6 +68,11 @@ class PlaybackService : MediaSessionService() {
             .build()
         exo.addListener(listener)
         exo.setMediaItem(stationItem(quality, MediaMetadata.EMPTY))
+        // The status-bar icon (also shown by the lock screen and At a Glance): a radio rather than
+        // Media3's default play-in-a-circle.
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_radio) },
+        )
 
         session = MediaSession.Builder(this, LiveRadioPlayer(exo))
             .setSessionActivity(
