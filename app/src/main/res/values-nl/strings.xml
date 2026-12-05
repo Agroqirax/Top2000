@@ -69,6 +69,10 @@
     <string name="stat_editions">Edities</string>
     <string name="stat_since">sinds %1$d</string>
     <string name="stat_average">Gemiddeld</string>
+    <plurals name="stat_average_editions">
+        <item quantity="one">%d editie</item>
+        <item quantity="other">%d edities</item>
+    </plurals>
     <string name="stat_biggest_rise">Grootste stijging</string>
     <string name="stat_biggest_fall">Grootste daling</string>
     <string name="stat_streak">Op rij</string>

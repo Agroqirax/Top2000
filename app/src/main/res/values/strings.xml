@@ -79,6 +79,10 @@
     <string name="stat_editions">Editions</string>
     <string name="stat_since">since %1$d</string>
     <string name="stat_average">Average</string>
+    <plurals name="stat_average_editions">
+        <item quantity="one">%d edition</item>
+        <item quantity="other">%d editions</item>
+    </plurals>
     <string name="stat_biggest_rise">Biggest rise</string>
     <string name="stat_biggest_fall">Biggest fall</string>
     <string name="stat_streak">In a row</string>

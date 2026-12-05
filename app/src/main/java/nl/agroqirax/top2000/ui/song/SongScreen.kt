@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.song
 
+import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
 import android.content.ActivityNotFoundException
@@ -17,8 +18,6 @@ import nl.agroqirax.top2000.data.db.TrackDetailsEntity
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +61,7 @@ import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.PositionNumber
 import nl.agroqirax.top2000.ui.components.StatTile
+import nl.agroqirax.top2000.ui.components.TileGrid
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.theme.LocalAppSettings
 import nl.agroqirax.top2000.ui.theme.LocalMovementColors
@@ -197,22 +197,32 @@ private fun ThisEditionCard(state: SongState) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatsTiles(stats: SongStats) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(stringResource(R.string.stat_best), "#${stats.best.position}", stats.best.year.toString())
-        StatTile(stringResource(R.string.stat_lowest), "#${stats.worst.position}", stats.worst.year.toString())
-        StatTile(stringResource(R.string.stat_editions), "${stats.editions}/${stats.totalEditions}", stringResource(R.string.stat_since, stats.firstYear))
-        StatTile(stringResource(R.string.stat_average), "#${stats.average}", null)
-        val movement = LocalMovementColors.current
+    val movement = LocalMovementColors.current
+    TileGrid {
+        tile { StatTile(stringResource(R.string.stat_best), "#${stats.best.position}", stats.best.year.toString(), modifier = it) }
+        tile { StatTile(stringResource(R.string.stat_lowest), "#${stats.worst.position}", stats.worst.year.toString(), modifier = it) }
+        tile {
+            StatTile(stringResource(R.string.stat_editions), "${stats.editions}/${stats.totalEditions}", stringResource(R.string.stat_since, stats.firstYear), modifier = it)
+        }
+        tile {
+            StatTile(
+                stringResource(R.string.stat_average),
+                "#${stats.average}",
+                pluralStringResource(R.plurals.stat_average_editions, stats.editions, stats.editions),
+                modifier = it,
+            )
+        }
         stats.biggestRise?.let { (year, n) ->
-            StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString(), movement.riseContainer, movement.onRiseContainer)
+            tile { StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString(), movement.riseContainer, movement.onRiseContainer, it) }
         }
         stats.biggestFall?.let { (year, n) ->
-            StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString(), movement.fallContainer, movement.onFallContainer)
+            tile { StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString(), movement.fallContainer, movement.onFallContainer, it) }
         }
-        if (stats.currentStreak > 1) StatTile(stringResource(R.string.stat_streak), stats.currentStreak.toString(), stringResource(R.string.stat_streak_unit))
+        if (stats.currentStreak > 1) {
+            tile { StatTile(stringResource(R.string.stat_streak), stats.currentStreak.toString(), stringResource(R.string.stat_streak_unit), modifier = it) }
+        }
     }
 }
 

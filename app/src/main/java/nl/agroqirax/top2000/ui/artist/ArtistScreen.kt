@@ -4,7 +4,6 @@ import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +44,7 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.StatTile
+import nl.agroqirax.top2000.ui.components.TileGrid
 import nl.agroqirax.top2000.ui.search.SearchResultRow
 import nl.agroqirax.top2000.ui.theme.MAX_SERIES
 
@@ -133,18 +133,16 @@ private fun Header(state: ArtistState) {
 
 @Composable
 private fun Tiles(state: ArtistState) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
+    TileGrid(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         state.latestYear?.let { year ->
-            StatTile(stringResource(R.string.song_in_edition, year), state.inLatest.toString(), stringResource(R.string.artist_songs_unit))
+            tile { StatTile(stringResource(R.string.song_in_edition, year), state.inLatest.toString(), stringResource(R.string.artist_songs_unit), modifier = it) }
         }
         state.best?.let { best ->
-            StatTile(stringResource(R.string.stat_best), "#${best.best}", best.title)
+            tile { StatTile(stringResource(R.string.stat_best), "#${best.best}", best.title, modifier = it) }
         }
-        StatTile(stringResource(R.string.artist_entries), state.totalEntries.toString(), stringResource(R.string.artist_entries_caption, state.editionsWithSongs))
+        tile {
+            StatTile(stringResource(R.string.artist_entries), state.totalEntries.toString(), stringResource(R.string.artist_entries_caption, state.editionsWithSongs), modifier = it)
+        }
     }
 }
 
