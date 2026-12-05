@@ -263,6 +263,9 @@
     <string name="import_error_read">Dat bestand kon niet gelezen worden.</string>
 
     <!-- Songteksten -->
+    <string name="visual_radio_watch">Kijk live</string>
+    <string name="visual_radio_audio_only">Alleen audio</string>
+    <string name="visual_radio_unavailable">Visual radio is nu niet beschikbaar.</string>
     <string name="lyrics_title">Songtekst</string>
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>

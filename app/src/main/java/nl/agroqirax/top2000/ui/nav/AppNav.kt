@@ -284,6 +284,7 @@ fun AppNav(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = {
                 onToggleRowFavorite = playerVm::toggleFavorite,
                 onOpenSong = { nowPlayingOpen = false; openSong(it) },
                 onDismiss = { nowPlayingOpen = false },
+                onPlayAudio = playerVm::play,
             )
         }
     }

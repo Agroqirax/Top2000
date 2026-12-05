@@ -163,10 +163,19 @@ fun NowPlayingSheet(
     onToggleRowFavorite: (TimelineRow) -> Unit,
     onOpenSong: (String) -> Unit,
     onDismiss: () -> Unit,
+    onPlayAudio: () -> Unit = {},
 ) {
     val np = state.nowPlaying
     val progress = rememberProgress(np, now)
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    // The video has the radio sound too, so the audio stream pauses (audio focus) while it plays.
+    // Closing the sheet, leaving the app or "Audio only" switch back to the audio stream; the
+    // play/pause button stops whatever plays.
+    val video = rememberVisualRadio(onHandOver = onPlayAudio)
+    val audioOnly = {
+        video.stop()
+        onPlayAudio()
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         if (lyricsOpen) {
             BackHandler { lyricsOpen = false }
@@ -180,8 +189,12 @@ fun NowPlayingSheet(
         ) {
             item { Text(nowLabel(np), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
             item {
-                Box(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)) {
-                    CoverImage(np.coverUrl, 360.dp, Modifier.fillMaxWidth().aspectRatio(1f), corner = 32.dp)
+                if (video.status != VisualRadioPlayer.Status.OFF) {
+                    VisualRadioFrame(video, Modifier.widthIn(max = 640.dp))
+                } else {
+                    Box(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)) {
+                        CoverImage(np.coverUrl, 360.dp, Modifier.fillMaxWidth().aspectRatio(1f), corner = 32.dp)
+                    }
                 }
             }
             item {
@@ -230,18 +243,34 @@ fun NowPlayingSheet(
                             stringResource(if (state.isFavorite) R.string.action_unfavorite else R.string.action_favorite),
                         )
                     }
-                    PlayPauseButton(state.playback, onToggle, 80)
+                    if (video.active) {
+                        val shown = if (video.status == VisualRadioPlayer.Status.LOADING) PlaybackStatus.BUFFERING else PlaybackStatus.PLAYING
+                        PlayPauseButton(shown, video::stop, 80)
+                    } else {
+                        PlayPauseButton(state.playback, onToggle, 80)
+                    }
                     IconButton(onClick = { np.trackId?.let(onOpenSong) }, enabled = np.trackId != null) {
                         AppIcon(R.drawable.ic_info, stringResource(R.string.action_song_details))
                     }
                 }
             }
-            if (np.hasSong) {
-                item {
-                    FilledTonalButton(onClick = { lyricsOpen = true }) {
-                        AppIcon(R.drawable.ic_music_note, null, Modifier.size(18.dp))
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (np.hasSong) {
+                        FilledTonalButton(onClick = { lyricsOpen = true }) {
+                            AppIcon(R.drawable.ic_music_note, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.lyrics_title))
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (video.active) audioOnly() else video.start()
+                        },
+                    ) {
+                        AppIcon(R.drawable.ic_live_tv, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.lyrics_title))
+                        Text(stringResource(if (video.active) R.string.visual_radio_audio_only else R.string.visual_radio_watch))
                     }
                 }
             }

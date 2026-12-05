@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.song
 
+import nl.agroqirax.top2000.data.live.PlaybackStatus
+import nl.agroqirax.top2000.container
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -39,11 +41,15 @@ import nl.agroqirax.top2000.ui.components.AppIcon
 
 /**
  * Plays a song's 30-second preview (an mp3 on NPO's or Spotify's servers), apart from the live
- * stream. It takes audio focus, so a playing stream pauses; it never runs in the background.
+ * stream. It takes audio focus, so a playing stream pauses, and the stream resumes when the
+ * preview ends, is paused or the screen goes away. It never runs in the background.
  */
 @Stable
-class PreviewPlayer(private val context: Context) {
+class PreviewPlayer(private val context: Context, private val container: AppContainer) {
     private var exo: ExoPlayer? = null
+
+    /** The live stream was playing when the preview took over; play it again afterwards. */
+    private var resumeLive = false
 
     /** Playing or about to (buffering). */
     var playing by mutableStateOf(false)
@@ -59,6 +65,19 @@ class PreviewPlayer(private val context: Context) {
             if (player.playbackState == Player.STATE_ENDED) progress = 0f
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) handBackToLive()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            when {
+                playWhenReady -> Unit
+                // Something else (e.g. the live stream, started from the mini player) took over.
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> resumeLive = false
+                else -> handBackToLive()
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             Toast.makeText(context, R.string.preview_failed, Toast.LENGTH_SHORT).show()
         }
@@ -70,6 +89,8 @@ class PreviewPlayer(private val context: Context) {
             player.pause()
             return
         }
+        // Taking audio focus pauses the live stream; remember to give it back.
+        if (container.nowPlaying.playback.value != PlaybackStatus.STOPPED) resumeLive = true
         val sameClip = player.currentMediaItem?.localConfiguration?.uri?.toString() == url
         if (!sameClip || player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
             player.setMediaItem(MediaItem.fromUri(url))
@@ -83,10 +104,17 @@ class PreviewPlayer(private val context: Context) {
     }
 
     fun release() {
+        if (playing) handBackToLive()
         exo?.release()
         exo = null
         playing = false
         progress = 0f
+    }
+
+    private fun handBackToLive() {
+        if (!resumeLive) return
+        resumeLive = false
+        container.player.play()
     }
 
     /** Reads the position while playing; the clip is short, so 10 updates a second is plenty. */
@@ -120,13 +148,16 @@ class PreviewPlayer(private val context: Context) {
     }
 }
 
-/** A preview player tied to the screen: paused when the app leaves the foreground, released with the screen. */
+/**
+ * A preview player tied to the screen, released with it. It pauses as soon as the app is paused:
+ * the live stream it hands back to can only reliably start while the app is still on screen.
+ */
 @Composable
 fun rememberPreviewPlayer(): PreviewPlayer {
     val context = LocalContext.current.applicationContext
-    val preview = remember { PreviewPlayer(context) }
+    val preview = remember { PreviewPlayer(context, context.container) }
     DisposableEffect(preview) { onDispose { preview.release() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { preview.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { preview.pause() }
     if (preview.playing) LaunchedEffect(preview) { preview.trackProgress() }
     return preview
 }

@@ -280,6 +280,9 @@
     <string name="import_error_read">Couldn\'t read that file.</string>
 
     <!-- Lyrics -->
+    <string name="visual_radio_watch">Watch live</string>
+    <string name="visual_radio_audio_only">Audio only</string>
+    <string name="visual_radio_unavailable">Visual radio isn\'t available right now.</string>
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_failed">Couldn\'t load lyrics. Check your connection.</string>

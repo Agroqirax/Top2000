@@ -36,6 +36,8 @@ class PlayerViewModel(private val container: AppContainer) : ViewModel() {
 
     fun toggle() = container.player.toggle()
 
+    fun play() = container.player.play()
+
     fun toggleFavorite() {
         val id = state.value.nowPlaying.trackId ?: return
         viewModelScope.launch { favorites.toggle(id, state.value.isFavorite) }

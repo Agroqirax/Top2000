@@ -1,5 +1,10 @@
 package nl.agroqirax.top2000.data.net
 
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import nl.agroqirax.top2000.core.npo.VisualRadio
+import nl.agroqirax.top2000.core.npo.StreamLinkResponse
+import nl.agroqirax.top2000.core.npo.PlayerTokenResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.agroqirax.top2000.core.npo.MiniplayerResponse
@@ -55,6 +60,30 @@ class NpoClient(private val http: OkHttpClient) {
     suspend fun miniplayer(): MiniplayerResponse =
         NpoJson.decodeFromString(get("$BASE/api/miniplayer/info?channel=npo-radio-2"))
 
+    /**
+     * The HLS URL of visual radio (the studio cameras), the way NPO's web player gets it: the
+     * miniplayer's token URL gives a player token, which `stream-link` swaps for the stream.
+     * Three small requests, made only when someone wants to watch. Null when there's no stream.
+     */
+    suspend fun visualRadioUrl(): String? {
+        val tokenUrl = miniplayer().data?.coreChannels?.data?.firstOrNull()?.liveVideo?.tokenUrl ?: return null
+        if (!tokenUrl.startsWith(PLAY_API)) return null
+        val token = VisualRadio.json.decodeFromString<PlayerTokenResponse>(get(tokenUrl))
+        if (!VisualRadio.isTrustedDomain(token.environmentDomain)) return null
+        val body = withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("https://${token.environmentDomain}/stream-link")
+                .header("Authorization", token.playerToken)
+                .post(VisualRadio.REQUEST_BODY.toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for stream-link")
+                response.body.string()
+            }
+        }
+        return VisualRadio.hlsUrl(VisualRadio.json.decodeFromString<StreamLinkResponse>(body))
+    }
+
     suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
@@ -64,5 +93,6 @@ class NpoClient(private val http: OkHttpClient) {
 
     companion object {
         const val BASE = "https://www.nporadio2.nl"
+        private const val PLAY_API = "https://play-api.nporadio.nl/"
     }
 }
