@@ -1,6 +1,6 @@
 package nl.agroqirax.top2000.core.links
 
-/** nporadio2.nl pages the app can show. Everything else stays in the browser. */
+/** nporadio2.nl and npo.nl pages the app can show. Everything else stays in the browser. */
 sealed interface DeepLink {
     /** `/top2000`: the newest list. */
     data object List : DeepLink
@@ -19,6 +19,15 @@ sealed interface DeepLink {
      * songs that were in a Top 2000 are in the app.
      */
     data class NpoSong(val npoId: String) : DeepLink
+
+    /** npo.nl `/luister/stem/{round}/inzending/{id}`: a shared Top 2000 vote list. */
+    data class Votes(val round: String, val id: String) : DeepLink {
+        /** The page to read: built from the parts, so the app only ever asks npo.nl. */
+        val url: String get() = "https://npo.nl/luister/stem/$round/inzending/$id"
+
+        /** The edition voted for: "npo-radio-2-top-2000-2026" → 2026. */
+        val year: Int? get() = round.takeLast(4).toIntOrNull()?.takeIf { it in 1999..2999 }
+    }
 }
 
 /**
@@ -30,12 +39,17 @@ sealed interface DeepLink {
 object DeepLinks {
     val HOSTS = setOf("www.nporadio2.nl", "nporadio2.nl")
 
+    /** NPO's main site: only its Top 2000 vote lists are claimed. */
+    val NPO_HOSTS = setOf("npo.nl", "www.npo.nl")
+
     private val slugPart = Regex("[a-z0-9][a-z0-9-]*")
     private val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
     fun parse(host: String?, path: String?): DeepLink? {
-        if (host?.lowercase() !in HOSTS || path == null) return null
+        val h = host?.lowercase() ?: return null
+        if (path == null || (h !in HOSTS && h !in NPO_HOSTS)) return null
         val s = path.lowercase().trim('/').split('/').filter { it.isNotEmpty() }
+        if (h in NPO_HOSTS) return votes(s)
         if (s.getOrNull(0) == "muziek" && s.getOrNull(1) == "nummers") {
             return s.getOrNull(2)?.takeIf(uuid::matches)?.let { DeepLink.NpoSong(it) }
         }
@@ -59,6 +73,13 @@ object DeepLinks {
             "stijgers-en-dalers" -> DeepLink.Stats(args.firstOrNull()?.toIntOrNull()?.takeIf { it in 1999..2999 })
             else -> null
         }
+    }
+
+    /** `luister/stem/npo-radio-2-top-2000-2026/inzending/{id}`; other polls stay in the browser. */
+    private fun votes(s: List<String>): DeepLink? {
+        if (s.size != 5 || s[0] != "luister" || s[1] != "stem" || s[3] != "inzending") return null
+        val round = s[2].takeIf { it.startsWith("npo-radio-2-top-2000") && slugPart.matches(it) } ?: return null
+        return s[4].takeIf(uuid::matches)?.let { DeepLink.Votes(round, it) }
     }
 
     /** Words of a slug for a search fallback: "queen/bohemian-rhapsody" → "queen bohemian rhapsody". */

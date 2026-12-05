@@ -41,6 +41,21 @@ class DeepLinksTest {
     }
 
     @Test
+    fun voteLists() {
+        val votes = DeepLink.Votes("npo-radio-2-top-2000-2026", "0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b")
+        assertEquals(votes, parse("/luister/stem/npo-radio-2-top-2000-2026/inzending/0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b", host = "npo.nl"))
+        assertEquals(votes, parse("/luister/stem/npo-radio-2-top-2000-2026/inzending/0193A1B2-C3D4-7E5F-8A6B-7C8D9E0F1A2B/", host = "www.npo.nl"))
+        assertEquals(2026, votes.year)
+        assertEquals("https://npo.nl/luister/stem/npo-radio-2-top-2000-2026/inzending/0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b", votes.url)
+        // The voting page itself, other polls, and Top 2000 paths on the wrong site.
+        assertNull(parse("/luister/stem/npo-radio-2-top-2000-2026", host = "npo.nl"))
+        assertNull(parse("/luister/stem/npo-3fm-megahit-2026/inzending/0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b", host = "npo.nl"))
+        assertNull(parse("/luister/stem/npo-radio-2-top-2000-2026/inzending/not-an-id", host = "npo.nl"))
+        assertNull(parse("/top2000", host = "npo.nl"))
+        assertNull(parse("/luister/stem/npo-radio-2-top-2000-2026/inzending/0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b"))
+    }
+
+    @Test
     fun everythingElseIsLeftToTheBrowser() {
         assertNull(parse("/top2000/veelgestelde-vragen"))
         assertNull(parse("/top2000/statistieken/locaties/hilversum/Noord-Holland/2025"))

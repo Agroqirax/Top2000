@@ -233,8 +233,9 @@
     <string name="compare_empty">Add up to %1$d songs to see their positions side by side.</string>
 
     <!-- Links -->
-    <string name="settings_links">nporadio2.nl links</string>
-    <string name="settings_links_on">Top 2000 and song pages on nporadio2.nl open in this app</string>
+    <string name="settings_links">NPO links</string>
+    <string name="settings_links_on">Top 2000 pages, song pages and shared vote lists open in this app</string>
+    <string name="settings_links_partly">Some links still open in the browser. Tap, then add the rest under \"Open by default\"</string>
     <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by default\"</string>
     <string name="preview_play">Play preview</string>
     <string name="preview_pause">Pause preview</string>
@@ -306,4 +307,21 @@
     <string name="stats_newest">Newest song</string>
     <string name="decade_20th">%1$ds</string>
     <string name="decade_21st">%1$ds</string>
+
+    <!-- Shared vote lists (npo.nl) -->
+    <string name="votes_title">Vote list</string>
+    <string name="votes_title_by">Votes by %1$s</string>
+    <string name="votes_in_list">%1$d of the %2$d songs are in the %3$d list</string>
+    <string name="votes_positions_from">Positions from the %1$d list, until the %2$d list is out</string>
+    <string name="votes_in_list_title">In the %1$d list</string>
+    <string name="votes_not_in_list_title">Not in the list</string>
+    <string name="votes_never_in_list">never in the Top 2000</string>
+    <plurals name="votes_add_favorites">
+        <item quantity="one">Add %1$d song to favourites</item>
+        <item quantity="other">Add %1$d songs to favourites</item>
+    </plurals>
+    <string name="votes_all_favorites">All in your favourites</string>
+    <string name="votes_failed">This vote list couldn\'t be loaded.</string>
+    <string name="action_open_in_browser">Open in browser</string>
+    <string name="action_retry">Try again</string>
 </resources>

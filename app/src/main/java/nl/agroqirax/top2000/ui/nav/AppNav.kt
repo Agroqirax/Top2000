@@ -72,6 +72,7 @@ import nl.agroqirax.top2000.ui.settings.SettingsScreen
 import nl.agroqirax.top2000.ui.debug.DebugScreen
 import nl.agroqirax.top2000.ui.song.SongScreen
 import nl.agroqirax.top2000.ui.stats.StatsScreen
+import nl.agroqirax.top2000.ui.votes.VoteListScreen
 
 @Serializable data object LiveRoute : NavKey
 @Serializable data object ListRoute : NavKey
@@ -85,6 +86,9 @@ import nl.agroqirax.top2000.ui.stats.StatsScreen
 
 /** One edition's list with a filter on, opened from a Stats tile (e.g. its re-entries). */
 @Serializable data class FilteredListRoute(val year: Int, val filter: ListFilter) : NavKey
+
+/** A vote list someone shared from npo.nl (see [DeepLink.Votes]). */
+@Serializable data class VotesRoute(val round: String, val id: String) : NavKey
 @Serializable data object ImportRoute : NavKey
 @Serializable data object DebugRoute : NavKey
 
@@ -165,6 +169,7 @@ fun AppNav(
                     }
                     push(SongRoute(trackId))
                 }
+                is DeepLink.Votes -> push(VotesRoute(link.round, link.id))
             }
         }
         nowPlayingOpen = false
@@ -256,6 +261,9 @@ fun AppNav(
                             if (backStack.lastOrNull() != route) backStack.add(route)
                         },
                     )
+                }
+                entry<VotesRoute>(metadata = placeholder) { route ->
+                    VoteListScreen(DeepLink.Votes(route.round, route.id), onOpenSong = openSong, onBack = back)
                 }
                 entry<FilteredListRoute>(metadata = placeholder) { route ->
                     TimelineScreen(onOpenSong = openSong, initialYear = route.year, initialFilter = route.filter, onBack = back)

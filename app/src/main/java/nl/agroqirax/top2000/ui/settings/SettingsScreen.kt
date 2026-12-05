@@ -336,18 +336,31 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
 @Composable
 private fun LinkSettings() {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(false) }
+    // Each site (nporadio2.nl, npo.nl, with and without www) is allowed separately.
+    var allowed by remember { mutableStateOf(0 to 0) }
     LifecycleResumeEffect(Unit) {
-        val state = context.getSystemService(DomainVerificationManager::class.java)
-            ?.getDomainVerificationUserState(context.packageName)
-        enabled = state?.hostToStateMap?.values?.any { it != DomainVerificationUserState.DOMAIN_STATE_NONE } == true
+        val hosts = context.getSystemService(DomainVerificationManager::class.java)
+            ?.getDomainVerificationUserState(context.packageName)?.hostToStateMap?.values.orEmpty()
+        allowed = hosts.count { it != DomainVerificationUserState.DOMAIN_STATE_NONE } to hosts.size
         onPauseOrDispose {}
     }
+    val (on, total) = allowed
+    val enabled = total > 0 && on == total
     ListItem(
         onClick = {
             context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri()))
         },
-        supportingContent = { Text(stringResource(if (enabled) R.string.settings_links_on else R.string.settings_links_off)) },
+        supportingContent = {
+            Text(
+                stringResource(
+                    when {
+                        enabled -> R.string.settings_links_on
+                        on > 0 -> R.string.settings_links_partly
+                        else -> R.string.settings_links_off
+                    },
+                ),
+            )
+        },
         leadingContent = { AppIcon(R.drawable.ic_open_in_new, null) },
         trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
     ) { Text(stringResource(R.string.settings_links)) }

@@ -1,7 +1,5 @@
 package nl.agroqirax.top2000
 
-import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -10,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,7 +43,7 @@ class MainActivity : ComponentActivity() {
                         AppNav(
                             request,
                             onLaunchHandled = { launchRequest.value = null },
-                            onLinkNotInApp = { openInBrowser(it.url, it.startedApp) },
+                            onLinkNotInApp = { handBack(it.url, it.startedApp) },
                         )
                     }
                 }
@@ -77,29 +74,14 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> intent.data?.let { uri ->
                 val link = DeepLinks.parse(uri.host, uri.path)
                 if (link != null) launchRequest.value = LaunchRequest.Link(link, uri.toString(), startedApp)
-                else openInBrowser(uri.toString(), startedApp)
+                else handBack(uri.toString(), startedApp)
             }
         }
     }
 
-    /**
-     * Opens [url], a link the app claims but can't show, in the browser. A plain link would come
-     * straight back here, so a bare "https://" link picks the app: only browsers open any website.
-     * When the app was opened just for the link it closes again, back to where it was tapped.
-     */
-    private fun openInBrowser(url: String, startedApp: Boolean) {
-        val view = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        val inBrowser = Intent(view).apply {
-            selector = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        }
-        try {
-            startActivity(inBrowser)
-        } catch (_: ActivityNotFoundException) {
-            // No browser: offer whatever else opens it, except this app.
-            val others = Intent.createChooser(view, null)
-                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
-            runCatching { startActivity(others) }
-        }
+    /** A link the app claims but can't show goes to the browser; if it opened the app, the app closes again. */
+    private fun handBack(url: String, startedApp: Boolean) {
+        openInBrowser(url)
         if (startedApp) finish()
     }
 

@@ -27,9 +27,11 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 - **Material You** (M3 Expressive) design for phones and tablets. Colours come from your
   wallpaper, NPO red, or the cover of the song on air.
 - **English and Dutch**.
-- **Links**: Top 2000 statistics pages and song pages on nporadio2.nl can open in the app
-  (on Android 12+, enable this under *Settings → nporadio2.nl links*). Songs that were never
-  in the Top 2000 go on to the browser.
+- **Links**: Top 2000 statistics pages and song pages on nporadio2.nl, and vote lists shared
+  from npo.nl, can open in the app (on Android 12+, enable this under *Settings → NPO links*).
+  Songs that were never in the Top 2000 go on to the browser. A shared vote list shows the
+  songs, where they ended up (or stood last year, until the new list is out), and can add them
+  all to your favourites.
 
 ## Privacy and network use
 
@@ -41,6 +43,7 @@ app, so it works offline and asks NPO for as little as possible:
 | New edition (e.g. 2026) | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
 | Now playing | Only while the app is open or the stream plays, timed to song changes |
 | Song page (story, YouTube link) | When you open a song, then cached for a month |
+| Shared vote list (npo.nl) | When you open one |
 | Song preview (30 s, from NPO's or Spotify's servers) | Only when you tap play on a song's cover |
 | Visual radio (video) | Only while you watch: a player token from NPO's player API, then the video stream (at most 720p) |
 | Audio stream | Only while you listen |

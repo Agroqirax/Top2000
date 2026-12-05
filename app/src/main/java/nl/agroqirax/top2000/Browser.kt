@@ -1,0 +1,29 @@
+package nl.agroqirax.top2000
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.core.net.toUri
+
+/**
+ * Opens [url] in the browser, never in this app: for links the app claims but can't show. A plain
+ * link would come straight back here, so a bare "https://" link picks the app, as only browsers
+ * open any website. Without a browser, whatever else opens the link is offered.
+ */
+fun Context.openInBrowser(url: String) {
+    val newTask = if (this is Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
+    val view = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(newTask)
+    val inBrowser = Intent(view).apply {
+        selector = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+    }
+    try {
+        startActivity(inBrowser)
+    } catch (_: ActivityNotFoundException) {
+        val others = Intent.createChooser(view, null)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
+            .addFlags(newTask)
+        runCatching { startActivity(others) }
+    }
+}
