@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV home-screen banner (320 × 180): "TOP 2000" drawn as strokes on NPO red. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#B3121A" android:pathData="M0,0H320V180H0Z" />
+    <path android:fillColor="#1AFFFFFF" android:pathData="M210,30a100,100 0 1,0 200,0a100,100 0 1,0 -200,0Z" />
+    <path android:fillColor="#1F000000" android:pathData="M220,180a70,70 0 1,0 140,0a70,70 0 1,0 -140,0Z" />
+    <!-- TOP -->
+    <path
+        android:pathData="M30,40H46M38,40V60M57,47A6,7 0 0 1 69,47V53A6,7 0 0 1 57,53ZM79,60V40H86A5,5 0 0 1 86,50H79"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 2000 -->
+    <path
+        android:pathData="M32,90C32,78 40,72 49,72C59,72 66,79 66,89C66,106 33,118 33,138H68M84,92A19,20 0 0 1 122,92V118A19,20 0 0 1 84,118ZM138,92A19,20 0 0 1 176,92V118A19,20 0 0 1 138,118ZM192,92A19,20 0 0 1 230,92V118A19,20 0 0 1 192,118Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

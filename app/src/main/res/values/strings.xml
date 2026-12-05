@@ -158,7 +158,6 @@
     <string name="player_coming_up">Coming up</string>
     <string name="player_on_radio2">Now on NPO Radio 2</string>
     <string name="player_expected_at">Expected around %1$s</string>
-    <string name="player_schedule_hint">Based on the published schedule, which NPO usually follows within a minute or two.</string>
     <string name="settings_stream_quality">Stream quality</string>
     <string name="settings_stream_normal">Normal</string>
     <string name="settings_stream_high">High</string>
@@ -324,4 +323,12 @@
     <string name="votes_failed">This vote list couldn\'t be loaded.</string>
     <string name="action_open_in_browser">Open in browser</string>
     <string name="action_retry">Try again</string>
+    <!-- Player (full screen) and living-room mode -->
+    <string name="player_tab_list">List</string>
+    <string name="player_tab_about">About</string>
+    <string name="player_close">Close player</string>
+    <string name="player_about_none">Details are only available for songs in the Top 2000.</string>
+    <string name="living_room_open">Living-room mode</string>
+    <string name="living_room_exit">Leave living-room mode</string>
+    <string name="living_room_next">Next</string>
 </resources>

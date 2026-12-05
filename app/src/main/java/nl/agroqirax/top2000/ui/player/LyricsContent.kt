@@ -10,17 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +44,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,46 +52,41 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.core.lyrics.LyricsSource
-import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.ui.components.AppIcon
 import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Lyrics for the song on air. While the stream plays they follow along: synced from the moment
+ * Lyrics for the song on air, without a header: the player's Lyrics tab and living-room mode put
+ * it in their own frame. While the stream plays the lines follow along, synced from the moment
  * the stream's title changed (see [LyricsViewModel]); tapping a line fine-tunes the timing.
+ *
+ * [livingRoom]: large type, read from across the room. It can't be scrolled or tapped (the remote
+ * stays on the controls) and leaves out the sync status, but keeps the required credit.
  */
 @Composable
-fun LyricsPane(playback: PlaybackStatus, onToggle: () -> Unit, onClose: () -> Unit) {
+fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
     val context = LocalContext.current
     val vm: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val lyrics = state.lyrics
 
-    Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
-            Column(Modifier.weight(1f)) {
-                Text(state.title ?: stringResource(R.string.station_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                state.artist?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            PlayPauseButton(playback, onToggle, 48)
-        }
-        SyncStatus(state, lyrics, vm)
+    Column(modifier) {
+        if (!livingRoom) SyncStatus(state, lyrics, vm)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 state.loading -> LoadingIndicator()
                 lyrics == null -> Text(
                     stringResource(if (state.failed) R.string.lyrics_failed else R.string.lyrics_none),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (livingRoom) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(32.dp),
                 )
-                else -> Lines(lyrics, state, onTap = { vm.syncTo(it) })
+                else -> Lines(lyrics, state, livingRoom, onTap = { vm.syncTo(it) })
             }
         }
-        if (lyrics != null) Credit(lyrics)
+        if (lyrics != null) Credit(lyrics, if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp))
     }
 }
 
@@ -125,7 +118,7 @@ private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics?, vm: LyricsViewMode
 }
 
 @Composable
-private fun Lines(lyrics: Lyrics, state: LyricsUiState, onTap: (Long) -> Unit) {
+private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onTap: (Long) -> Unit) {
     val listState = rememberLazyListState()
     val following = state.anchorMillis != null && lyrics.synced
     // Ticks only while following along; the index changes a few times per minute.
@@ -143,16 +136,17 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, onTap: (Long) -> Unit) {
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) autoScroll = false }
     }
-    val third = with(LocalDensity.current) { 160.dp.roundToPx() }
-    LaunchedEffect(current, autoScroll) {
-        if (autoScroll && current >= 0) listState.animateScrollToItem(current, scrollOffset = -third)
-    }
-
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The current line sits a third of the way down, with what's coming below it.
+        val third = with(LocalDensity.current) { (maxHeight / 3).roundToPx() }
+        LaunchedEffect(current, autoScroll) {
+            if (autoScroll && current >= 0) listState.animateScrollToItem(current, scrollOffset = -third)
+        }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = if (livingRoom) PaddingValues(vertical = maxHeight / 3) else PaddingValues(horizontal = 24.dp, vertical = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(if (livingRoom) 10.dp else 14.dp),
+            userScrollEnabled = !livingRoom,
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->
@@ -164,14 +158,20 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, onTap: (Long) -> Unit) {
                     },
                     label = "lyric",
                 )
+                val type = MaterialTheme.typography
                 Text(
                     line.text.ifBlank { "♪" },
-                    style = if (i == current) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                    style = when {
+                        livingRoom && i == current -> type.displaySmall
+                        livingRoom -> type.headlineMedium
+                        i == current -> type.headlineSmall
+                        else -> type.titleLarge
+                    },
                     fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium,
-                    color = color,
+                    color = if (livingRoom && i == current) MaterialTheme.colorScheme.primary else color,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = lyrics.synced && state.playing) {
+                        .clickable(enabled = !livingRoom && lyrics.synced && state.playing) {
                             onTap(line.startMs)
                             autoScroll = true
                         },
@@ -196,7 +196,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, onTap: (Long) -> Unit) {
 
 /** Required credit (ODbL for Unison) with links to the source. */
 @Composable
-private fun Credit(lyrics: Lyrics) {
+private fun Credit(lyrics: Lyrics, padding: PaddingValues) {
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
     val from = stringResource(R.string.lyrics_from)
     val by = stringResource(R.string.lyrics_by)
@@ -219,6 +219,6 @@ private fun Credit(lyrics: Lyrics) {
         text,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(padding),
     )
 }

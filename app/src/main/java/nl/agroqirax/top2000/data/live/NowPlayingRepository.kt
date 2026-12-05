@@ -48,6 +48,15 @@ class LiveEdition(
             p = schedule.next(p)
         }
     }
+
+    /** The [count] songs before [position] in broadcast order, oldest first. */
+    fun justPlayed(position: Int, count: Int): List<TimelineRow> = buildList {
+        var p = schedule.previous(position)
+        while (p != null && size < count) {
+            byPosition[p]?.let { add(0, it) }
+            p = schedule.previous(p)
+        }
+    }
 }
 
 enum class PlaybackStatus { STOPPED, BUFFERING, PLAYING }
@@ -65,6 +74,8 @@ data class NowPlaying(
     val title: String? = null,
     val coverUrl: String? = null,
     val upNext: List<TimelineRow> = emptyList(),
+    /** The songs before [row], oldest first. */
+    val justPlayed: List<TimelineRow> = emptyList(),
 ) {
     val position: Int? get() = onAir?.position
     val hasSong: Boolean get() = title != null
@@ -210,7 +221,9 @@ class NowPlayingRepository(
             artist = row?.artist ?: play?.artist,
             title = row?.title ?: play?.title,
             coverUrl = row?.coverUrl ?: play?.coverUrl,
-            upNext = onAir.position?.let { le?.upNext(it, 3) }.orEmpty(),
+            // Enough to fill living-room mode's up-next list on a big screen; most places show 2–3.
+            upNext = onAir.position?.let { le?.upNext(it, 12) }.orEmpty(),
+            justPlayed = onAir.position?.let { le?.justPlayed(it, 3) }.orEmpty(),
         )
     }
 

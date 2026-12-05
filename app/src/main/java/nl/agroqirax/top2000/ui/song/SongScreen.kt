@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -143,41 +147,74 @@ fun SongScreen(
                         }
                     }
                 }
-                item { ThisEditionCard(state) }
-                item { ListenButtons(track.artist, track.title, state.details) }
-                state.details?.summary?.let { summary -> item { SummaryCard(summary) } }
-                if (state.history.isNotEmpty()) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(8.dp))
-                                RankChart(state.history, state.years)
-                            }
-                        }
-                    }
-                }
-                state.stats?.let { stats -> item { StatsTiles(stats) } }
-                if (state.history.isNotEmpty()) {
-                    item { Text(stringResource(R.string.song_per_edition), style = MaterialTheme.typography.titleMedium) }
-                    val byYear = state.history.associateBy { it.year }
-                    items(state.history.asReversed(), key = { it.year }) { point ->
-                        val prevYear = state.years.lastOrNull { it < point.year }
-                        val prev = prevYear?.let(byYear::get)?.position
-                        val reentry = prev == null && state.history.any { it.year < point.year }
-                        Column {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(point.year.toString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                DeltaChip(point.position, prev, reentry)
-                                Spacer(Modifier.size(12.dp))
-                                PositionNumber(point.position, Modifier.widthIn(min = 56.dp))
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
+                songBody(state)
+            }
+        }
+    }
+}
+
+/**
+ * Everything on the song page below its header (cover, title, artist, release year): what the
+ * player's About tab shows, since the player already shows that header.
+ */
+internal fun LazyListScope.songBody(state: SongState) {
+    val track = state.track ?: return
+    item { ThisEditionCard(state) }
+    item { ListenButtons(track.artist, track.title, state.details) }
+    state.details?.summary?.let { summary -> item { SummaryCard(summary) } }
+    if (state.history.isNotEmpty()) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    RankChart(state.history, state.years)
                 }
             }
         }
+    }
+    state.stats?.let { stats -> item { StatsTiles(stats) } }
+    if (state.history.isNotEmpty()) {
+        item { Text(stringResource(R.string.song_per_edition), style = MaterialTheme.typography.titleMedium) }
+        val byYear = state.history.associateBy { it.year }
+        items(state.history.asReversed(), key = { it.year }) { point ->
+            val prevYear = state.years.lastOrNull { it < point.year }
+            val prev = prevYear?.let(byYear::get)?.position
+            val reentry = prev == null && state.history.any { it.year < point.year }
+            Column {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(point.year.toString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    DeltaChip(point.position, prev, reentry)
+                    Spacer(Modifier.size(12.dp))
+                    PositionNumber(point.position, Modifier.widthIn(min = 56.dp))
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+/** The song page without its header, for the player's About tab. */
+@Composable
+fun SongAbout(trackId: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    // Its own store, cleared when the song changes: the player is open for hours and would
+    // otherwise keep one view model per song that played.
+    val owner = remember(trackId) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val vm: SongViewModel = viewModel(viewModelStoreOwner = owner) { SongViewModel(context.container, trackId) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    if (state.track == null) return
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.fillMaxSize(),
+    ) {
+        songBody(state)
     }
 }
 

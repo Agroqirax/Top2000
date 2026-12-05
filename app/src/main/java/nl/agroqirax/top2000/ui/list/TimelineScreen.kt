@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -134,25 +135,76 @@ fun TimelineScreen(
                     EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
                 }
             }
-            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(80.dp)), modifier = Modifier.fillMaxSize()) {
-                for (item in items) {
-                    when (item) {
-                        is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }
-                        is ListItem.Song -> item(key = item.key) {
-                            val row = item.row
-                            val played = state.livePosition != null && state.broadcastOrder &&
-                                row.position > state.livePosition!!
-                            TrackRow(
-                                row = row,
-                                onClick = { onOpenSong(row.trackId) },
-                                onToggleFavorite = { vm.toggleFavorite(row) },
-                                showTime = state.hasSchedule,
-                                played = played,
-                                highlighted = row.position == state.livePosition,
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
+            TimelineList(
+                state = state,
+                items = items,
+                listState = listState,
+                onOpenSong = onOpenSong,
+                onToggleFavorite = vm::toggleFavorite,
+                contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(80.dp)),
+            )
+        }
+    }
+}
+
+/**
+ * The edition on air, for the player's List tab: the same list as the List tab, in broadcast
+ * order, opened at the song on air, without the year picker, search and filters.
+ */
+@Composable
+fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val vm: TimelineViewModel = viewModel(key = "live-list-$year") { TimelineViewModel(context.container, year) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val items = remember(state.rows, state.broadcastOrder, state.hasSchedule) {
+        buildItems(state.rows, grouped = true, byHour = state.broadcastOrder && state.hasSchedule)
+    }
+    val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
+    // Starts at the song on air every time the tab opens (the list isn't kept between openings).
+    val listState = rememberLazyListState()
+    var scrolled by remember { mutableStateOf(false) }
+    LaunchedEffect(liveIndex) {
+        if (liveIndex >= 0 && !scrolled) {
+            listState.scrollToItem((liveIndex - 2).coerceAtLeast(0))
+            scrolled = true
+        }
+    }
+    if (items.isEmpty() && !state.loading) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(R.drawable.ic_list, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
+        }
+        return
+    }
+    TimelineList(state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 16.dp), modifier)
+}
+
+@Composable
+private fun TimelineList(
+    state: TimelineState,
+    items: List<ListItem>,
+    listState: LazyListState,
+    onOpenSong: (String) -> Unit,
+    onToggleFavorite: (TimelineRow) -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(state = listState, contentPadding = contentPadding, modifier = modifier.fillMaxSize()) {
+        for (item in items) {
+            when (item) {
+                is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }
+                is ListItem.Song -> item(key = item.key) {
+                    val row = item.row
+                    val live = state.livePosition
+                    val played = live != null && state.broadcastOrder && row.position > live
+                    TrackRow(
+                        row = row,
+                        onClick = { onOpenSong(row.trackId) },
+                        onToggleFavorite = { onToggleFavorite(row) },
+                        showTime = state.hasSchedule,
+                        played = played,
+                        highlighted = row.position == live,
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }

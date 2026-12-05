@@ -97,7 +97,7 @@ fun LiveScreen(
             }
             if (state.phase == Schedule.Phase.LIVE && state.nowPlaying.upNext.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.live_up_next)) }
-                state.nowPlaying.upNext.forEach { row ->
+                state.nowPlaying.upNext.take(3).forEach { row ->
                     item(key = "next${row.position}") {
                         TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
                     }

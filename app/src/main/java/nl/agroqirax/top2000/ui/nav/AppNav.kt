@@ -3,7 +3,29 @@ package nl.agroqirax.top2000.ui.nav
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.VerticalDragHandle
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -64,8 +86,13 @@ import nl.agroqirax.top2000.ui.favorites.FavoritesScreen
 import nl.agroqirax.top2000.ui.list.ListFilter
 import nl.agroqirax.top2000.ui.list.TimelineScreen
 import nl.agroqirax.top2000.ui.live.LiveScreen
+import nl.agroqirax.top2000.ui.player.LivingRoom
 import nl.agroqirax.top2000.ui.player.MiniPlayer
-import nl.agroqirax.top2000.ui.player.NowPlayingSheet
+import nl.agroqirax.top2000.ui.player.NowPlayingScreen
+import nl.agroqirax.top2000.ui.player.PlayerActions
+import nl.agroqirax.top2000.ui.player.rememberVisualRadio
+import nl.agroqirax.top2000.ui.components.blockFocusWhen
+import nl.agroqirax.top2000.ui.components.isTv
 import nl.agroqirax.top2000.ui.player.PlayerViewModel
 import nl.agroqirax.top2000.ui.search.SearchScreen
 import nl.agroqirax.top2000.ui.settings.SettingsScreen
@@ -131,7 +158,19 @@ fun AppNav(
     val current = backStack.currentTab()
     val playerVm: PlayerViewModel = viewModel { PlayerViewModel(context.container) }
     val player by playerVm.state.collectAsStateWithLifecycle()
-    var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    val tv = isTv()
+    // On a TV the app opens in living-room mode: the rest of the app isn't made for a remote yet.
+    var playerView by rememberSaveable { mutableStateOf(if (tv) PlayerView.LIVING_ROOM else PlayerView.CLOSED) }
+    // Shared by the player and living-room mode, so switching between them keeps the video.
+    val video = rememberVisualRadio(onHandOver = playerVm::play)
+    LaunchedEffect(playerView) {
+        // Closing the player switches the visual radio back to the audio stream.
+        if (playerView == PlayerView.CLOSED && video.active) {
+            playerVm.play()
+            video.stop()
+        }
+    }
+    val activity = LocalActivity.current
     /** Edition the Stats tab should show once (from a stijgers-en-dalers link). */
     var statsYear by rememberSaveable { mutableStateOf<Int?>(null) }
     NotificationPermissionPrompt()
@@ -172,11 +211,57 @@ fun AppNav(
                 is DeepLink.Votes -> push(VotesRoute(link.round, link.id))
             }
         }
-        nowPlayingOpen = false
+        playerView = PlayerView.CLOSED
         onLaunchHandled()
     }
 
+    val openSong: (String) -> Unit = { id ->
+        // Replace an open song instead of stacking songs endlessly next to a list.
+        if (backStack.lastOrNull() is SongRoute) backStack.removeAt(backStack.lastIndex)
+        backStack.add(SongRoute(id))
+    }
+    val actions = remember(playerVm, backStack) {
+        PlayerActions(
+            toggle = playerVm::toggle,
+            toggleFavorite = { playerVm.toggleFavorite() },
+            openSong = { id ->
+                playerView = PlayerView.CLOSED
+                openSong(id)
+            },
+            playAudio = playerVm::play,
+        )
+    }
+
+    // Wide windows show panes as cards on a tinted background, with a handle to resize them.
+    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+    val wide = directive.maxHorizontalPartitions > 1
+    val paneCard = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
+    val cardDecorator = remember(wide, paneCard) {
+        NavEntryDecorator<NavKey> { entry ->
+            Box(if (wide) paneCard else Modifier) { entry.Content() }
+        }
+    }
+    val paneExpansion = rememberPaneExpansionState()
+    val listDetail = rememberListDetailSceneStrategy<NavKey>(
+        directive = directive,
+        paneExpansionState = paneExpansion,
+        paneExpansionDragHandle = { state ->
+            val interaction = remember { MutableInteractionSource() }
+            VerticalDragHandle(
+                modifier = Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction),
+                interactionSource = interaction,
+            )
+        },
+    )
+
+    Box(Modifier.fillMaxSize()) {
     NavigationSuiteScaffold(
+        modifier = Modifier.blockFocusWhen(playerView != PlayerView.CLOSED),
+        containerColor = if (wide) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = Color.Transparent),
+            navigationRailContainerColor = Color.Transparent,
+        ),
         navigationItems = {
             Tab.entries.forEach { tab ->
                 val selected = tab == current
@@ -198,11 +283,6 @@ fun AppNav(
             Preparing()
             return@NavigationSuiteScaffold
         }
-        val openSong: (String) -> Unit = { id ->
-            // Replace an open song instead of stacking songs endlessly next to a list.
-            if (backStack.lastOrNull() is SongRoute) backStack.removeAt(backStack.lastIndex)
-            backStack.add(SongRoute(id))
-        }
         val openSearch: () -> Unit = { if (backStack.lastOrNull() !is SearchRoute) backStack.add(SearchRoute()) }
         val openArtist: (String) -> Unit = { name ->
             if (backStack.lastOrNull() != ArtistRoute(name)) backStack.add(ArtistRoute(name))
@@ -215,7 +295,7 @@ fun AppNav(
         val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
         val placeholder = ListDetailSceneStrategy.listPane(
             detailPlaceholder = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(if (wide) paneCard else Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(R.drawable.ic_music_note, stringResource(R.string.detail_placeholder_title), stringResource(R.string.detail_placeholder_body))
                 }
             },
@@ -230,11 +310,20 @@ fun AppNav(
         NavDisplay(
             backStack = backStack,
             onBack = back,
+            // Cards get a margin; inside them, screens don't pad for the system bars again.
+            modifier = if (wide) {
+                Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                    .padding(top = 8.dp, bottom = 8.dp, end = 8.dp)
+            } else {
+                Modifier
+            },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
                 rememberViewModelStoreNavEntryDecorator<NavKey>(),
+                cardDecorator,
             ),
-            sceneStrategies = listOf(rememberListDetailSceneStrategy<NavKey>()),
+            sceneStrategies = listOf(listDetail),
             entryProvider = entryProvider {
                 entry<LiveRoute>(metadata = placeholder) {
                     LiveScreen(onOpenSong = openSong, onOpenSearch = openSearch, onOpenSettings = openSettings)
@@ -300,30 +389,56 @@ fun AppNav(
             },
         )
         }
-        Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
+        // Wide: a compact card over the bottom of the list pane, instead of across both panes.
+        Box(
+            Modifier
+                .align(if (wide) Alignment.BottomStart else Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .then(if (wide) Modifier.padding(bottom = 8.dp) else Modifier),
+        ) {
             MiniPlayer(
                 state = player,
                 now = playerVm::now,
                 onToggle = playerVm::toggle,
-                onOpen = { nowPlayingOpen = true },
-                modifier = Modifier.onSizeChanged { overlay = with(density) { it.height.toDp() } },
+                onOpen = { playerView = PlayerView.PLAYER },
+                modifier = Modifier
+                    .then(if (wide) Modifier.width(directive.defaultPanePreferredWidth.coerceAtLeast(320.dp)) else Modifier.fillMaxWidth())
+                    .onSizeChanged { overlay = with(density) { it.height.toDp() } },
             )
         }
-        }
-        if (nowPlayingOpen) {
-            NowPlayingSheet(
-                state = player,
-                now = playerVm::now,
-                onToggle = playerVm::toggle,
-                onToggleFavorite = playerVm::toggleFavorite,
-                onToggleRowFavorite = playerVm::toggleFavorite,
-                onOpenSong = { nowPlayingOpen = false; openSong(it) },
-                onDismiss = { nowPlayingOpen = false },
-                onPlayAudio = playerVm::play,
-            )
         }
     }
+
+    AnimatedVisibility(
+        visible = playerView == PlayerView.PLAYER,
+        enter = slideInVertically { it / 3 } + fadeIn(),
+        exit = slideOutVertically { it / 3 } + fadeOut(),
+    ) {
+        NowPlayingScreen(
+            state = player,
+            now = playerVm::now,
+            video = video,
+            actions = actions,
+            onClose = { playerView = PlayerView.CLOSED },
+            onLivingRoom = { playerView = PlayerView.LIVING_ROOM },
+        )
+    }
+    AnimatedVisibility(visible = playerView == PlayerView.LIVING_ROOM, enter = fadeIn(), exit = fadeOut()) {
+        LivingRoom(
+            state = player,
+            now = playerVm::now,
+            video = video,
+            actions = actions,
+            // On a TV, Back leaves the app (as from any TV app's start screen).
+            onExit = { if (tv) activity?.finish() else playerView = PlayerView.PLAYER },
+            showExit = !tv,
+        )
+    }
+    }
 }
+
+/** What covers the app: nothing (the mini player shows), the full-screen player or living-room mode. */
+private enum class PlayerView { CLOSED, PLAYER, LIVING_ROOM }
 
 /**
  * Android 13+ asks before an app may notify. Ask once, at the moment it starts to matter: when

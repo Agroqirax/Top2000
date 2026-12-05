@@ -1,0 +1,428 @@
+package nl.agroqirax.top2000.ui.player
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.data.live.NowPlaying
+import nl.agroqirax.top2000.data.live.PlaybackStatus
+import nl.agroqirax.top2000.data.prefs.ColorSource
+import nl.agroqirax.top2000.ui.components.AppIcon
+import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.DeltaChip
+import nl.agroqirax.top2000.ui.components.EmptyState
+import nl.agroqirax.top2000.ui.components.TimeFormat
+import nl.agroqirax.top2000.ui.components.tabular
+import nl.agroqirax.top2000.ui.list.LiveListContent
+import nl.agroqirax.top2000.ui.song.SongAbout
+import nl.agroqirax.top2000.ui.theme.LocalAppSettings
+import nl.agroqirax.top2000.ui.theme.Top2000Theme
+import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
+
+enum class PlayerTab(@param:StringRes val label: Int) {
+    LIST(R.string.player_tab_list),
+    LYRICS(R.string.lyrics_title),
+    ABOUT(R.string.player_tab_about),
+}
+
+/** What the player's buttons do; the same for the full-screen player and living-room mode. */
+class PlayerActions(
+    val toggle: () -> Unit,
+    val toggleFavorite: () -> Unit,
+    /** Opens a song's page (and closes the player). */
+    val openSong: (String) -> Unit,
+    /** Starts the audio stream, e.g. when the visual radio stops. */
+    val playAudio: () -> Unit,
+)
+
+/**
+ * The full-screen player, opened from the mini player. Coloured after the cover.
+ *
+ * Phones: the player with a card of tabs (List, Lyrics, About) at the bottom; picking a tab
+ * shrinks the player to one row and the card takes the rest. Landscape and large screens: the
+ * player on the left, the card (on List to start) on the right.
+ */
+@Composable
+fun NowPlayingScreen(
+    state: PlayerState,
+    now: () -> Long,
+    video: VisualRadioPlayer,
+    actions: PlayerActions,
+    onClose: () -> Unit,
+    onLivingRoom: () -> Unit,
+) {
+    val np = state.nowPlaying
+    val settings = LocalAppSettings.current
+    val seed = rememberCoverSeed(np.coverUrl)
+    Top2000Theme(settings.copy(colorSource = ColorSource.SONG), seedOverride = seed) {
+        var tab by rememberSaveable { mutableStateOf<PlayerTab?>(null) }
+        BackHandler(onBack = onClose)
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                val wide = maxWidth > maxHeight || maxWidth >= 840.dp
+                Column(Modifier.fillMaxSize()) {
+                    TopBar(np, video, actions, onClose, onLivingRoom)
+                    if (wide) {
+                        Row(Modifier.weight(1f).padding(start = 24.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            PlayerPanel(state, now, video, actions, Modifier.weight(0.42f).fillMaxHeight())
+                            TabCard(tab ?: PlayerTab.LIST, { tab = it }, np, actions, Modifier.weight(0.58f).fillMaxHeight())
+                        }
+                    } else {
+                        val open = tab
+                        if (open == null) {
+                            PlayerPanel(state, now, video, actions, Modifier.weight(1f).padding(horizontal = 24.dp))
+                            TabCard(null, { tab = it }, np, actions, Modifier.padding(12.dp))
+                        } else {
+                            BackHandler { tab = null }
+                            CompactPlayer(state, now, video, actions, onExpand = { tab = null }, Modifier.padding(horizontal = 12.dp))
+                            TabCard(open, { tab = if (it == open) null else it }, np, actions, Modifier.weight(1f).padding(12.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(np: NowPlaying, video: VisualRadioPlayer, actions: PlayerActions, onClose: () -> Unit, onLivingRoom: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) { AppIcon(R.drawable.ic_expand_more, stringResource(R.string.player_close)) }
+        Text(
+            nowLabel(np),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        VisualRadioToggle(video, actions)
+        IconButton(onClick = onLivingRoom) { AppIcon(R.drawable.ic_fullscreen, stringResource(R.string.living_room_open)) }
+    }
+}
+
+/**
+ * Visual radio on or off. The video has the radio sound too, so the audio stream pauses (audio
+ * focus) while it plays; switching it off goes back to the audio stream.
+ */
+@Composable
+private fun VisualRadioToggle(video: VisualRadioPlayer, actions: PlayerActions) {
+    IconToggleButton(
+        checked = video.active,
+        onCheckedChange = {
+            if (video.active) {
+                video.stop()
+                actions.playAudio()
+            } else {
+                video.start()
+            }
+        },
+    ) {
+        AppIcon(R.drawable.ic_live_tv, stringResource(if (video.active) R.string.visual_radio_audio_only else R.string.visual_radio_watch))
+    }
+}
+
+/**
+ * Cover (or the visual radio), what's on, progress and the controls. When there's little height
+ * (a phone in landscape), the cover moves beside the song info so it stays big enough to see.
+ */
+@Composable
+private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, modifier: Modifier) {
+    val np = state.nowPlaying
+    val progress = rememberProgress(np, now)
+    BoxWithConstraints(modifier) {
+        val short = maxHeight < 440.dp
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 16.dp),
+        ) {
+            if (short) {
+                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Artwork(np, video, Modifier.weight(1f).fillMaxHeight())
+                    StackedSongInfo(np, Modifier.weight(1f))
+                }
+            } else {
+                Artwork(np, video, Modifier.weight(1f).fillMaxWidth())
+                SongInfo(np)
+            }
+            if (progress != null) {
+                Column(Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
+                    LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Text(TimeFormat.time(np.onAir?.start ?: 0), style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text(TimeFormat.time(np.onAir?.end ?: 0), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            } else {
+                val expected = np.onAir?.start
+                if (np.onAir?.pending == true && expected != null) {
+                    Text(stringResource(R.string.player_expected_at, TimeFormat.time(expected)), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Controls(state, video, actions, if (short) 64 else 80)
+        }
+    }
+}
+
+/** The cover, or the visual radio while it's on, as large as fits in [modifier]. */
+@Composable
+private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        if (video.status != VisualRadioPlayer.Status.OFF) {
+            VisualRadioFrame(video, Modifier.widthIn(max = min(maxWidth, maxHeight * 16f / 9f)))
+        } else {
+            val side = min(min(maxWidth, maxHeight), 440.dp)
+            if (side >= 48.dp) CoverImage(np.coverUrl, side, corner = side / 9)
+        }
+    }
+}
+
+/** Position, title with its change since last year, and artist · release year, on few lines. */
+@Composable
+private fun SongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
+    val row = np.row
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (row != null) {
+            Text(
+                row.position.toString(),
+                style = MaterialTheme.typography.displaySmall.tabular(),
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Column(Modifier.weight(1f, fill = false)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    np.title ?: stringResource(R.string.station_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
+            }
+            val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
+            if (artist.isNotEmpty()) {
+                Text(artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** [SongInfo] for a narrow column beside the cover: position and change, title, artist · year. */
+@Composable
+private fun StackedSongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
+    val row = np.row
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (row != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    row.position.toString(),
+                    style = MaterialTheme.typography.displaySmall.tabular(),
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                DeltaChip(row.position, row.previousPosition, row.isReentry)
+            }
+        }
+        Text(
+            np.title ?: stringResource(R.string.station_name),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
+        if (artist.isNotEmpty()) {
+            Text(artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun Controls(state: PlayerState, video: VisualRadioPlayer, actions: PlayerActions, playSize: Int) {
+    val np = state.nowPlaying
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        IconToggleButton(checked = state.isFavorite, onCheckedChange = { actions.toggleFavorite() }, enabled = np.trackId != null) {
+            AppIcon(
+                if (state.isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+                stringResource(if (state.isFavorite) R.string.action_unfavorite else R.string.action_favorite),
+            )
+        }
+        PlayButton(state.playback, video, actions, playSize)
+        IconButton(onClick = { np.trackId?.let(actions.openSong) }, enabled = np.trackId != null) {
+            AppIcon(R.drawable.ic_info, stringResource(R.string.action_song_details))
+        }
+    }
+}
+
+/** Play/pause for whatever plays: the visual radio while it's on, otherwise the audio stream. */
+@Composable
+internal fun PlayButton(
+    playback: PlaybackStatus,
+    video: VisualRadioPlayer,
+    actions: PlayerActions,
+    size: Int,
+    modifier: Modifier = Modifier,
+    remote: Boolean = false,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+) {
+    if (video.active) {
+        val shown = if (video.status == VisualRadioPlayer.Status.LOADING) PlaybackStatus.BUFFERING else PlaybackStatus.PLAYING
+        PlayPauseButton(shown, video::stop, size, modifier, remote, focusRequester)
+    } else {
+        PlayPauseButton(playback, actions.toggle, size, modifier, remote, focusRequester)
+    }
+}
+
+/** The player in one row, above an open tab on phones; tapping it brings the whole player back. */
+@Composable
+private fun CompactPlayer(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, onExpand: () -> Unit, modifier: Modifier) {
+    val np = state.nowPlaying
+    val progress = rememberProgress(np, now)
+    Surface(onClick = onExpand, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
+        Column {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (video.status != VisualRadioPlayer.Status.OFF) {
+                    VisualRadioFrame(video, Modifier.width(96.dp))
+                } else {
+                    CoverImage(np.coverUrl, 56.dp, corner = 14.dp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    val position = np.position
+                    Text(
+                        when {
+                            np.title == null -> stringResource(R.string.station_name)
+                            position != null -> "$position · ${np.title}"
+                            else -> np.title
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        np.artist ?: nowLabel(np),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PlayButton(state.playback, video, actions, 52)
+            }
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    strokeCap = StrokeCap.Round,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).height(3.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The card with List, Lyrics and About. [selected] null: only the tab row (phones, before a tab
+ * is picked). Each tab loads only while it's shown (lyrics are fetched when Lyrics opens).
+ */
+@Composable
+private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: NowPlaying, actions: PlayerActions, modifier: Modifier) {
+    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
+        Column {
+            PrimaryTabRow(
+                selectedTabIndex = selected?.ordinal ?: 0,
+                containerColor = Color.Transparent,
+                indicator = {
+                    if (selected != null) {
+                        TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(selected.ordinal, matchContentSize = true), width = Dp.Unspecified)
+                    }
+                },
+                divider = { if (selected != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                PlayerTab.entries.forEach { t ->
+                    Tab(
+                        selected = t == selected,
+                        onClick = { onSelect(t) },
+                        text = { Text(stringResource(t.label), fontWeight = if (t == selected) FontWeight.Bold else FontWeight.Medium) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (selected != null) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (selected) {
+                        PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
+                        PlayerTab.LYRICS -> if (np.hasSong) {
+                            LyricsContent(Modifier.fillMaxSize())
+                        } else {
+                            Empty(R.drawable.ic_music_note, R.string.lyrics_title, R.string.lyrics_none)
+                        }
+                        PlayerTab.ABOUT -> {
+                            val trackId = np.trackId
+                            if (trackId != null) SongAbout(trackId) else Empty(R.drawable.ic_info, R.string.player_tab_about, R.string.player_about_none)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Empty(icon: Int, @StringRes title: Int, @StringRes body: Int) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyState(icon, stringResource(title), stringResource(body))
+    }
+}

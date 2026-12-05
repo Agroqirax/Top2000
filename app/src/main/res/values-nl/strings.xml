@@ -143,7 +143,6 @@
     <string name="player_coming_up">Zo meteen</string>
     <string name="player_on_radio2">Nu op NPO Radio 2</string>
     <string name="player_expected_at">Verwacht rond %1$s</string>
-    <string name="player_schedule_hint">Op basis van de gepubliceerde planning; NPO zit daar meestal hooguit een minuut of twee naast.</string>
     <string name="settings_stream_quality">Streamkwaliteit</string>
     <string name="settings_stream_normal">Normaal</string>
     <string name="settings_stream_high">Hoog</string>
@@ -307,4 +306,12 @@
     <string name="votes_failed">Deze stemlijst kon niet worden geladen.</string>
     <string name="action_open_in_browser">Openen in browser</string>
     <string name="action_retry">Opnieuw proberen</string>
+    <!-- Speler (volledig scherm) en woonkamermodus -->
+    <string name="player_tab_list">Lijst</string>
+    <string name="player_tab_about">Over</string>
+    <string name="player_close">Speler sluiten</string>
+    <string name="player_about_none">Details zijn er alleen voor nummers uit de Top 2000.</string>
+    <string name="living_room_open">Woonkamermodus</string>
+    <string name="living_room_exit">Woonkamermodus verlaten</string>
+    <string name="living_room_next">Hierna</string>
 </resources>
