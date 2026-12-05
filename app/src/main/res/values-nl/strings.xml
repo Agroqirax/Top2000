@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preparing">27 edities uitpakken…</string>
+
+    <string name="nav_live">Live</string>
+    <string name="nav_list">Lijst</string>
+    <string name="nav_favorites">Favorieten</string>
+    <string name="nav_stats">Statistieken</string>
+    <string name="nav_settings">Instellingen</string>
+
+    <string name="action_back">Terug</string>
+    <string name="action_search">Zoeken</string>
+    <string name="action_clear">Wissen</string>
+    <string name="action_sort">Volgorde wisselen</string>
+    <string name="action_jump_to_now">Nu</string>
+    <string name="action_choose_edition">Editie kiezen</string>
+    <string name="action_favorite">Toevoegen aan favorieten</string>
+    <string name="action_unfavorite">Verwijderen uit favorieten</string>
+    <string name="action_check_now">Zoeken naar nieuwe lijst</string>
+
+    <string name="delta_new">NIEUW</string>
+    <string name="delta_reentry">RE</string>
+
+    <string name="duration_days_hours">%1$d d %2$d u</string>
+    <string name="duration_hours_minutes">%1$d u %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+
+    <string name="list_title_year">Top 2000 van %1$d</string>
+    <string name="list_empty_title">Niets gevonden</string>
+    <string name="list_empty_body">Probeer een andere zoekterm of filter.</string>
+    <string name="filter_all">Alles</string>
+    <string name="filter_favorites">Favorieten</string>
+    <string name="filter_new">Nieuw</string>
+    <string name="filter_reentries">Terugkomers</string>
+    <string name="filter_risers">Stijgers</string>
+    <string name="filter_fallers">Dalers</string>
+    <string name="search_hint">Zoek in deze editie</string>
+
+    <string name="search_all_hint">Zoek in alle nummers en artiesten</string>
+    <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
+    <string name="search_meta">%1$d× · hoogste #%2$d</string>
+
+    <string name="live_on_air_scheduled">Nu op de radio (volgens de planning)</string>
+    <string name="live_up_next">Hierna</string>
+    <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>
+    <string name="live_no_favorites">Geen favorieten meer te gaan. Tik op een hartje in de lijst.</string>
+    <string name="live_starts_in">De Top 2000 van %1$d begint over</string>
+    <string name="live_starts_at">%1$s op NPO Radio 2</string>
+    <string name="live_next_broadcast">De volgende Top 2000 begint over</string>
+    <string name="live_next_broadcast_caption">Eerste kerstdag om middernacht op NPO Radio 2</string>
+    <string name="live_number_one">Nummer 1 van %1$d</string>
+
+    <string name="status_latest">Nieuwste lijst: %1$d</string>
+    <string name="status_awaiting">Wachten op de lijst van %1$d</string>
+    <string name="status_awaiting_body">NPO publiceert de lijst rond 15 december. De app kijkt één keer per dag en haalt hem automatisch op.</string>
+    <string name="status_checking">Bezig met zoeken…</string>
+    <string name="status_new_edition">De lijst van %1$d is binnen!</string>
+    <string name="status_failed">NPO is niet bereikbaar. Probeer het later opnieuw.</string>
+    <string name="status_last_checked">Laatst gecontroleerd %1$s</string>
+
+    <string name="song_history">Positie door de jaren heen</string>
+    <string name="song_per_edition">Per editie</string>
+    <string name="song_in_edition">In %1$d</string>
+    <string name="song_not_in_edition">Niet in deze editie</string>
+    <string name="song_planned_at">Gepland op %1$s</string>
+    <string name="stat_best">Hoogste</string>
+    <string name="stat_lowest">Laagste</string>
+    <string name="stat_editions">Edities</string>
+    <string name="stat_since">sinds %1$d</string>
+    <string name="stat_average">Gemiddeld</string>
+    <string name="stat_biggest_rise">Grootste stijging</string>
+    <string name="stat_biggest_fall">Grootste daling</string>
+    <string name="stat_streak">Op rij</string>
+    <string name="stat_streak_unit">edities</string>
+    <string name="listen_ytm">YouTube Music</string>
+    <string name="listen_spotify">Spotify</string>
+    <string name="detail_placeholder_title">Kies een nummer</string>
+    <string name="detail_placeholder_body">De geschiedenis en statistieken verschijnen hier.</string>
+
+    <string name="favorites_empty_title">Nog geen favorieten</string>
+    <string name="favorites_empty_body">Tik op het hartje naast een nummer. Tijdens de uitzending zie je je favorieten op het tabblad Live.</string>
+    <string name="favorites_in_list">%1$d in de lijst van %2$d</string>
+    <string name="favorites_not_in_list">%1$d niet in de lijst van %2$d</string>
+
+    <string name="stats_compared_to">Vergeleken met %1$d</string>
+    <string name="stats_new">nieuw</string>
+    <string name="stats_reentries">terugkomers</string>
+    <string name="stats_risers">stijgers</string>
+    <string name="stats_fallers">dalers</string>
+    <string name="stats_unchanged">gelijk</string>
+    <string name="stats_dropouts">eruit</string>
+    <string name="stats_biggest_risers">Grootste stijgers</string>
+    <string name="stats_biggest_fallers">Grootste dalers</string>
+    <string name="stats_highest_new">Hoogste nieuwe binnenkomers</string>
+    <string name="stats_highest_reentries">Hoogste terugkomers</string>
+    <string name="stats_dropouts_title">Uit de lijst (positie in %1$d)</string>
+    <string name="stats_top_artists">Meeste nummers</string>
+    <string name="stats_artist_best">hoogste #%1$d</string>
+    <string name="stats_ever_present">In elke editie (%1$d nummers, %2$d×)</string>
+    <plurals name="stats_songs">
+        <item quantity="one">%1$d nummer</item>
+        <item quantity="other">%1$d nummers</item>
+    </plurals>
+
+    <string name="settings_appearance">Weergave</string>
+    <string name="settings_theme">Thema</string>
+    <string name="settings_theme_system">Systeem</string>
+    <string name="settings_theme_light">Licht</string>
+    <string name="settings_theme_dark">Donker</string>
+    <string name="settings_color_source">Kleuren</string>
+    <string name="settings_color_device">Apparaat</string>
+    <string name="settings_color_npo">NPO</string>
+    <string name="settings_color_song">Nummer</string>
+    <string name="settings_color_device_body">Op basis van je achtergrond</string>
+    <string name="settings_color_npo_body">NPO Radio 2-rood</string>
+    <string name="settings_color_song_body">Van de hoes van het nummer op de radio; nummerpagina\'s gebruiken hun eigen hoes</string>
+    <string name="settings_pure_black">Puur zwart</string>
+    <string name="settings_pure_black_body">Zwarte achtergrond in het donkere thema</string>
+    <string name="settings_language">Taal</string>
+    <string name="settings_language_body">Nederlands of Engels</string>
+    <string name="settings_data">Gegevens</string>
+    <string name="settings_check_body">De app kijkt één keer per dag, vaker tijdens de uitzending</string>
+    <string name="settings_editions">%1$d edities op dit apparaat</string>
+    <string name="settings_debug">Debug</string>
+    <string name="settings_time_travel">Tijdreizen</string>
+    <string name="settings_time_travel_off">Uit: de app gebruikt de echte tijd</string>
+    <string name="settings_time_travel_on">De app denkt dat het %1$s is</string>
+    <string name="settings_time_travel_reset">Echte tijd</string>
+    <string name="settings_about">Over</string>
+    <string name="settings_about_body">Vrije en open-source software (GPL-3.0). Onofficiële app, niet verbonden aan NPO of NPO Radio 2. Lijstgegevens © NPO Radio 2.</string>
+</resources>

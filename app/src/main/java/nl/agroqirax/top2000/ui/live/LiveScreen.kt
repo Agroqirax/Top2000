@@ -1,0 +1,209 @@
+package nl.agroqirax.top2000.ui.live
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.core.schedule.Schedule
+import nl.agroqirax.top2000.data.db.TimelineRow
+import nl.agroqirax.top2000.data.repo.SyncOutcome
+import nl.agroqirax.top2000.ui.components.AppIcon
+import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.DeltaChip
+import nl.agroqirax.top2000.ui.components.PositionNumber
+import nl.agroqirax.top2000.ui.components.TimeFormat
+import nl.agroqirax.top2000.ui.components.TrackRow
+import nl.agroqirax.top2000.ui.components.durationText
+
+@Composable
+fun LiveScreen(
+    onOpenSong: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val context = LocalContext.current
+    val vm: LiveViewModel = viewModel { LiveViewModel(context.container) }
+    val state by vm.state.collectAsStateWithLifecycle()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Black) },
+                actions = {
+                    IconButton(onClick = onOpenSearch) { AppIcon(R.drawable.ic_search, stringResource(R.string.action_search)) }
+                    IconButton(onClick = onOpenSettings) { AppIcon(R.drawable.ic_settings, stringResource(R.string.nav_settings)) }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val edition = state.edition
+            item {
+                when {
+                    state.phase == Schedule.Phase.LIVE && state.current != null -> OnAirCard(state.current!!, state.progress, onOpenSong)
+                    state.phase == Schedule.Phase.BEFORE && edition?.plannedStart != null -> CountdownCard(
+                        title = stringResource(R.string.live_starts_in, edition.year),
+                        seconds = edition.plannedStart - state.now,
+                        caption = stringResource(R.string.live_starts_at, TimeFormat.dayTime(edition.plannedStart)),
+                    )
+                    state.nextBroadcastStart != null -> CountdownCard(
+                        title = stringResource(R.string.live_next_broadcast),
+                        seconds = state.nextBroadcastStart!! - state.now,
+                        caption = stringResource(R.string.live_next_broadcast_caption),
+                    )
+                }
+            }
+            if (state.upNext.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.live_up_next)) }
+                state.upNext.forEach { row ->
+                    item(key = "next${row.position}") {
+                        TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
+                    }
+                }
+            }
+            if (state.phase != Schedule.Phase.AFTER && edition != null) {
+                item {
+                    SectionTitle(stringResource(R.string.live_your_favorites, state.favoritesInEdition, edition.year))
+                }
+                if (state.favoritesUpcoming.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.live_no_favorites),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                state.favoritesUpcoming.forEach { row ->
+                    item(key = "fav${row.position}") {
+                        TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
+                    }
+                }
+            }
+            if (state.phase == Schedule.Phase.AFTER || state.phase == Schedule.Phase.UNSCHEDULED) {
+                state.numberOne?.let { one ->
+                    item { SectionTitle(stringResource(R.string.live_number_one, one.year)) }
+                    item(key = "one") { TrackRow(one, onClick = { onOpenSong(one.trackId) }, onToggleFavorite = { vm.toggleFavorite(one) }, showTime = false) }
+                }
+            }
+            item { EditionStatusCard(state, vm::checkNow) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun OnAirCard(row: TimelineRow, progress: Float?, onOpenSong: (String) -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) },
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text(stringResource(R.string.live_on_air_scheduled), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(row.coverUrl, 112.dp, corner = 28.dp)
+                Spacer(Modifier.size(16.dp))
+                Column(Modifier.weight(1f)) {
+                    PositionNumber(row.position, large = true)
+                    Text(row.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(row.artist, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    DeltaChip(row.position, row.previousPosition, row.isReentry)
+                }
+            }
+            if (progress != null) {
+                Spacer(Modifier.height(16.dp))
+                LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountdownCard(title: String, seconds: Long, caption: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(durationText(seconds), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+            Text(caption, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun EditionStatusCard(state: LiveState, onCheck: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(16.dp).fillMaxWidth()) {
+            val awaiting = state.awaitingYear
+            Text(
+                if (awaiting != null) stringResource(R.string.status_awaiting, awaiting)
+                else stringResource(R.string.status_latest, state.edition?.year ?: 0),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (awaiting != null) {
+                Text(stringResource(R.string.status_awaiting_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val result = state.syncResult
+            val message = when {
+                state.syncing -> stringResource(R.string.status_checking)
+                result is SyncOutcome.NewEdition -> stringResource(R.string.status_new_edition, result.year)
+                result is SyncOutcome.Failed -> stringResource(R.string.status_failed)
+                state.lastSync > 0 -> stringResource(R.string.status_last_checked, TimeFormat.dayTime(state.lastSync))
+                else -> null
+            }
+            if (message != null) {
+                Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+            FilledTonalButton(onClick = onCheck, enabled = !state.syncing, modifier = Modifier.padding(top = 8.dp).widthIn(min = 120.dp)) {
+                AppIcon(R.drawable.ic_refresh, null, Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.action_check_now))
+            }
+        }
+    }
+}

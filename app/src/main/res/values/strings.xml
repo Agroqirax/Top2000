@@ -1,3 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Top 2000</string>
+    <string name="app_name" translatable="false">Top 2000</string>
+    <string name="preparing">Unpacking 27 editions…</string>
+
+    <!-- Navigation -->
+    <string name="nav_live">Live</string>
+    <string name="nav_list">List</string>
+    <string name="nav_favorites">Favourites</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Actions -->
+    <string name="action_back">Back</string>
+    <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_sort">Change order</string>
+    <string name="action_jump_to_now">Now</string>
+    <string name="action_choose_edition">Choose edition</string>
+    <string name="action_favorite">Add to favourites</string>
+    <string name="action_unfavorite">Remove from favourites</string>
+    <string name="action_check_now">Check for a new list</string>
+
+    <!-- Movement -->
+    <string name="delta_new">NEW</string>
+    <string name="delta_reentry">RE</string>
+
+    <!-- Durations -->
+    <string name="duration_days_hours">%1$d d %2$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+
+    <!-- List -->
+    <string name="list_title_year">Top 2000 of %1$d</string>
+    <string name="list_empty_title">Nothing found</string>
+    <string name="list_empty_body">Try another search or filter.</string>
+    <string name="filter_all">All</string>
+    <string name="filter_favorites">Favourites</string>
+    <string name="filter_new">New</string>
+    <string name="filter_reentries">Re-entries</string>
+    <string name="filter_risers">Risers</string>
+    <string name="filter_fallers">Fallers</string>
+    <string name="search_hint">Search this edition</string>
+
+    <!-- Search -->
+    <string name="search_all_hint">Search all songs and artists</string>
+    <string name="search_all_empty">No song in any edition matches.</string>
+    <string name="search_meta">%1$d× · best #%2$d</string>
+
+    <!-- Live -->
+    <string name="live_on_air_scheduled">On air now (according to the schedule)</string>
+    <string name="live_up_next">Up next</string>
+    <string name="live_your_favorites">Your favourites (%1$d in %2$d)</string>
+    <string name="live_no_favorites">No upcoming favourites. Tap a heart in the list to get one here.</string>
+    <string name="live_starts_in">The Top 2000 of %1$d starts in</string>
+    <string name="live_starts_at">%1$s on NPO Radio 2</string>
+    <string name="live_next_broadcast">The next Top 2000 starts in</string>
+    <string name="live_next_broadcast_caption">Christmas Day at midnight on NPO Radio 2</string>
+    <string name="live_number_one">Number 1 of %1$d</string>
+
+    <!-- Edition status -->
+    <string name="status_latest">Latest list: %1$d</string>
+    <string name="status_awaiting">Waiting for the %1$d list</string>
+    <string name="status_awaiting_body">NPO publishes the list around 15 December. The app checks once a day and picks it up automatically.</string>
+    <string name="status_checking">Checking…</string>
+    <string name="status_new_edition">The %1$d list is in!</string>
+    <string name="status_failed">Couldn\'t reach NPO. Try again later.</string>
+    <string name="status_last_checked">Last checked %1$s</string>
+
+    <!-- Song -->
+    <string name="song_history">Position over the years</string>
+    <string name="song_per_edition">Per edition</string>
+    <string name="song_in_edition">In %1$d</string>
+    <string name="song_not_in_edition">Not in this edition</string>
+    <string name="song_planned_at">Planned for %1$s</string>
+    <string name="stat_best">Highest</string>
+    <string name="stat_lowest">Lowest</string>
+    <string name="stat_editions">Editions</string>
+    <string name="stat_since">since %1$d</string>
+    <string name="stat_average">Average</string>
+    <string name="stat_biggest_rise">Biggest rise</string>
+    <string name="stat_biggest_fall">Biggest fall</string>
+    <string name="stat_streak">In a row</string>
+    <string name="stat_streak_unit">editions</string>
+    <string name="listen_ytm">YouTube Music</string>
+    <string name="listen_spotify">Spotify</string>
+    <string name="detail_placeholder_title">Pick a song</string>
+    <string name="detail_placeholder_body">Its history and statistics show up here.</string>
+
+    <!-- Favourites -->
+    <string name="favorites_empty_title">No favourites yet</string>
+    <string name="favorites_empty_body">Tap the heart next to a song. Favourites show up on the Live tab during the broadcast.</string>
+    <string name="favorites_in_list">%1$d in the %2$d list</string>
+    <string name="favorites_not_in_list">%1$d not in the %2$d list</string>
+
+    <!-- Stats -->
+    <string name="stats_compared_to">Compared to %1$d</string>
+    <string name="stats_new">new</string>
+    <string name="stats_reentries">re-entries</string>
+    <string name="stats_risers">risers</string>
+    <string name="stats_fallers">fallers</string>
+    <string name="stats_unchanged">unchanged</string>
+    <string name="stats_dropouts">dropped out</string>
+    <string name="stats_biggest_risers">Biggest risers</string>
+    <string name="stats_biggest_fallers">Biggest fallers</string>
+    <string name="stats_highest_new">Highest new entries</string>
+    <string name="stats_highest_reentries">Highest re-entries</string>
+    <string name="stats_dropouts_title">Dropped out (position in %1$d)</string>
+    <string name="stats_top_artists">Most songs</string>
+    <string name="stats_artist_best">highest #%1$d</string>
+    <string name="stats_ever_present">In every edition (%1$d songs, %2$d×)</string>
+    <plurals name="stats_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_color_source">Colours</string>
+    <string name="settings_color_device">Device</string>
+    <string name="settings_color_npo">NPO</string>
+    <string name="settings_color_song">Song</string>
+    <string name="settings_color_device_body">Based on your wallpaper</string>
+    <string name="settings_color_npo_body">NPO Radio 2 red</string>
+    <string name="settings_color_song_body">From the cover of the song on air; song pages use their own cover</string>
+    <string name="settings_pure_black">Pure black</string>
+    <string name="settings_pure_black_body">Black background in dark theme</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_body">English or Dutch</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_check_body">The app checks once a day, more often during the broadcast</string>
+    <string name="settings_editions">%1$d editions on this device</string>
+    <string name="settings_debug">Debug</string>
+    <string name="settings_time_travel">Time travel</string>
+    <string name="settings_time_travel_off">Off: the app uses the real time</string>
+    <string name="settings_time_travel_on">The app thinks it is %1$s</string>
+    <string name="settings_time_travel_reset">Real time</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2.</string>
 </resources>

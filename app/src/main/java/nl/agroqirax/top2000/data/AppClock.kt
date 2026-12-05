@@ -1,0 +1,24 @@
+package nl.agroqirax.top2000.data
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.delay
+
+/**
+ * The app's notion of "now" in epoch seconds. In debug builds a time-travel offset can be set
+ * to replay a past broadcast (e.g. 2025) as if it were live.
+ */
+class AppClock {
+    @Volatile
+    var offsetSeconds: Long = 0L
+
+    fun now(): Long = System.currentTimeMillis() / 1000 + offsetSeconds
+
+    /** Emits [now] immediately and then every [periodMillis]. */
+    fun ticks(periodMillis: Long = 15_000): Flow<Long> = flow {
+        while (true) {
+            emit(now())
+            delay(periodMillis)
+        }
+    }
+}

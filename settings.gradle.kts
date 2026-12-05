@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Top 2000"
 include(":app")
+include(":core")
+include(":seedtool")

@@ -1,0 +1,145 @@
+package nl.agroqirax.top2000.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import nl.agroqirax.top2000.R
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+@Composable
+fun AppIcon(@DrawableRes icon: Int, contentDescription: String?, modifier: Modifier = Modifier) {
+    Icon(painterResource(icon), contentDescription, modifier)
+}
+
+/** Album cover with a music-note placeholder. */
+@Composable
+fun CoverImage(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 5) {
+    val shape = RoundedCornerShape(corner)
+    Box(
+        modifier
+            .size(size)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(R.drawable.ic_music_note, null, Modifier.size(size / 2.5f))
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size),
+            )
+        }
+    }
+}
+
+/** Tabular (fixed-width) digits so numbers line up in lists. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** Chart position, bold with tabular digits so rows line up. */
+@Composable
+fun PositionNumber(position: Int, modifier: Modifier = Modifier, large: Boolean = false) {
+    Text(
+        text = position.toString(),
+        modifier = modifier,
+        style = (if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge).tabular(),
+        fontWeight = FontWeight.Black,
+        textAlign = TextAlign.End,
+    )
+}
+
+/** Movement compared to the previous edition: ▲ risen, ▼ fallen, = stale, NEW, RE(-entry). */
+@Composable
+fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val (text, container, content) = when {
+        previousPosition == null && isReentry -> Triple(stringResource(R.string.delta_reentry), colors.secondaryContainer, colors.onSecondaryContainer)
+        previousPosition == null -> Triple(stringResource(R.string.delta_new), colors.tertiaryContainer, colors.onTertiaryContainer)
+        previousPosition > position -> Triple("▲${previousPosition - position}", colors.primaryContainer, colors.onPrimaryContainer)
+        previousPosition < position -> Triple("▼${position - previousPosition}", colors.surfaceContainerHighest, colors.onSurfaceVariant)
+        else -> Triple("=", colors.surfaceContainerHighest, colors.onSurfaceVariant)
+    }
+    Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+object TimeFormat {
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+    private val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
+    fun time(epochSeconds: Long): String = Instant.ofEpochSecond(epochSeconds).atZone(zone).format(time)
+
+    /** "Thu 25 Dec" in the user's language. */
+    fun day(epochSeconds: Long): String =
+        Instant.ofEpochSecond(epochSeconds).atZone(zone)
+            .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+
+    fun dayTime(epochSeconds: Long): String = "${day(epochSeconds)} · ${time(epochSeconds)}"
+
+    fun hourKey(epochSeconds: Long): Long = Instant.ofEpochSecond(epochSeconds).atZone(zone).let {
+        it.toLocalDate().toEpochDay() * 24 + it.hour
+    }
+}
+
+/** "3 d 4 h", "2 h 5 min", "12 min" — coarse, friendly countdown text. */
+@Composable
+fun durationText(seconds: Long): String {
+    val s = seconds.coerceAtLeast(0)
+    val days = s / 86_400
+    val hours = (s % 86_400) / 3_600
+    val minutes = (s % 3_600) / 60
+    return when {
+        days > 0 -> stringResource(R.string.duration_days_hours, days, hours)
+        hours > 0 -> stringResource(R.string.duration_hours_minutes, hours, minutes)
+        else -> stringResource(R.string.duration_minutes, minutes.coerceAtLeast(1))
+    }
+}
+
+@Composable
+fun EmptyState(@DrawableRes icon: Int, title: String, body: String, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Column(
+        modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppIcon(icon, null, Modifier.size(48.dp).padding(bottom = 8.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}

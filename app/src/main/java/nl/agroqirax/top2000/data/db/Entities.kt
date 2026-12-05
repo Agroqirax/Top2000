@@ -1,0 +1,120 @@
+package nl.agroqirax.top2000.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** A song, identified by its canonical id (see `TrackMerger` in :core). */
+@Entity(tableName = "track", indices = [Index("slug")])
+data class TrackEntity(
+    @PrimaryKey val id: String,
+    val artist: String,
+    val title: String,
+    val coverUrl: String?,
+    val previewUrl: String?,
+    /** Statistics slug, e.g. "queen/bohemian-rhapsody" (deep links + NPO stats pages). */
+    val slug: String?,
+    /** NPO song page path, e.g. "/muziek/nummers/{uuid}/bohemian-rhapsody". */
+    val detailPath: String?,
+    val releaseYear: Int?,
+    /** Normalized "artist title" for searching. */
+    val searchText: String,
+)
+
+/** Every NPO track UUID ever seen, mapped to our canonical track id. */
+@Entity(tableName = "track_alias", indices = [Index("trackId")])
+data class TrackAliasEntity(
+    @PrimaryKey val npoId: String,
+    val trackId: String,
+)
+
+@Entity(tableName = "edition")
+data class EditionEntity(
+    @PrimaryKey val year: Int,
+    val slug: String,
+    val chartDate: String?,
+    /** Epoch seconds of the first planned broadcast; null for editions without a schedule. */
+    val plannedStart: Long?,
+    /** Epoch seconds of the last planned broadcast (#1). */
+    val plannedLastStart: Long?,
+    /** True when the data came from the bundled seed rather than the network. */
+    val fromSeed: Boolean,
+    val etag: String?,
+    /** Epoch seconds of the last successful network check. */
+    val lastFetched: Long?,
+    val isActive: Boolean,
+)
+
+@Entity(
+    tableName = "chart_entry",
+    primaryKeys = ["year", "position"],
+    indices = [Index("trackId"), Index(value = ["year", "trackId"], unique = true)],
+)
+data class ChartEntryEntity(
+    val year: Int,
+    val position: Int,
+    val trackId: String,
+    /** Planned broadcast start, epoch seconds. */
+    val plannedTime: Long?,
+    /** Position in the previous edition; null when the song was not in it. */
+    val previousPosition: Int?,
+    /** Not in the previous edition, but in an earlier one. */
+    val isReentry: Boolean,
+)
+
+@Entity(tableName = "favorite")
+data class FavoriteEntity(
+    @PrimaryKey val trackId: String,
+    /** Notify before this song is broadcast. */
+    val notify: Boolean = true,
+    val addedAt: Long,
+    /** "manual" or "csv". */
+    val source: String = "manual",
+)
+
+/** Song details fetched on demand from the NPO song page. */
+@Entity(tableName = "track_details")
+data class TrackDetailsEntity(
+    @PrimaryKey val trackId: String,
+    val youtubeId: String?,
+    val spotifyUrl: String?,
+    val summary: String?,
+    val fetchedAt: Long,
+)
+
+// ---- Query projections ----
+
+data class TimelineRow(
+    val year: Int,
+    val position: Int,
+    val trackId: String,
+    val plannedTime: Long?,
+    val previousPosition: Int?,
+    val isReentry: Boolean,
+    val artist: String,
+    val title: String,
+    val coverUrl: String?,
+    @ColumnInfo(name = "isFavorite") val isFavorite: Boolean,
+)
+
+data class HistoryPoint(val year: Int, val position: Int, val plannedTime: Long?)
+
+data class TrackIndexRow(val id: String, val artist: String, val title: String, val slug: String?)
+
+data class ArtistCount(val artist: String, val songs: Int, val best: Int)
+
+data class SearchRow(
+    val trackId: String,
+    val artist: String,
+    val title: String,
+    val coverUrl: String?,
+    val searchText: String,
+    /** Position in the latest edition, null when not in it. */
+    val position: Int?,
+    val editions: Int,
+    val best: Int?,
+    val isFavorite: Boolean,
+)
+
+data class TrackEditionCount(val trackId: String, val editions: Int)
