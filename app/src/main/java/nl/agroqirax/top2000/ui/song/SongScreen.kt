@@ -80,6 +80,7 @@ fun SongScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val settings = LocalAppSettings.current
     val seed = if (settings.colorSource == ColorSource.SONG) rememberCoverSeed(state.track?.coverUrl) else null
+    val preview = rememberPreviewPlayer()
 
     Top2000Theme(settings, seedOverride = seed) {
         Scaffold(
@@ -112,7 +113,12 @@ fun SongScreen(
             ) {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CoverImage(track.coverUrl, 200.dp, corner = 40.dp)
+                        Box {
+                            CoverImage(track.coverUrl, 200.dp, corner = 40.dp)
+                            track.previewUrl?.let { url ->
+                                PreviewButton(preview, url, Modifier.align(Alignment.BottomEnd).padding(6.dp))
+                            }
+                        }
                         Spacer(Modifier.height(16.dp))
                         Text(
                             track.title,

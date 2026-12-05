@@ -91,7 +91,13 @@ class NowPlayingRepository(
     /** Set by the playback service. */
     val playback = MutableStateFlow(PlaybackStatus.STOPPED)
 
-    private val plays = MutableStateFlow<List<Play>>(emptyList())
+    private val _plays = MutableStateFlow<List<Play>>(emptyList())
+
+    /** NPO's recent plays as last fetched, newest first. */
+    val plays: StateFlow<List<Play>> = _plays.asStateFlow()
+
+    /** When the miniplayer was last asked and what went wrong, if anything (for diagnostics). */
+    val lastFetch = MutableStateFlow<FetchInfo?>(null)
     private val _icy = MutableStateFlow<IcyEvent?>(null)
 
     /** The last stream title change heard in the audio, with when it was rendered. */
@@ -114,7 +120,7 @@ class NowPlayingRepository(
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
 
-    val state: StateFlow<NowPlaying> = combine(liveEdition, plays, clock.ticks(5_000)) { le, ps, now -> Triple(le, ps, now) }
+    val state: StateFlow<NowPlaying> = combine(liveEdition, _plays, clock.ticks(5_000)) { le, ps, now -> Triple(le, ps, now) }
         .mapLatest { (le, ps, now) -> compute(le, ps, now) }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), NowPlaying())
@@ -128,7 +134,7 @@ class NowPlayingRepository(
     }
 
     /** A one-off answer for widgets and the tile, without keeping flows alive. */
-    suspend fun snapshot(): NowPlaying = compute(edition(), plays.value, clock.now())
+    suspend fun snapshot(): NowPlaying = compute(edition(), _plays.value, clock.now())
 
     /** The newest edition, loading it if nothing is observing it right now. */
     suspend fun edition(): LiveEdition? =
@@ -147,6 +153,11 @@ class NowPlayingRepository(
         }
     }
 
+    /** Asks NPO again now (still no more often than every [MIN_INTERVAL_MS]); only while polling is active. */
+    fun checkNow() {
+        wake.trySend(Unit)
+    }
+
     private suspend fun pollLoop() {
         var failures = 0
         while (true) {
@@ -156,8 +167,16 @@ class NowPlayingRepository(
             if (clock.offsetSeconds == 0L) {
                 lastFetchElapsed = SystemClock.elapsedRealtime()
                 runCatching { npo.miniplayer() }
-                    .onSuccess { plays.value = Play.from(it); failures = 0 }
-                    .onFailure { failures++; Log.w(TAG, "Miniplayer failed ($failures)", it) }
+                    .onSuccess {
+                        _plays.value = Play.from(it)
+                        failures = 0
+                        lastFetch.value = FetchInfo(System.currentTimeMillis(), null)
+                    }
+                    .onFailure {
+                        failures++
+                        lastFetch.value = FetchInfo(System.currentTimeMillis(), it.toString())
+                        Log.w(TAG, "Miniplayer failed ($failures)", it)
+                    }
             }
             withTimeoutOrNull(nextDelayMs(failures)) { wake.receive() }
         }
@@ -166,7 +185,7 @@ class NowPlayingRepository(
     private fun nextDelayMs(failures: Int): Long {
         if (failures > 0) return (30_000L shl (failures - 1).coerceAtMost(4)).coerceAtMost(300_000L)
         val now = System.currentTimeMillis() / 1000
-        val end = plays.value.firstOrNull()?.end
+        val end = _plays.value.firstOrNull()?.end
         val live = liveEdition.value?.schedule?.phaseAt(clock.now()) == Schedule.Phase.LIVE
         return when {
             end != null && end > now -> ((end - now + 8) * 1000).coerceIn(15_000, 120_000)
@@ -202,6 +221,8 @@ class NowPlayingRepository(
     }
 }
 
-/** A stream title change; [atMillis] is when the player rendered it (wall clock). */
 /** An ICY title as the listener heard it; [atMillis] is wall-clock time of playout. */
 data class IcyEvent(val title: String, val atMillis: Long, val boundary: Boolean)
+
+/** A miniplayer request: when (wall-clock millis) and the error, or null when it worked. */
+data class FetchInfo(val atMillis: Long, val error: String?)

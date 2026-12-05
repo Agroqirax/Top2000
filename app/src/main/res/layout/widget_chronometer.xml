@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ticks by itself on the home screen: the last hour of a countdown needs no app wake-ups. -->
+<!-- Ticks by itself on the home screen: the countdown needs no app wake-ups. Glance gives the
+     frame a fixed size (it stretches unsized embedded views), so fill it and centre the text. -->
 <Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/countdown"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:countDown="true"
     android:fontFeatureSettings="tnum"
+    android:gravity="start|center_vertical"
+    android:maxLines="1"
     android:textColor="?android:attr/textColorPrimary"
-    android:textSize="28sp"
+    android:textSize="28dp"
     android:textStyle="bold" />

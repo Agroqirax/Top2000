@@ -28,6 +28,7 @@
     <!-- Durations -->
     <string name="duration_days_hours">%1$d d %2$d h</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="countdown_days">%1$d d %2$s</string>
     <string name="duration_minutes">%1$d min</string>
 
     <!-- List -->
@@ -181,6 +182,7 @@
     <string name="settings_exact">Exact timing</string>
     <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the minute instead of within a couple of minutes</string>
     <string name="settings_listening">Listening</string>
+    <string name="settings_debug_live">Live diagnostics</string>
     <string name="settings_debug_alert">Send the next favourite alert now</string>
     <string name="tile_label">NPO Radio 2 live</string>
 
@@ -190,7 +192,10 @@
     <string name="widget_countdown_name">Top 2000 countdown</string>
     <string name="widget_countdown_description">Counts down to a song or your next favourite</string>
     <string name="widget_next_favorite">Next favourite</string>
-    <string name="widget_planned">Planned %1$s</string>
+    <plurals name="widget_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
     <string name="widget_played">Played ✓</string>
     <string name="widget_not_in_list">Not in the %1$d list</string>
     <string name="widget_unscheduled">No time planned yet</string>
@@ -224,6 +229,9 @@
     <string name="settings_links">nporadio2.nl links</string>
     <string name="settings_links_on">Top 2000 pages on nporadio2.nl open in this app</string>
     <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by default\"</string>
+    <string name="preview_play">Play preview</string>
+    <string name="preview_pause">Pause preview</string>
+    <string name="preview_failed">Couldn\'t play the preview</string>
     <string name="listen_more">More apps</string>
     <string name="song_story">The story</string>
     <string name="song_story_source">From nporadio2.nl, in Dutch</string>

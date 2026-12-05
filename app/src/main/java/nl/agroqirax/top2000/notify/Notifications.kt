@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.notify
 
+import androidx.core.net.toUri
+import android.net.Uri
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -49,8 +51,11 @@ class Notifications(private val context: Context, private val clock: AppClock) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             )
 
-    /** "#57 Hotel California · Eagles, in ~10 min" with a live countdown and Listen action. */
-    suspend fun favoriteSoon(alert: AlertRow) {
+    /**
+     * "#57 Hotel California · Eagles at 14:35" with a live countdown, plus Listen live and
+     * YouTube Music actions. [youtubeId] is only what's cached: an alarm doesn't wait for the network.
+     */
+    suspend fun favoriteSoon(alert: AlertRow, youtubeId: String? = null) {
         if (!canPost()) return
         val now = clock.now()
         val minutes = ((alert.plannedTime - now + 30) / 60).coerceAtLeast(0)
@@ -84,6 +89,11 @@ class Notifications(private val context: Context, private val clock: AppClock) {
                 context.getString(R.string.action_listen_live),
                 activityIntent(alert.position + LISTEN_OFFSET, MainActivity.listenIntent(context)),
             )
+            .addAction(
+                R.drawable.ic_open_in_new,
+                context.getString(R.string.listen_ytm),
+                activityIntent(alert.position + OPEN_OFFSET, Intent(Intent.ACTION_VIEW, youTubeMusicUri(alert, youtubeId))),
+            )
             .build()
         manager.notify(TAG_COMING_UP, alert.position, notification)
     }
@@ -102,6 +112,13 @@ class Notifications(private val context: Context, private val clock: AppClock) {
             .build()
         manager.notify(TAG_NEW_LIST, year, notification)
     }
+
+    private fun youTubeMusicUri(alert: AlertRow, youtubeId: String?): Uri =
+        if (youtubeId != null) {
+            "https://music.youtube.com/watch?v=$youtubeId".toUri()
+        } else {
+            "https://music.youtube.com/search?q=${Uri.encode("${alert.artist} ${alert.title}")}".toUri()
+        }
 
     private fun activityIntent(requestCode: Int, intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -123,6 +140,7 @@ class Notifications(private val context: Context, private val clock: AppClock) {
         private const val TAG_NEW_LIST = "new_list"
         private const val NEW_LIST_ID = 1_000_000
         private const val LISTEN_OFFSET = 10_000
+        private const val OPEN_OFFSET = 20_000
         private const val EXPIRE_AFTER_START_MS = 10 * 60_000L
         private const val COVER_TIMEOUT_MS = 5_000L
     }

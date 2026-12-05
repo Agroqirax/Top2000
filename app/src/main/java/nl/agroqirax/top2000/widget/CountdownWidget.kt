@@ -1,5 +1,11 @@
 package nl.agroqirax.top2000.widget
 
+import androidx.glance.layout.width
+import androidx.glance.layout.height
+import android.view.Gravity
+import androidx.glance.ColorFilter
+import androidx.compose.ui.unit.Dp
+import android.util.TypedValue
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -39,7 +45,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -49,7 +54,6 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.ui.components.TimeFormat
-import nl.agroqirax.top2000.ui.components.durationText
 import java.time.Instant
 
 /** What a countdown widget points at, resolved from local data. */
@@ -69,7 +73,7 @@ data class CountdownTarget(
 /** Counts down to a chosen song, or to the next favourite. Configured by [CountdownConfigActivity]. */
 class CountdownWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM))
+    override val sizeMode = SizeMode.Responsive(Layout.entries.mapTo(HashSet()) { it.size })
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val c = context.container
@@ -87,90 +91,173 @@ class CountdownWidget : GlanceAppWidget() {
         }
     }
 
+    /**
+     * One layout per size; the launcher shows the biggest that fits. Wide ones put the countdown
+     * beside the song, so a one-row strip still has room for the cover.
+     */
+    private enum class Layout(
+        val size: DpSize,
+        val wide: Boolean,
+        val cover: Dp,
+        val bigSp: Int,
+        val padding: Dp,
+        val artist: Boolean,
+        val detail: Boolean,
+        val titleLines: Int,
+    ) {
+        SMALL(DpSize(110.dp, 70.dp), wide = false, cover = 0.dp, bigSp = 24, padding = 10.dp, artist = false, detail = false, titleLines = 1),
+        MEDIUM(DpSize(150.dp, 100.dp), wide = false, cover = 0.dp, bigSp = 26, padding = 12.dp, artist = true, detail = false, titleLines = 1),
+        TALL(DpSize(150.dp, 130.dp), wide = false, cover = 48.dp, bigSp = 28, padding = 12.dp, artist = true, detail = true, titleLines = 2),
+        WIDE(DpSize(280.dp, 70.dp), wide = true, cover = 50.dp, bigSp = 26, padding = 10.dp, artist = true, detail = false, titleLines = 1),
+        WIDE_TALL(DpSize(340.dp, 104.dp), wide = true, cover = 72.dp, bigSp = 30, padding = 12.dp, artist = true, detail = true, titleLines = 1),
+    }
+
+    /** The big line ([big] text or a ticking chronometer), a smaller [detail], or just a [message]. */
+    private class Status(
+        val big: String? = null,
+        val chronometer: Boolean = false,
+        val detail: String? = null,
+        val message: String? = null,
+    ) {
+        val hasBig: Boolean get() = chronometer || big != null
+    }
+
+    private fun status(context: Context, target: CountdownTarget, now: Long): Status {
+        val planned = target.planned
+        return when (target.state) {
+            CountdownTarget.State.COUNTING -> when {
+                planned == null -> Status()
+                planned - now < CHRONOMETER_SECONDS -> Status(chronometer = true, detail = TimeFormat.dayTime(planned))
+                else -> {
+                    val days = ((planned - now) / DAY).toInt()
+                    Status(big = context.resources.getQuantityString(R.plurals.widget_in_days, days, days), detail = TimeFormat.dayTime(planned))
+                }
+            }
+            CountdownTarget.State.ON_AIR -> Status(big = context.getString(R.string.player_on_air), detail = planned?.let(TimeFormat::time))
+            CountdownTarget.State.PLAYED -> Status(big = context.getString(R.string.widget_played), detail = planned?.let(TimeFormat::dayTime))
+            CountdownTarget.State.NOT_IN_LIST -> Status(message = context.getString(R.string.widget_not_in_list, target.year ?: 0))
+            CountdownTarget.State.AWAITING_LIST -> Status(message = context.getString(R.string.status_awaiting, target.year ?: 0))
+            CountdownTarget.State.UNSCHEDULED -> Status(message = context.getString(R.string.widget_unscheduled))
+            CountdownTarget.State.NO_FAVORITES -> Status(message = context.getString(R.string.widget_no_favorites))
+        }
+    }
+
     @Composable
     private fun Content(target: CountdownTarget, cover: Bitmap?, now: Long, elapsedBase: Long?) {
         val context = LocalContext.current
         val colors = GlanceTheme.colors
-        val medium = LocalSize.current.width >= MEDIUM.width && LocalSize.current.height >= MEDIUM.height
+        val layout = Layout.entries.firstOrNull { it.size == LocalSize.current } ?: Layout.SMALL
+        val status = status(context, target, now)
         val open = target.trackId?.let { MainActivity.songIntent(context, it) } ?: MainActivity.listIntent(context)
-        Column(
-            GlanceModifier
-                .fillMaxSize()
-                .appWidgetBackground()
-                .cornerRadius(24.dp)
-                .background(colors.widgetBackground)
-                .clickable(actionStartActivity(open))
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (medium && target.title != null) {
-                    Box(GlanceModifier.size(44.dp).cornerRadius(12.dp).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                        if (cover != null) {
-                            Image(ImageProvider(cover), null, contentScale = ContentScale.Crop, modifier = GlanceModifier.size(44.dp))
-                        }
-                    }
-                    Spacer(GlanceModifier.width(10.dp))
+        val root = GlanceModifier
+            .fillMaxSize()
+            .appWidgetBackground()
+            .cornerRadius(24.dp)
+            .background(colors.widgetBackground)
+            .clickable(actionStartActivity(open))
+            .padding(layout.padding)
+        val showCover = layout.cover > 0.dp && target.title != null
+        // Gaps are padding, not Spacers: a Spacer without a height stretches to fill a Column.
+        if (layout.wide) {
+            Row(root, verticalAlignment = Alignment.CenterVertically) {
+                if (showCover) Cover(cover, layout.cover)
+                Column(GlanceModifier.defaultWeight().padding(start = if (showCover) 12.dp else 0.dp, end = 8.dp)) {
+                    Title(target, layout.titleLines)
+                    target.artist?.let { Secondary(it, 1) }
+                    status.message?.let { Secondary(it, 2) }
+                    if (layout.detail) status.detail?.let { Secondary(it, 1) }
                 }
-                Column(GlanceModifier.defaultWeight()) {
-                    Text(
-                        when {
-                            target.title == null -> context.getString(R.string.widget_next_favorite)
-                            target.position != null -> "${target.position} · ${target.title}"
-                            else -> target.title
-                        },
-                        style = TextStyle(color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                        maxLines = if (medium) 2 else 1,
-                    )
-                    target.artist?.let { Text(it, style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp), maxLines = 1) }
-                }
+                if (status.hasBig) Big(status, layout, elapsedBase)
             }
-            Spacer(GlanceModifier.width(4.dp))
-            val planned = target.planned
-            when (target.state) {
-                CountdownTarget.State.COUNTING -> {
-                    if (planned != null && planned - now <= CHRONOMETER_SECONDS && elapsedBase != null) {
-                        val views = RemoteViews(context.packageName, R.layout.widget_chronometer).apply {
-                            setChronometer(R.id.countdown, elapsedBase, null, true)
-                            setChronometerCountDown(R.id.countdown, true)
-                            setTextColor(R.id.countdown, colors.primary.getColor(context).toArgb())
+        } else {
+            Column(root, verticalAlignment = Alignment.CenterVertically) {
+                if (showCover) {
+                    Row(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Cover(cover, layout.cover)
+                        Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
+                            Title(target, layout.titleLines)
+                            target.artist?.let { Secondary(it, 1) }
                         }
-                        AndroidRemoteViews(views)
-                    } else if (planned != null) {
-                        Big(durationText(context, planned - now))
                     }
-                    planned?.let { Small(context.getString(R.string.widget_planned, TimeFormat.dayTime(it))) }
+                } else {
+                    Title(target, layout.titleLines)
+                    if (layout.artist) target.artist?.let { Secondary(it, 1) }
                 }
-                CountdownTarget.State.ON_AIR -> Big(context.getString(R.string.player_on_air))
-                CountdownTarget.State.PLAYED -> {
-                    Big(context.getString(R.string.widget_played))
-                    planned?.let { Small(TimeFormat.dayTime(it)) }
-                }
-                CountdownTarget.State.NOT_IN_LIST -> Small(context.getString(R.string.widget_not_in_list, target.year ?: 0))
-                CountdownTarget.State.AWAITING_LIST -> Small(context.getString(R.string.status_awaiting, target.year ?: 0))
-                CountdownTarget.State.UNSCHEDULED -> Small(context.getString(R.string.widget_unscheduled))
-                CountdownTarget.State.NO_FAVORITES -> Small(context.getString(R.string.widget_no_favorites))
+                status.message?.let { Secondary(it, 2) }
+                if (status.hasBig) Big(status, layout, elapsedBase)
+                if (layout.detail) status.detail?.let { Secondary(it, 1) }
             }
         }
     }
 
     @Composable
-    private fun Big(text: String) {
-        Text(text, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+    private fun Cover(cover: Bitmap?, size: Dp) {
+        val colors = GlanceTheme.colors
+        Box(GlanceModifier.size(size).cornerRadius(12.dp).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+            if (cover != null) {
+                Image(ImageProvider(cover), null, contentScale = ContentScale.Crop, modifier = GlanceModifier.size(size))
+            } else {
+                // NPO has no cover for some songs (none in any edition).
+                Image(
+                    ImageProvider(R.drawable.ic_music_note),
+                    null,
+                    colorFilter = ColorFilter.tint(colors.onSurfaceVariant),
+                    modifier = GlanceModifier.size(size * 0.45f),
+                )
+            }
+        }
     }
 
     @Composable
-    private fun Small(text: String) {
-        Text(text, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp), maxLines = 2)
+    private fun Title(target: CountdownTarget, maxLines: Int) {
+        val context = LocalContext.current
+        Text(
+            when {
+                target.title == null -> context.getString(R.string.widget_next_favorite)
+                target.position != null -> "${target.position} · ${target.title}"
+                else -> target.title
+            },
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            maxLines = maxLines,
+        )
+    }
+
+    @Composable
+    private fun Secondary(text: String, maxLines: Int) {
+        Text(text, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp), maxLines = maxLines)
+    }
+
+    @Composable
+    private fun Big(status: Status, layout: Layout, elapsedBase: Long?) {
+        val context = LocalContext.current
+        val color = GlanceTheme.colors.primary
+        if (status.chronometer && elapsedBase != null) {
+            // Ticks by itself on the home screen, so the countdown needs no app wake-ups.
+            val views = RemoteViews(context.packageName, R.layout.widget_chronometer).apply {
+                setChronometer(R.id.countdown, elapsedBase, null, true)
+                setChronometerCountDown(R.id.countdown, true)
+                // dp, not sp: the frame below has a fixed size, so larger system fonts must not overflow it.
+                setTextViewTextSize(R.id.countdown, TypedValue.COMPLEX_UNIT_DIP, layout.bigSp.toFloat())
+                setTextColor(R.id.countdown, color.getColor(context).toArgb())
+                setInt(R.id.countdown, "setGravity", (if (layout.wide) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL)
+            }
+            // Glance stretches an embedded view without a size (it took the title's width in a Row
+            // and all spare height in a Column), so give it room for "23:59:59" and no more.
+            AndroidRemoteViews(views, GlanceModifier.width((layout.bigSp * 4.6f).dp).height((layout.bigSp * 1.35f).dp))
+        } else if (status.big != null) {
+            Text(status.big, style = TextStyle(color = color, fontSize = layout.bigSp.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        }
     }
 
     companion object {
         val TRACK_ID = stringPreferencesKey("track_id")
-        private val SMALL = DpSize(110.dp, 70.dp)
-        private val MEDIUM = DpSize(200.dp, 110.dp)
+        private const val DAY = 86_400L
 
-        /** Switch to a ticking chronometer in the last hour. */
-        private const val CHRONOMETER_SECONDS = 3_600L
+        /**
+         * Below a day the countdown is a ticking chronometer (H:MM:SS). Further out a day count is
+         * enough, and stays right with the hourly refresh.
+         */
+        private const val CHRONOMETER_SECONDS = DAY
 
         /** After the planned start a song counts as on air for this long. */
         private const val ON_AIR_SECONDS = 5 * 60L

@@ -1,5 +1,11 @@
 package nl.agroqirax.top2000.ui.live
 
+import java.util.Locale
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +51,6 @@ import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.PositionNumber
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.TrackRow
-import nl.agroqirax.top2000.ui.components.durationText
 
 @Composable
 fun LiveScreen(
@@ -80,12 +85,12 @@ fun LiveScreen(
                     state.phase == Schedule.Phase.LIVE && np.row != null -> OnAirCard(np, state.now, onOpenSong)
                     state.phase == Schedule.Phase.BEFORE && edition?.plannedStart != null -> CountdownCard(
                         title = stringResource(R.string.live_starts_in, edition.year),
-                        seconds = edition.plannedStart - state.now,
+                        target = edition.plannedStart,
                         caption = stringResource(R.string.live_starts_at, TimeFormat.dayTime(edition.plannedStart)),
                     )
                     state.nextBroadcastStart != null -> CountdownCard(
                         title = stringResource(R.string.live_next_broadcast),
-                        seconds = state.nextBroadcastStart!! - state.now,
+                        target = state.nextBroadcastStart!!,
                         caption = stringResource(R.string.live_next_broadcast_caption),
                     )
                 }
@@ -175,7 +180,16 @@ private fun OnAirCard(np: NowPlaying, now: Long, onOpenSong: (String) -> Unit) {
 }
 
 @Composable
-private fun CountdownCard(title: String, seconds: Long, caption: String) {
+private fun CountdownCard(title: String, target: Long, caption: String) {
+    // Ticks every second on its own, on the second, so the rest of the screen needn't.
+    val clock = LocalContext.current.container.clock
+    var seconds by remember(target) { mutableLongStateOf(target - clock.now()) }
+    LaunchedEffect(target) {
+        while (true) {
+            seconds = target - clock.now()
+            delay(1_000 - System.currentTimeMillis() % 1_000)
+        }
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
@@ -183,7 +197,13 @@ private fun CountdownCard(title: String, seconds: Long, caption: String) {
     ) {
         Column(Modifier.padding(24.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(durationText(seconds), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+            Text(
+                countdownText(seconds),
+                // Tabular digits: the text doesn't jitter as the seconds change.
+                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+            )
             Text(caption, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -220,4 +240,13 @@ private fun EditionStatusCard(state: LiveState, onCheck: () -> Unit) {
             }
         }
     }
+}
+
+/** "19 d 23:12:05", or "23:12:05" on the last day. */
+@Composable
+private fun countdownText(seconds: Long): String {
+    val s = seconds.coerceAtLeast(0)
+    val clock = String.format(Locale.ROOT, "%02d:%02d:%02d", s % 86_400 / 3_600, s % 3_600 / 60, s % 60)
+    val days = s / 86_400
+    return if (days > 0) stringResource(R.string.countdown_days, days, clock) else clock
 }

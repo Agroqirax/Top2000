@@ -122,7 +122,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onBack: (() -> Unit)?) {
+fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: SettingsViewModel = viewModel { SettingsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -248,6 +248,10 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
                     },
                     leadingContent = { AppIcon(R.drawable.ic_bug, null) },
                 ) { Text(stringResource(R.string.settings_time_travel)) }
+                ListItem(
+                    onClick = onOpenDebug,
+                    leadingContent = { AppIcon(R.drawable.ic_equalizer, null) },
+                ) { Text(stringResource(R.string.settings_debug_live)) }
                 ListItem(
                     onClick = vm::notifyNextNow,
                     leadingContent = { AppIcon(R.drawable.ic_notifications, null) },

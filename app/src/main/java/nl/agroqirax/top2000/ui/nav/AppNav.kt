@@ -68,6 +68,7 @@ import nl.agroqirax.top2000.ui.player.NowPlayingSheet
 import nl.agroqirax.top2000.ui.player.PlayerViewModel
 import nl.agroqirax.top2000.ui.search.SearchScreen
 import nl.agroqirax.top2000.ui.settings.SettingsScreen
+import nl.agroqirax.top2000.ui.debug.DebugScreen
 import nl.agroqirax.top2000.ui.song.SongScreen
 import nl.agroqirax.top2000.ui.stats.StatsScreen
 
@@ -81,6 +82,7 @@ import nl.agroqirax.top2000.ui.stats.StatsScreen
 @Serializable data class ArtistRoute(val name: String) : NavKey
 @Serializable data class CompareRoute(val trackIds: List<String>) : NavKey
 @Serializable data object ImportRoute : NavKey
+@Serializable data object DebugRoute : NavKey
 
 /** Something the app was opened for, e.g. from a notification or a link. */
 sealed interface LaunchRequest {
@@ -244,7 +246,13 @@ fun AppNav(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = {
                     ImportScreen(onBack = back)
                 }
                 entry<SettingsRoute> {
-                    SettingsScreen(onBack = back)
+                    SettingsScreen(
+                        onBack = back,
+                        onOpenDebug = { if (backStack.lastOrNull() != DebugRoute) backStack.add(DebugRoute) },
+                    )
+                }
+                entry<DebugRoute> {
+                    DebugScreen(onBack = back)
                 }
                 entry<SongRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
                     SongScreen(

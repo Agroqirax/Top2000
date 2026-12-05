@@ -43,7 +43,7 @@ class FavoriteAlarms(
             var until = validNotifiedUntil(now, lead)
             val due = db.favorites().upcomingAlerts(edition.year, until).takeWhile { it.plannedTime - lead <= now + EARLY_SECONDS }
             for (alert in due) {
-                if (alert.plannedTime >= now - STALE_SECONDS) notifications.favoriteSoon(alert)
+                if (alert.plannedTime >= now - STALE_SECONDS) notifications.favoriteSoon(alert, youtubeId(alert.trackId))
                 until = maxOf(until, alert.plannedTime)
             }
             settings.setNotifiedUntil(until)
@@ -56,9 +56,11 @@ class FavoriteAlarms(
     suspend fun notifyNextNow(): Boolean {
         val edition = db.editions().latest() ?: return false
         val next = db.favorites().upcomingAlerts(edition.year, clock.now()).firstOrNull() ?: return false
-        notifications.favoriteSoon(next)
+        notifications.favoriteSoon(next, youtubeId(next.trackId))
         return true
     }
+
+    private suspend fun youtubeId(trackId: String): String? = db.tracks().details(trackId)?.youtubeId
 
     private suspend fun scheduleNext() {
         val s = settings.settings.first()

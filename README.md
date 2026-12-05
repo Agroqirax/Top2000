@@ -15,7 +15,8 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
   from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
   spreadsheet) or paste a list.
 - **Songs and artists**: position over the years, best/worst/average, streaks, the story behind
-  the song from nporadio2.nl, and links to YouTube Music, Spotify and other apps.
+  the song from nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
+  apps.
 - **Lyrics** that follow along while you listen live, synced to the moment the stream switches
   songs; tap the line being sung to fine-tune.
 - **Compare** up to five songs in one chart.
@@ -38,6 +39,7 @@ app, so it works offline and asks NPO for as little as possible:
 | New edition (e.g. 2026) | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
 | Now playing | Only while the app is open or the stream plays, timed to song changes |
 | Song page (story, YouTube link) | When you open a song, then cached for a month |
+| Song preview (30 s, from NPO's or Spotify's servers) | Only when you tap play on a song's cover |
 | Audio stream | Only while you listen |
 | Lyrics ([LRCLIB](https://lrclib.net), then [Unison](https://unison.betterlyrics.org)) | When you open them; only the song's title, artist, length and YouTube id are sent |
 | Covers | Once, then cached on the device |
