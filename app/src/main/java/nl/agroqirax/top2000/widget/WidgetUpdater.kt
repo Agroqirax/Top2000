@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.widget
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -40,6 +41,13 @@ class WidgetUpdater(
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
+    /**
+     * Bumped on every update request. Glance keeps a widget's session alive for a while (45 s, and
+     * longer with every update) and an update then only recomposes it, so widgets reload their
+     * data whenever this changes instead of showing what they loaded when the session started.
+     */
+    val revisions = MutableStateFlow(0L)
+
     suspend fun hasWidgets(): Boolean {
         val manager = GlanceAppWidgetManager(context)
         return manager.getGlanceIds(NowPlayingWidget::class.java).isNotEmpty() ||
@@ -51,8 +59,11 @@ class WidgetUpdater(
             alarmManager.cancel(tickIntent())
             return
         }
+        revisions.value++
         NowPlayingWidget().updateAll(context)
         CountdownWidget().updateAll(context)
+        // Running sessions don't call provideGlance again, so keep the refresh chain going here.
+        scheduleNext()
     }
 
     /** Arms the next refresh; widgets call this whenever they render. */
@@ -75,12 +86,20 @@ class WidgetUpdater(
             combine(nowPlaying.foreground, nowPlaying.playback) { fg, pb -> fg || pb != PlaybackStatus.STOPPED }
                 .distinctUntilChanged()
                 .flatMapLatest { active ->
-                    if (!active) emptyFlow() else combine(nowPlaying.state, nowPlaying.playback) { np, pb ->
-                        listOf(np.position, np.title, np.onAir?.pending, np.onAir?.start, pb)
+                    if (!active) emptyFlow() else nowPlaying.state.map { np ->
+                        listOf(np.position, np.title, np.onAir?.pending, np.onAir?.start)
                     }
                 }
                 .distinctUntilChanged()
                 .debounce(1_000)
+                .collect { safely { updateAll() } }
+        }
+        // Play/pause right away, and also when it stops: the flow above goes quiet at that moment.
+        scope.launch {
+            nowPlaying.playback
+                .map { it == PlaybackStatus.STOPPED }
+                .distinctUntilChanged()
+                .drop(1)
                 .collect { safely { updateAll() } }
         }
         // Favourites and colours change what the widgets show.

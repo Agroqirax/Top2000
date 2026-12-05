@@ -1,5 +1,9 @@
 package nl.agroqirax.top2000.widget
 
+import androidx.glance.currentState
+import androidx.glance.color.ColorProviders
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.glance.layout.width
 import androidx.glance.layout.height
 import android.view.Gravity
@@ -75,19 +79,34 @@ class CountdownWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode = SizeMode.Responsive(Layout.entries.mapTo(HashSet()) { it.size })
 
+    /** Everything one rendering needs, loaded outside composition. */
+    private class Data(val target: CountdownTarget, val cover: Bitmap?, val colors: ColorProviders?, val now: Long, val elapsedBase: Long?)
+
+    private suspend fun load(context: Context, trackId: String?): Data {
+        val now = context.container.clock.now()
+        val target = resolve(context, trackId, now)
+        // The chronometer runs on the device clock; translate from the (possibly time-travelling) app clock.
+        val elapsedBase = target.planned?.let { SystemClock.elapsedRealtime() + (it - now) * 1000 }
+        return Data(target, widgetCover(context, target.coverUrl), widgetColors(context, target.coverUrl), now, elapsedBase)
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val c = context.container
         c.awaitReady()
         val prefs: Preferences = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
-        val now = c.clock.now()
-        val target = resolve(context, prefs[TRACK_ID], now)
-        val cover = widgetCover(context, target.coverUrl)
-        val colors = widgetColors(context, target.coverUrl)
-        // The chronometer runs on the device clock; translate from the (possibly time-travelling) app clock.
-        val elapsedBase = target.planned?.let { SystemClock.elapsedRealtime() + (it - now) * 1000 }
+        val initial = load(context, prefs[TRACK_ID])
         c.widgets.scheduleNext()
         provideContent {
-            if (colors != null) GlanceTheme(colors) { Content(target, cover, now, elapsedBase) } else GlanceTheme { Content(target, cover, now, elapsedBase) }
+            // The session outlives single updates: reload on every update request and when the
+            // widget is pointed at another song (the config screen changes the state).
+            val trackId = currentState(TRACK_ID)
+            val data by produceState(initial, trackId) { c.widgets.revisions.collect { value = load(context, trackId) } }
+            val d = data
+            if (d.colors != null) {
+                GlanceTheme(d.colors) { Content(d.target, d.cover, d.now, d.elapsedBase) }
+            } else {
+                GlanceTheme { Content(d.target, d.cover, d.now, d.elapsedBase) }
+            }
         }
     }
 

@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.widget
 
+import androidx.glance.color.ColorProviders
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -54,17 +57,29 @@ import nl.agroqirax.top2000.playback.PlayerConnection
 class NowPlayingWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, LARGE))
 
+    /** Everything one rendering needs, loaded outside composition. */
+    private class Data(val np: NowPlaying, val playback: PlaybackStatus, val cover: Bitmap?, val colors: ColorProviders?, val now: Long)
+
+    private suspend fun load(context: Context): Data {
+        val c = context.container
+        val np = c.nowPlaying.snapshot()
+        return Data(np, c.nowPlaying.playback.value, widgetCover(context, np.coverUrl), widgetColors(context, np.coverUrl), c.clock.now())
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val c = context.container
         c.awaitReady()
-        val np = c.nowPlaying.snapshot()
-        val playback = c.nowPlaying.playback.value
-        val cover = widgetCover(context, np.coverUrl)
-        val colors = widgetColors(context, np.coverUrl)
-        val now = c.clock.now()
+        val initial = load(context)
         c.widgets.scheduleNext()
         provideContent {
-            if (colors != null) GlanceTheme(colors) { Content(np, playback, cover, now) } else GlanceTheme { Content(np, playback, cover, now) }
+            // The session outlives single updates: reload on every update request, not just once.
+            val data by produceState(initial) { c.widgets.revisions.collect { value = load(context) } }
+            val d = data
+            if (d.colors != null) {
+                GlanceTheme(d.colors) { Content(d.np, d.playback, d.cover, d.now) }
+            } else {
+                GlanceTheme { Content(d.np, d.playback, d.cover, d.now) }
+            }
         }
     }
 
@@ -87,6 +102,8 @@ class NowPlayingWidget : GlanceAppWidget() {
                 .background(colors.widgetBackground)
                 .clickable(actionStartActivity(Intent(context(), MainActivity::class.java)))
                 .padding(12.dp),
+            // Centred: on a big widget (e.g. a tablet) the content used to sit at the top.
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 CoverBox(cover, if (size.height >= LARGE.height) 72.dp else 56.dp)
