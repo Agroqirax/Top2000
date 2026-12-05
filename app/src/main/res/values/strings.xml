@@ -141,4 +141,143 @@
     <string name="settings_time_travel_reset">Real time</string>
     <string name="settings_about">About</string>
     <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2.</string>
+
+    <!-- Player -->
+    <string name="station_name" translatable="false">NPO Radio 2</string>
+    <string name="action_listen_live">Listen live</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_song_details">Song details</string>
+    <string name="player_on_air">On air now</string>
+    <string name="player_on_air_scheduled">On air now (according to the schedule)</string>
+    <string name="player_coming_up">Coming up</string>
+    <string name="player_on_radio2">Now on NPO Radio 2</string>
+    <string name="player_expected_at">Expected around %1$s</string>
+    <string name="player_schedule_hint">Based on the published schedule, which NPO usually follows within a minute or two.</string>
+    <string name="settings_stream_quality">Stream quality</string>
+    <string name="settings_stream_normal">Normal</string>
+    <string name="settings_stream_high">High</string>
+    <string name="settings_stream_saver">Data saver</string>
+    <string name="settings_stream_body">%1$d kbit/s · about %2$d MB per hour</string>
+
+    <!-- Notifications -->
+    <string name="channel_coming_up">Favourites coming up</string>
+    <string name="channel_coming_up_body">A heads-up before a favourite song is broadcast</string>
+    <string name="channel_new_list">New list</string>
+    <string name="channel_new_list_body">When NPO publishes a new Top 2000</string>
+    <string name="notify_soon_body">%1$s · around %2$s</string>
+    <string name="notify_now_body">%1$s · starting now</string>
+    <string name="notify_new_list_title">The Top 2000 of %1$d is out</string>
+    <string name="notify_new_list_body">See what\'s in it and mark your favourites.</string>
+    <plurals name="notify_new_list_favorites">
+        <item quantity="one">%1$d of your favourites is in it</item>
+        <item quantity="other">%1$d of your favourites are in it</item>
+    </plurals>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notify">Before my favourites</string>
+    <string name="settings_notify_body">A notification %1$d minutes before the planned start</string>
+    <string name="settings_lead_time">How early</string>
+    <string name="settings_notifications_blocked">Notifications are turned off</string>
+    <string name="settings_notifications_blocked_body">Allow notifications for this app in system settings</string>
+    <string name="settings_exact">Exact timing</string>
+    <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the minute instead of within a couple of minutes</string>
+    <string name="settings_listening">Listening</string>
+    <string name="settings_debug_alert">Send the next favourite alert now</string>
+    <string name="tile_label">NPO Radio 2 live</string>
+
+    <!-- Widgets -->
+    <string name="widget_now_playing_name">Now on NPO Radio 2</string>
+    <string name="widget_now_playing_description">The Top 2000 song on air, with play/pause</string>
+    <string name="widget_countdown_name">Top 2000 countdown</string>
+    <string name="widget_countdown_description">Counts down to a song or your next favourite</string>
+    <string name="widget_next_favorite">Next favourite</string>
+    <string name="widget_planned">Planned %1$s</string>
+    <string name="widget_played">Played ✓</string>
+    <string name="widget_not_in_list">Not in the %1$d list</string>
+    <string name="widget_unscheduled">No time planned yet</string>
+    <string name="widget_no_favorites">No favourites still to come. Tap a heart in the app.</string>
+    <string name="countdown_pick_title">Count down to…</string>
+    <string name="countdown_pick_next">My next favourite</string>
+    <string name="countdown_pick_next_body">Always the first favourite still to come</string>
+
+    <!-- Artist -->
+    <plurals name="artist_subtitle">
+        <item quantity="one">%1$d song · since %2$d</item>
+        <item quantity="other">%1$d songs · since %2$d</item>
+    </plurals>
+    <string name="artist_songs">Songs</string>
+    <string name="artist_songs_unit">songs</string>
+    <string name="artist_with_others">With other artists</string>
+    <string name="artist_entries">Entries</string>
+    <string name="artist_entries_caption">in %1$d editions</string>
+    <string name="artist_per_edition">Songs per edition</string>
+    <string name="artist_compare_top">Compare top %1$d</string>
+    <string name="artist_not_found">No songs by this artist in the Top 2000.</string>
+
+    <!-- Compare -->
+    <string name="compare_title">Compare</string>
+    <string name="compare_add">Add song</string>
+    <string name="compare_remove">Remove %1$s</string>
+    <string name="compare_year">Year</string>
+    <string name="compare_empty">Add up to %1$d songs to see their positions side by side.</string>
+
+    <!-- Links -->
+    <string name="settings_links">nporadio2.nl links</string>
+    <string name="settings_links_on">Top 2000 pages on nporadio2.nl open in this app</string>
+    <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by default\"</string>
+    <string name="listen_more">More apps</string>
+    <string name="song_story">The story</string>
+    <string name="song_story_source">From nporadio2.nl, in Dutch</string>
+    <string name="action_read_more">Read more</string>
+
+    <!-- Import -->
+    <string name="import_title">Import favourites</string>
+    <string name="action_import">Import</string>
+    <string name="favorites_import">Import a playlist</string>
+    <plurals name="import_add">
+        <item quantity="one">Add %1$d favourite</item>
+        <item quantity="other">Add %1$d favourites</item>
+    </plurals>
+    <string name="import_matching">Looking up songs…</string>
+    <plurals name="import_done">
+        <item quantity="one">Added %1$d song to your favourites</item>
+        <item quantity="other">Added %1$d songs to your favourites</item>
+    </plurals>
+    <string name="import_done_body">With notifications on, you hear about them before they\'re played.</string>
+    <string name="action_done">Done</string>
+    <string name="import_file_title">From a file</string>
+    <string name="import_file_body">A CSV export from Spotify (e.g. Exportify), YouTube Music, TuneMyMusic or a spreadsheet with title and artist columns. The file stays on your phone.</string>
+    <string name="import_file_pick">Choose file</string>
+    <string name="import_paste_title">Paste a list</string>
+    <string name="import_paste_body">One song per line: Artist - Title.</string>
+    <string name="import_paste_go">Find songs</string>
+    <string name="import_columns_title">Which columns?</string>
+    <string name="import_columns_body">%1$s has no header row we recognise. Pick the title and artist columns.</string>
+    <string name="import_column_title">Title</string>
+    <string name="import_column_artist">Artist</string>
+    <string name="import_first_row_header">First row is a header</string>
+    <string name="import_continue">Continue</string>
+    <string name="import_summary">%1$d found · %2$d to check · %3$d not in the Top 2000</string>
+    <string name="import_section_check">Did you mean…</string>
+    <string name="import_section_found">Found</string>
+    <string name="import_already_favorite">%1$s · already a favourite</string>
+    <plurals name="import_section_missing">
+        <item quantity="one">%1$d song never in the Top 2000</item>
+        <item quantity="other">%1$d songs never in the Top 2000</item>
+    </plurals>
+    <string name="import_error_empty">No songs found in that.</string>
+    <string name="import_error_read">Couldn\'t read that file.</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_none">No lyrics found for this song.</string>
+    <string name="lyrics_failed">Couldn\'t load lyrics. Check your connection.</string>
+    <string name="lyrics_unsynced">These lyrics have no timing.</string>
+    <string name="lyrics_listen_to_follow">Listen live to follow along.</string>
+    <string name="lyrics_synced_stream">Synced with the stream. Tap the line being sung to fine-tune.</string>
+    <string name="lyrics_synced_tap">Synced by your tap. Tap another line to adjust.</string>
+    <string name="lyrics_tap_to_sync">Tap the line being sung to follow along, or wait for the next song.</string>
+    <string name="lyrics_reset_offset">Reset timing</string>
+    <string name="lyrics_follow">Follow along</string>
+    <string name="lyrics_from">Lyrics from</string>
+    <string name="lyrics_by">by</string>
 </resources>

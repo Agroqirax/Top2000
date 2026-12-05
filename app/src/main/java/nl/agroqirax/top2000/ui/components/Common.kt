@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.components
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -24,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.core.npo.CoverUrls
+import nl.agroqirax.top2000.ui.theme.LocalMovementColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,8 +55,9 @@ fun CoverImage(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp
     ) {
         AppIcon(R.drawable.ic_music_note, null, Modifier.size(size / 2.5f))
         if (url != null) {
+            val px = with(LocalDensity.current) { size.roundToPx() }
             AsyncImage(
-                model = url,
+                model = remember(url, px) { CoverUrls.forSize(url, px) },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),
@@ -77,11 +85,12 @@ fun PositionNumber(position: Int, modifier: Modifier = Modifier, large: Boolean 
 @Composable
 fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val movement = LocalMovementColors.current
     val (text, container, content) = when {
         previousPosition == null && isReentry -> Triple(stringResource(R.string.delta_reentry), colors.secondaryContainer, colors.onSecondaryContainer)
         previousPosition == null -> Triple(stringResource(R.string.delta_new), colors.tertiaryContainer, colors.onTertiaryContainer)
-        previousPosition > position -> Triple("▲${previousPosition - position}", colors.primaryContainer, colors.onPrimaryContainer)
-        previousPosition < position -> Triple("▼${position - previousPosition}", colors.surfaceContainerHighest, colors.onSurfaceVariant)
+        previousPosition > position -> Triple("▲${previousPosition - position}", movement.riseContainer, movement.onRiseContainer)
+        previousPosition < position -> Triple("▼${position - previousPosition}", movement.fallContainer, movement.onFallContainer)
         else -> Triple("=", colors.surfaceContainerHighest, colors.onSurfaceVariant)
     }
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
@@ -115,14 +124,19 @@ object TimeFormat {
 /** "3 d 4 h", "2 h 5 min", "12 min" — coarse, friendly countdown text. */
 @Composable
 fun durationText(seconds: Long): String {
+    LocalConfiguration.current // re-read on locale changes
+    return durationText(LocalContext.current, seconds)
+}
+
+fun durationText(context: Context, seconds: Long): String {
     val s = seconds.coerceAtLeast(0)
     val days = s / 86_400
     val hours = (s % 86_400) / 3_600
     val minutes = (s % 3_600) / 60
     return when {
-        days > 0 -> stringResource(R.string.duration_days_hours, days, hours)
-        hours > 0 -> stringResource(R.string.duration_hours_minutes, hours, minutes)
-        else -> stringResource(R.string.duration_minutes, minutes.coerceAtLeast(1))
+        days > 0 -> context.getString(R.string.duration_days_hours, days, hours)
+        hours > 0 -> context.getString(R.string.duration_hours_minutes, hours, minutes)
+        else -> context.getString(R.string.duration_minutes, minutes.coerceAtLeast(1))
     }
 }
 

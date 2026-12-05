@@ -52,7 +52,7 @@ class StatsViewModel(container: AppContainer) : ViewModel() {
     private val editions = db.editions().observeAll()
     private val years = combine(chosenYear, editions) { y, eds ->
         val all = eds.map { it.year }
-        val year = y ?: all.firstOrNull()
+        val year = y?.takeIf { it in all } ?: all.firstOrNull()
         Triple(all, year, year?.let { yr -> all.filter { it < yr }.maxOrNull() })
     }.distinctUntilChanged()
 

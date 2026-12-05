@@ -59,7 +59,8 @@ fun Top2000Theme(
     val target = remember(settings.colorSource, settings.pureBlack, dark, songSeed, seedOverride) {
         colorSchemeFor(context, settings, dark, seedOverride ?: songSeed)
     }
-    CompositionLocalProvider(LocalAppSettings provides settings) {
+    val movement = remember(dark) { movementColors(dark) }
+    CompositionLocalProvider(LocalAppSettings provides settings, LocalMovementColors provides movement) {
         MaterialExpressiveTheme(
             colorScheme = animateColorScheme(target),
             motionScheme = MotionScheme.expressive(),

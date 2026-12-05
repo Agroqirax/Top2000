@@ -1,10 +1,17 @@
 package nl.agroqirax.top2000.ui.favorites
 
+import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.IconButton
@@ -70,7 +77,7 @@ class FavoritesViewModel(container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
+fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
     val vm: FavoritesViewModel = viewModel { FavoritesViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -80,18 +87,26 @@ fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_favorites)) },
                 actions = {
+                    IconButton(onClick = onImport) { AppIcon(R.drawable.ic_upload, stringResource(R.string.action_import)) }
                     IconButton(onClick = onOpenSearch) { AppIcon(R.drawable.ic_search, stringResource(R.string.action_search)) }
                 },
             )
         },
     ) { padding ->
         if (!state.loading && state.inList.isEmpty() && state.notInList.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(R.drawable.ic_favorite, stringResource(R.string.favorites_empty_title), stringResource(R.string.favorites_empty_body))
+            Box(Modifier.padding(padding).aboveMiniPlayer().fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    EmptyState(R.drawable.ic_favorite, stringResource(R.string.favorites_empty_title), stringResource(R.string.favorites_empty_body))
+                    FilledTonalButton(onClick = onImport) {
+                        AppIcon(R.drawable.ic_upload, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.favorites_import))
+                    }
+                }
             }
             return@Scaffold
         }
-        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)), modifier = Modifier.fillMaxSize()) {
             val year = state.year
             if (state.inList.isNotEmpty() && year != null) {
                 stickyHeader(key = "in") { Header(stringResource(R.string.favorites_in_list, state.inList.size, year)) }

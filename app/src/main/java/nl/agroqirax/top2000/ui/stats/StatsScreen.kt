@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.stats
 
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,13 +45,26 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.YearPicker
 
 @Composable
-fun StatsScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
+fun StatsScreen(
+    onOpenSong: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    requestedYear: Int? = null,
+    onRequestedYearShown: () -> Unit = {},
+) {
     val context = LocalContext.current
     val vm: StatsViewModel = viewModel { StatsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedYear) {
+        if (requestedYear != null) {
+            vm.selectYear(requestedYear)
+            onRequestedYearShown()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -63,7 +78,7 @@ fun StatsScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
     ) { padding ->
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(340.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
@@ -84,28 +99,31 @@ fun StatsScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
                 }
             }
             if (state.risers.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row to "▲${it.value}" }, onOpenSong)
+                SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, showDelta = true)
             }
             if (state.fallers.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row to "▼${it.value}" }, onOpenSong)
+                SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row }, onOpenSong, showDelta = true)
             }
             if (state.newEntries.isNotEmpty() && state.previousYear != null) item {
-                SongListCard(stringResource(R.string.stats_highest_new), state.newEntries.map { it to null }, onOpenSong)
+                SongListCard(stringResource(R.string.stats_highest_new), state.newEntries, onOpenSong)
             }
             if (state.reentries.isNotEmpty()) item {
-                SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries.map { it to null }, onOpenSong)
+                SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries, onOpenSong)
             }
             if (state.dropouts.isNotEmpty()) item {
                 SongListCard(
                     stringResource(R.string.stats_dropouts_title, state.previousYear ?: 0),
-                    state.dropouts.map { it to null },
+                    state.dropouts,
                     onOpenSong,
                 )
             }
             if (state.topArtists.isNotEmpty()) item {
                 StatCard(stringResource(R.string.stats_top_artists)) {
                     state.topArtists.forEachIndexed { i, a ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenArtist(a.artist) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -124,8 +142,9 @@ fun StatsScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit) {
             if (state.everPresent.isNotEmpty()) item {
                 SongListCard(
                     stringResource(R.string.stats_ever_present, state.everPresent.size, state.totalEditions),
-                    state.everPresent.map { it to null },
+                    state.everPresent,
                     onOpenSong,
+                    showDelta = true,
                 )
             }
         }
@@ -160,9 +179,9 @@ private fun SummaryCard(title: String, tiles: List<Pair<Int, Int>>) {
 }
 
 @Composable
-private fun SongListCard(title: String, rows: List<Pair<TimelineRow, String?>>, onOpenSong: (String) -> Unit) {
+private fun SongListCard(title: String, rows: List<TimelineRow>, onOpenSong: (String) -> Unit, showDelta: Boolean = false) {
     StatCard(title) {
-        rows.forEach { (row, trailing) ->
+        rows.forEach { row ->
             Row(
                 Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -181,8 +200,8 @@ private fun SongListCard(title: String, rows: List<Pair<TimelineRow, String?>>, 
                     Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(row.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (trailing != null) {
-                    Text(trailing, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                if (showDelta) {
+                    DeltaChip(row.position, row.previousPosition, row.isReentry, Modifier.padding(start = 8.dp))
                 }
             }
         }

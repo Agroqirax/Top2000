@@ -1,0 +1,76 @@
+# Top 2000
+
+An unofficial, open-source Android companion for the **NPO Radio 2 Top 2000**, the yearly
+countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
+
+> **Not affiliated with NPO or NPO Radio 2.** This app uses NPO Radio 2's public website data
+> and audio stream; chart data, covers and texts belong to their owners.
+
+## Features
+
+- **Live**: the song on air now, with its position and what comes next, plus live audio in the app.
+- **The list**: every edition since 1999 as a timeline with day and hour headers, a "now" marker
+  during the broadcast, and the planned time for each song.
+- **Favourites**: get a notification shortly before a favourite is played. Import favourites
+  from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
+  spreadsheet) or paste a list.
+- **Songs and artists**: position over the years, best/worst/average, streaks, the story behind
+  the song from nporadio2.nl, and links to YouTube Music, Spotify and other apps.
+- **Lyrics** that follow along while you listen live, synced to the moment the stream switches
+  songs; tap the line being sung to fine-tune.
+- **Compare** up to five songs in one chart.
+- **Statistics** per edition: risers and fallers, new songs and re-entries, drop-outs, the
+  artists with the most songs, and songs that were in every edition.
+- **Quick Settings tile** and **widgets** for now playing and a countdown to a song.
+- **Material You** (M3 Expressive) design for phones and tablets. Colours come from your
+  wallpaper, NPO red, or the cover of the song on air.
+- **English and Dutch**.
+- **Links**: Top 2000 statistics pages on nporadio2.nl can open in the app (on Android 12+,
+  enable this under *Settings → nporadio2.nl links*).
+
+## Privacy and network use
+
+No account, ads, analytics or Google Play Services. Every edition up to 2025 ships with the
+app, so it works offline and asks NPO for as little as possible:
+
+| What | When |
+|---|---|
+| New edition (e.g. 2026) | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
+| Now playing | Only while the app is open or the stream plays, timed to song changes |
+| Song page (story, YouTube link) | When you open a song, then cached for a month |
+| Audio stream | Only while you listen |
+| Lyrics ([LRCLIB](https://lrclib.net), then [Unison](https://unison.betterlyrics.org)) | When you open them; only the song's title, artist, length and YouTube id are sent |
+| Covers | Once, then cached on the device |
+
+Requests carry a generic `Top2000-Android/<version>` user agent. Playlist files you import are
+read on the device and never uploaded.
+
+## Building
+
+Requirements: Android SDK with platform 37.2. Gradle downloads a suitable JDK.
+
+```sh
+./gradlew installDebug          # build and install on a connected device
+./gradlew :core:test            # fast JVM tests (parsing, matching, schedule, links)
+```
+
+The project has three modules:
+
+- `core`: plain Kotlin with no Android dependencies. It holds the NPO data formats, track
+  merging across editions, schedule prediction, CSV import and song matching, and deep-link
+  parsing.
+- `seedtool`: a command-line tool that builds `app/src/main/assets/seed/seed.json.gz` from all
+  finished editions. Run it with `./gradlew :seedtool:run` once a year after the broadcast. It
+  asks NPO for one edition per second and caches responses in `seedtool/cache/`.
+- `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
+
+Debug builds have a *time travel* setting that replays the 2025 broadcast as if it were live,
+to test the live screen, notifications and widgets outside of December.
+
+## License
+
+[GNU General Public License v3.0 or later](LICENSE).
+
+Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0). Lyrics come
+from [LRCLIB](https://lrclib.net) and [Unison](https://unison.betterlyrics.org) (ODbL); the app
+credits the source with each song.

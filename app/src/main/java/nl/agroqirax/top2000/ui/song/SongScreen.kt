@@ -1,6 +1,19 @@
 package nl.agroqirax.top2000.ui.song
 
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.net.toUri
+import nl.agroqirax.top2000.data.db.TrackDetailsEntity
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -41,20 +55,26 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.agroqirax.top2000.R
-import nl.agroqirax.top2000.ui.components.tabular
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.prefs.ColorSource
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.PositionNumber
+import nl.agroqirax.top2000.ui.components.StatTile
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.theme.LocalAppSettings
+import nl.agroqirax.top2000.ui.theme.LocalMovementColors
 import nl.agroqirax.top2000.ui.theme.Top2000Theme
 import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
 
 @Composable
-fun SongScreen(trackId: String, onBack: (() -> Unit)?) {
+fun SongScreen(
+    trackId: String,
+    onBack: (() -> Unit)?,
+    onOpenArtist: (String) -> Unit,
+    onCompare: () -> Unit,
+) {
     val context = LocalContext.current
     val vm: SongViewModel = viewModel(key = trackId) { SongViewModel(context.container, trackId) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -72,6 +92,7 @@ fun SongScreen(trackId: String, onBack: (() -> Unit)?) {
                         }
                     },
                     actions = {
+                        IconButton(onClick = onCompare) { AppIcon(R.drawable.ic_compare, stringResource(R.string.compare_title)) }
                         IconToggleButton(checked = state.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
                             AppIcon(
                                 if (state.isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
@@ -85,7 +106,7 @@ fun SongScreen(trackId: String, onBack: (() -> Unit)?) {
         ) { padding ->
             val track = state.track ?: return@Scaffold
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -99,16 +120,19 @@ fun SongScreen(trackId: String, onBack: (() -> Unit)?) {
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         )
-                        Text(
-                            track.artist,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        TextButton(onClick = { onOpenArtist(track.artist) }) {
+                            Text(
+                                track.artist,
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                            AppIcon(R.drawable.ic_person, null, Modifier.padding(start = 6.dp).size(18.dp))
+                        }
                     }
                 }
                 item { ThisEditionCard(state) }
-                item { ListenButtons(track.artist, track.title) }
+                item { ListenButtons(track.artist, track.title, state.details) }
+                state.details?.summary?.let { summary -> item { SummaryCard(summary) } }
                 if (state.history.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -175,41 +199,102 @@ private fun StatsTiles(stats: SongStats) {
         StatTile(stringResource(R.string.stat_lowest), "#${stats.worst.position}", stats.worst.year.toString())
         StatTile(stringResource(R.string.stat_editions), "${stats.editions}/${stats.totalEditions}", stringResource(R.string.stat_since, stats.firstYear))
         StatTile(stringResource(R.string.stat_average), "#${stats.average}", null)
-        stats.biggestRise?.let { (year, n) -> StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString()) }
-        stats.biggestFall?.let { (year, n) -> StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString()) }
+        val movement = LocalMovementColors.current
+        stats.biggestRise?.let { (year, n) ->
+            StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString(), movement.riseContainer, movement.onRiseContainer)
+        }
+        stats.biggestFall?.let { (year, n) ->
+            StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString(), movement.fallContainer, movement.onFallContainer)
+        }
         if (stats.currentStreak > 1) StatTile(stringResource(R.string.stat_streak), stats.currentStreak.toString(), stringResource(R.string.stat_streak_unit))
     }
 }
 
+/**
+ * Open the song elsewhere: direct links when the NPO song page has them (YouTube id, Spotify
+ * URL), otherwise a search in that app. Other services sit in an overflow menu.
+ */
 @Composable
-private fun StatTile(label: String, value: String, caption: String?) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        modifier = Modifier.widthIn(min = 104.dp),
+private fun ListenButtons(artist: String, title: String, details: TrackDetailsEntity?) {
+    val context = LocalContext.current
+    val query = Uri.encode("$artist $title")
+    fun open(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            // No browser at all; nothing sensible to fall back to.
+        }
+    }
+    var more by remember { mutableStateOf(false) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(value, style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Black)
-            if (caption != null) Text(caption, style = MaterialTheme.typography.labelSmall)
+        FilledTonalButton(
+            onClick = {
+                open(details?.youtubeId?.let { "https://music.youtube.com/watch?v=$it" } ?: "https://music.youtube.com/search?q=$query")
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            AppIcon(R.drawable.ic_headphones, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.listen_ytm), maxLines = 1)
+        }
+        OutlinedButton(
+            onClick = { open(details?.spotifyUrl ?: "https://open.spotify.com/search/$query") },
+            modifier = Modifier.weight(1f),
+        ) {
+            AppIcon(R.drawable.ic_open_in_new, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.listen_spotify), maxLines = 1)
+        }
+        Box {
+            IconButton(onClick = { more = true }) { AppIcon(R.drawable.ic_more_vert, stringResource(R.string.listen_more)) }
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                listOf(
+                    "YouTube" to (details?.youtubeId?.let { "https://www.youtube.com/watch?v=$it" } ?: "https://www.youtube.com/results?search_query=$query"),
+                    "Apple Music" to "https://music.apple.com/search?term=$query",
+                    "Deezer" to "https://www.deezer.com/search/$query",
+                    "Tidal" to "https://listen.tidal.com/search?q=$query",
+                ).forEach { (name, url) ->
+                    DropdownMenuItem(text = { Text(name) }, onClick = { more = false; open(url) })
+                }
+            }
         }
     }
 }
 
+/** NPO's background story for the song (Dutch only), collapsed to a few lines. */
 @Composable
-private fun ListenButtons(artist: String, title: String) {
-    val context = LocalContext.current
-    val query = Uri.encode("$artist $title")
-    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        FilledTonalButton(onClick = { open("https://music.youtube.com/search?q=$query") }, modifier = Modifier.weight(1f)) {
-            AppIcon(R.drawable.ic_headphones, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.listen_ytm))
-        }
-        OutlinedButton(onClick = { open("https://open.spotify.com/search/$query") }, modifier = Modifier.weight(1f)) {
-            AppIcon(R.drawable.ic_open_in_new, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.listen_spotify))
+private fun SummaryCard(summary: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Card(
+        onClick = { expanded = !expanded },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp).animateContentSize()) {
+            Text(stringResource(R.string.song_story), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.song_story_source),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!expanded) {
+                Text(
+                    stringResource(R.string.action_read_more),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

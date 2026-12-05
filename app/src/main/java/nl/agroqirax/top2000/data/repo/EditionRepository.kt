@@ -47,6 +47,8 @@ class EditionRepository(
     private val npo: NpoClient,
     private val settings: SettingsRepository,
     private val clock: AppClock,
+    /** Called once when a new edition has been imported, e.g. to tell the user. */
+    private val onNewEdition: suspend (year: Int) -> Unit = {},
 ) {
     private val rawDir = File(context.filesDir, "editions")
     private val mutex = Mutex()
@@ -67,6 +69,13 @@ class EditionRepository(
             val latestYear = db.editions().latest()?.year ?: 0
             for (year in maxOf(latestYear + 1, expected - MAX_DISCOVERY_BACKLOG + 1)..expected) {
                 if (discover(year, date, now, force)) result = SyncOutcome.NewEdition(year) else break
+            }
+            (result as? SyncOutcome.NewEdition)?.let { new ->
+                try {
+                    onNewEdition(new.year)
+                } catch (e: Exception) {
+                    Log.w(TAG, "New-edition callback failed", e)
+                }
             }
             // Keep the newest network edition fresh until its broadcast is over.
             val current = db.editions().latest()

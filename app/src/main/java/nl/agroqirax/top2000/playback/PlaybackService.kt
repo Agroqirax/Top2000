@@ -1,0 +1,235 @@
+package nl.agroqirax.top2000.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.AppContainer
+import nl.agroqirax.top2000.MainActivity
+import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.data.live.NowPlaying
+import nl.agroqirax.top2000.data.live.PlaybackStatus
+import nl.agroqirax.top2000.data.prefs.StreamQuality
+
+/**
+ * Plays the NPO Radio 2 live stream. The media session's metadata follows [NowPlaying], so the
+ * notification, lock screen and Bluetooth show the Top 2000 position, song and cover.
+ */
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+    private lateinit var container: AppContainer
+    private lateinit var exo: ExoPlayer
+    private var session: MediaSession? = null
+    private var quality = StreamQuality.NORMAL
+    private var retryJob: Job? = null
+    private var retries = 0
+
+    override fun onCreate() {
+        super.onCreate()
+        container = applicationContext.container
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(AppContainer.USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+        exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        exo.addListener(listener)
+        exo.setMediaItem(stationItem(quality, MediaMetadata.EMPTY))
+
+        session = MediaSession.Builder(this, LiveRadioPlayer(exo))
+            .setSessionActivity(
+                PendingIntent.getActivity(
+                    this, 0, Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .setBitmapLoader(CoilBitmapLoader(this, lifecycleScope))
+            .setCallback(object : MediaSession.Callback {
+                override fun onPlaybackResumption(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    isForPlayback: Boolean,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(listOf(stationItem(quality, exo.mediaMetadata)), 0, C.TIME_UNSET),
+                )
+            })
+            .build()
+
+        lifecycleScope.launch {
+            container.settings.settings.map { it.streamQuality }.distinctUntilChanged().collect { q ->
+                if (q == quality) return@collect
+                quality = q
+                val wasPlaying = exo.playWhenReady
+                exo.setMediaItem(stationItem(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY))
+                if (wasPlaying) exo.prepare()
+            }
+        }
+        lifecycleScope.launch {
+            container.nowPlaying.state.map(::metadataFor).distinctUntilChanged().collect { metadata ->
+                val item = exo.currentMediaItem ?: return@collect
+                exo.replaceMediaItem(0, item.buildUpon().setMediaMetadata(metadata).build())
+            }
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        container.nowPlaying.playback.value = PlaybackStatus.STOPPED
+        session?.release()
+        session = null
+        exo.release()
+        super.onDestroy()
+    }
+
+    private val listener = object : Player.Listener {
+        /** Last ICY title of the current connection; null right after (re)connecting. */
+        private var lastIcyTitle: String? = null
+
+        override fun onMetadata(metadata: Metadata) {
+            // Called as the player reaches this point in the audio, so a change marks a song start.
+            for (i in 0 until metadata.length()) {
+                val title = (metadata[i] as? IcyInfo)?.title?.takeIf { it.isNotBlank() } ?: continue
+                if (title == lastIcyTitle) continue
+                container.nowPlaying.onIcyTitle(title, boundary = lastIcyTitle != null)
+                lastIcyTitle = title
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE) lastIcyTitle = null
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            container.nowPlaying.playback.value = when {
+                player.isPlaying -> PlaybackStatus.PLAYING
+                player.playWhenReady && player.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.BUFFERING
+                else -> PlaybackStatus.STOPPED
+            }
+            if (player.isPlaying) retries = 0
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Log.w(TAG, "Playback error (retry $retries)", error)
+            // Network blips are common on mobile: reconnect a few times with a growing delay.
+            if (retries >= MAX_RETRIES) return
+            retryJob?.cancel()
+            retryJob = lifecycleScope.launch {
+                delay(2_000L shl retries++)
+                if (exo.playWhenReady) exo.prepare()
+            }
+        }
+    }
+
+    private fun stationItem(quality: StreamQuality, metadata: MediaMetadata): MediaItem =
+        MediaItem.Builder()
+            .setMediaId("npo-radio-2-${quality.name.lowercase()}")
+            .setUri(quality.url)
+            .setMediaMetadata(metadata)
+            .build()
+
+    private fun metadataFor(now: NowPlaying): MediaMetadata {
+        val station = getString(R.string.station_name)
+        val position = now.position.takeIf { now.onAir?.pending == false }
+        return MediaMetadata.Builder()
+            .setTitle(now.title ?: station)
+            .setArtist(
+                when {
+                    now.artist == null -> null
+                    position != null -> "#$position · ${now.artist}"
+                    else -> now.artist
+                },
+            )
+            .setStation(station)
+            .setArtworkUri(now.coverUrl?.toUri())
+            .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .build()
+    }
+
+    /**
+     * Live radio can't really pause: after a pause, resuming reconnects to the live edge instead
+     * of continuing minutes behind. Seeking is disabled.
+     */
+    private class LiveRadioPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
+        private var pausedAt = 0L
+
+        override fun play() {
+            resumeLive()
+            super.play()
+        }
+
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady) resumeLive() else pausedAt = SystemClock.elapsedRealtime()
+            super.setPlayWhenReady(playWhenReady)
+        }
+
+        override fun pause() {
+            pausedAt = SystemClock.elapsedRealtime()
+            super.pause()
+        }
+
+        private fun resumeLive() {
+            val stale = pausedAt != 0L && SystemClock.elapsedRealtime() - pausedAt > STALE_AFTER_MS
+            if (stale || exo.playbackState == Player.STATE_IDLE) {
+                exo.stop()
+                exo.prepare()
+            }
+            pausedAt = 0L
+        }
+
+        override fun getAvailableCommands(): Player.Commands =
+            super.getAvailableCommands().buildUpon()
+                .removeAll(
+                    Player.COMMAND_SEEK_BACK,
+                    Player.COMMAND_SEEK_FORWARD,
+                    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_PREVIOUS,
+                    Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_NEXT,
+                    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                )
+                .build()
+
+        override fun isCommandAvailable(command: Int): Boolean = getAvailableCommands().contains(command)
+    }
+
+    private companion object {
+        const val TAG = "PlaybackService"
+        const val MAX_RETRIES = 5
+        const val STALE_AFTER_MS = 10_000L
+    }
+}

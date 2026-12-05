@@ -68,9 +68,17 @@ class TimelineViewModel(container: AppContainer, initialYear: Int? = null) : Vie
 
     private val options = combine(query, filter, orderOverride) { q, f, o -> Triple(q, f, o) }
 
-    val state: StateFlow<TimelineState> = combine(editions, loaded, options, clock.ticks(30_000)) { eds, ed, (q, f, o), now ->
+    private val livePosition = container.nowPlaying.state
+        .map { np -> np.edition?.year?.let { year -> np.position?.let { year to it } } }
+        .distinctUntilChanged()
+
+    val state: StateFlow<TimelineState> = combine(editions, loaded, options, clock.ticks(30_000), livePosition) { eds, ed, (q, f, o), now, livePos ->
         val phase = ed.schedule.phaseAt(now)
-        val live = if (phase == Schedule.Phase.LIVE) SchedulePredictor(ed.schedule).positionAt(now) else null
+        val live = if (phase == Schedule.Phase.LIVE) {
+            livePos?.takeIf { it.first == ed.year }?.second ?: SchedulePredictor(ed.schedule).positionAt(now)
+        } else {
+            null
+        }
         val broadcastOrder = o ?: (phase == Schedule.Phase.BEFORE || phase == Schedule.Phase.LIVE)
         val needle = searchKey("", q).trim()
         val digits = q.trim().toIntOrNull()

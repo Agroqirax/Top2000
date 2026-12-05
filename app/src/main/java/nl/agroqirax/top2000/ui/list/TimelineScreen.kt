@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.list
 
+import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,20 +112,21 @@ fun TimelineScreen(
             if (liveIndex != null && liveIndex >= 0) {
                 ExtendedFloatingActionButton(
                     onClick = { scope.launch { listState.animateScrollToItem((liveIndex - 2).coerceAtLeast(0)) } },
+                    modifier = Modifier.aboveMiniPlayer(),
                     icon = { AppIcon(R.drawable.ic_my_location, null) },
                     text = { Text(stringResource(R.string.action_jump_to_now)) },
                 )
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
             FilterRow(state.filter, vm::setFilter)
             if (items.isEmpty() && !state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
                 }
             }
-            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(80.dp)), modifier = Modifier.fillMaxSize()) {
                 for (item in items) {
                     when (item) {
                         is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }

@@ -1,0 +1,129 @@
+package nl.agroqirax.top2000.notify
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.withTimeoutOrNull
+import nl.agroqirax.top2000.MainActivity
+import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.core.npo.CoverUrls
+import nl.agroqirax.top2000.data.AppClock
+import nl.agroqirax.top2000.data.db.AlertRow
+import java.text.DateFormat
+import java.util.Date
+
+/** Notification channels and the notifications the app posts. */
+class Notifications(private val context: Context, private val clock: AppClock) {
+    private val manager = NotificationManagerCompat.from(context)
+
+    fun createChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val system = context.getSystemService(NotificationManager::class.java)
+        system.createNotificationChannels(
+            listOf(
+                NotificationChannel(CHANNEL_COMING_UP, context.getString(R.string.channel_coming_up), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = context.getString(R.string.channel_coming_up_body) },
+                NotificationChannel(CHANNEL_NEW_LIST, context.getString(R.string.channel_new_list), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_new_list_body) },
+            ),
+        )
+    }
+
+    fun canPost(): Boolean =
+        manager.areNotificationsEnabled() && (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            )
+
+    /** "#57 Hotel California · Eagles, in ~10 min" with a live countdown and Listen action. */
+    suspend fun favoriteSoon(alert: AlertRow) {
+        if (!canPost()) return
+        val now = clock.now()
+        val minutes = ((alert.plannedTime - now + 30) / 60).coerceAtLeast(0)
+        // Notification times are real time; the clock may be time-travelling in debug builds.
+        val startMillis = (alert.plannedTime - clock.offsetSeconds) * 1000
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(alert.plannedTime * 1000))
+        // No "in N min" here: that text would go stale while the chronometer in the header keeps
+        // counting down. A clock time stays true without updating the notification.
+        val text = if (minutes > 0) {
+            context.getString(R.string.notify_soon_body, alert.artist, time)
+        } else {
+            context.getString(R.string.notify_now_body, alert.artist)
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_COMING_UP)
+            .setSmallIcon(R.drawable.ic_music_note)
+            .setContentTitle("#${alert.position} ${alert.title}")
+            .setContentText(text)
+            .setLargeIcon(alert.coverUrl?.let { cover(it) })
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setWhen(startMillis)
+            .setUsesChronometer(minutes > 0)
+            .setChronometerCountDown(true)
+            .setShowWhen(true)
+            .setTimeoutAfter(startMillis - System.currentTimeMillis() + EXPIRE_AFTER_START_MS)
+            .setAutoCancel(true)
+            .setGroup(GROUP_COMING_UP)
+            .setContentIntent(activityIntent(alert.position, MainActivity.songIntent(context, alert.trackId)))
+            .addAction(
+                R.drawable.ic_play,
+                context.getString(R.string.action_listen_live),
+                activityIntent(alert.position + LISTEN_OFFSET, MainActivity.listenIntent(context)),
+            )
+            .build()
+        manager.notify(TAG_COMING_UP, alert.position, notification)
+    }
+
+    fun newList(year: Int, favorites: Int) {
+        if (!canPost()) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_LIST)
+            .setSmallIcon(R.drawable.ic_list)
+            .setContentTitle(context.getString(R.string.notify_new_list_title, year))
+            .setContentText(
+                if (favorites > 0) context.resources.getQuantityString(R.plurals.notify_new_list_favorites, favorites, favorites)
+                else context.getString(R.string.notify_new_list_body),
+            )
+            .setAutoCancel(true)
+            .setContentIntent(activityIntent(NEW_LIST_ID, MainActivity.listIntent(context)))
+            .build()
+        manager.notify(TAG_NEW_LIST, year, notification)
+    }
+
+    private fun activityIntent(requestCode: Int, intent: Intent): PendingIntent =
+        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private suspend fun cover(url: String): Bitmap? = withTimeoutOrNull(COVER_TIMEOUT_MS) {
+        val request = ImageRequest.Builder(context)
+            .data(CoverUrls.forSize(url, CoverUrls.SMALL_PX))
+            .size(CoverUrls.SMALL_PX)
+            .allowHardware(false)
+            .build()
+        (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+    }
+
+    companion object {
+        const val CHANNEL_COMING_UP = "coming_up"
+        const val CHANNEL_NEW_LIST = "new_list"
+        private const val GROUP_COMING_UP = "coming_up"
+        private const val TAG_COMING_UP = "coming_up"
+        private const val TAG_NEW_LIST = "new_list"
+        private const val NEW_LIST_ID = 1_000_000
+        private const val LISTEN_OFFSET = 10_000
+        private const val EXPIRE_AFTER_START_MS = 10 * 60_000L
+        private const val COVER_TIMEOUT_MS = 5_000L
+    }
+}

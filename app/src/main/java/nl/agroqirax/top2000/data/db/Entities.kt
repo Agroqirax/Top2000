@@ -100,6 +100,8 @@ data class TimelineRow(
 
 data class HistoryPoint(val year: Int, val position: Int, val plannedTime: Long?)
 
+data class TrackHistoryPoint(val trackId: String, val year: Int, val position: Int)
+
 data class TrackIndexRow(val id: String, val artist: String, val title: String, val slug: String?)
 
 data class ArtistCount(val artist: String, val songs: Int, val best: Int)
@@ -117,4 +119,17 @@ data class SearchRow(
     val isFavorite: Boolean,
 )
 
+data class MatchRow(val id: String, val artist: String, val title: String, val coverUrl: String?, val best: Int?)
+
 data class TrackEditionCount(val trackId: String, val editions: Int)
+
+data class NpoPosition(val npoId: String, val position: Int)
+
+data class AlertRow(
+    val position: Int,
+    val plannedTime: Long,
+    val trackId: String,
+    val artist: String,
+    val title: String,
+    val coverUrl: String?,
+)

@@ -40,6 +40,18 @@ class NpoClient(private val http: OkHttpClient) {
     /** The /top2000 page; its year dropdown lists every edition slug. */
     suspend fun top2000Page(): String = get("$BASE/top2000")
 
+    /** An NPO song page (`/muziek/nummers/…`), or null when it no longer exists. */
+    suspend fun songPage(path: String): String? = withContext(Dispatchers.IO) {
+        require(path.startsWith("/muziek/nummers/")) { "Not a song page: $path" }
+        http.newCall(Request.Builder().url(BASE + path).build()).execute().use { response ->
+            when {
+                response.code == 404 || response.code == 410 -> null
+                !response.isSuccessful -> throw IOException("HTTP ${response.code} for $path")
+                else -> response.body.string()
+            }
+        }
+    }
+
     suspend fun miniplayer(): MiniplayerResponse =
         NpoJson.decodeFromString(get("$BASE/api/miniplayer/info?channel=npo-radio-2"))
 

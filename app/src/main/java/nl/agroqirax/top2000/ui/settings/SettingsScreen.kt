@@ -1,8 +1,12 @@
 package nl.agroqirax.top2000.ui.settings
 
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +29,9 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +60,7 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.data.prefs.AppSettings
 import nl.agroqirax.top2000.data.prefs.ColorSource
+import nl.agroqirax.top2000.data.prefs.StreamQuality
 import nl.agroqirax.top2000.data.prefs.ThemeMode
 import nl.agroqirax.top2000.data.repo.SyncOutcome
 import nl.agroqirax.top2000.ui.components.AppIcon
@@ -85,6 +94,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setThemeMode(value: ThemeMode) = launch { prefs.setThemeMode(value) }
     fun setColorSource(value: ColorSource) = launch { prefs.setColorSource(value) }
     fun setPureBlack(value: Boolean) = launch { prefs.setPureBlack(value) }
+    fun setStreamQuality(value: StreamQuality) = launch { prefs.setStreamQuality(value) }
+    fun setNotifyFavorites(value: Boolean) = launch { prefs.setNotifyFavorites(value) }
+    fun setLeadMinutes(value: Int) = launch { prefs.setLeadMinutes(value) }
+    fun canPostNotifications() = container.notifications.canPost()
+    fun canScheduleExact() = container.alarms.canScheduleExact()
+    fun notifyNextNow() = launch { container.alarms.notifyNextNow() }
 
     /** Debug: pretend it is [target] (Amsterdam time), or back to real time when null. */
     fun timeTravel(target: LocalDateTime?) = launch {
@@ -125,10 +140,10 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
     ) { padding ->
         Column(
             Modifier
-                .padding(padding)
+                .padding(top = padding.calculateTopPadding())
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = padding.bottomWithOverlay(16.dp)),
         ) {
             SectionTitle(stringResource(R.string.settings_appearance))
             Choice(
@@ -179,6 +194,23 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
                 ) { Text(stringResource(R.string.settings_language)) }
             }
 
+            SectionTitle(stringResource(R.string.settings_notifications))
+            NotificationSettings(s, vm)
+
+            SectionTitle(stringResource(R.string.settings_listening))
+            Choice(
+                icon = R.drawable.ic_headphones,
+                title = stringResource(R.string.settings_stream_quality),
+                supporting = stringResource(R.string.settings_stream_body, s.streamQuality.kbps, s.streamQuality.kbps * 3600 / 8 / 1000),
+                options = listOf(
+                    StreamQuality.DATA_SAVER to stringResource(R.string.settings_stream_saver),
+                    StreamQuality.NORMAL to stringResource(R.string.settings_stream_normal),
+                    StreamQuality.HIGH to stringResource(R.string.settings_stream_high),
+                ),
+                selected = s.streamQuality,
+                onSelect = vm::setStreamQuality,
+            )
+
             SectionTitle(stringResource(R.string.settings_data))
             val result = state.syncResult
             ListItem(
@@ -197,6 +229,7 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
                 },
                 leadingContent = { AppIcon(R.drawable.ic_refresh, null) },
             ) { Text(stringResource(R.string.action_check_now)) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LinkSettings()
             if (state.editions.isNotEmpty()) {
                 ListItem(
                     supportingContent = { Text("${state.editions.min()}–${state.editions.max()}") },
@@ -215,6 +248,10 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
                     },
                     leadingContent = { AppIcon(R.drawable.ic_bug, null) },
                 ) { Text(stringResource(R.string.settings_time_travel)) }
+                ListItem(
+                    onClick = vm::notifyNextNow,
+                    leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
+                ) { Text(stringResource(R.string.settings_debug_alert)) }
                 Row(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -232,6 +269,80 @@ fun SettingsScreen(onBack: (() -> Unit)?) {
             ) { Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME) }
         }
     }
+}
+
+@Composable
+private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
+    val context = LocalContext.current
+    // Permissions can change in system settings while we're away: re-check on every resume.
+    var canPost by remember { mutableStateOf(true) }
+    var exact by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        canPost = vm.canPostNotifications()
+        exact = vm.canScheduleExact()
+        onPauseOrDispose {}
+    }
+    ListItem(
+        onClick = { vm.setNotifyFavorites(!s.notifyFavorites) },
+        supportingContent = { Text(stringResource(R.string.settings_notify_body, s.leadMinutes)) },
+        leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
+        trailingContent = { Switch(checked = s.notifyFavorites, onCheckedChange = null) },
+    ) { Text(stringResource(R.string.settings_notify)) }
+    if (!s.notifyFavorites) return
+    Choice(
+        icon = R.drawable.ic_timer,
+        title = stringResource(R.string.settings_lead_time),
+        options = listOf(5, 10, 15, 30).map { it to stringResource(R.string.duration_minutes, it) },
+        selected = s.leadMinutes,
+        onSelect = vm::setLeadMinutes,
+    )
+    if (!canPost) {
+        ListItem(
+            onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            },
+            supportingContent = { Text(stringResource(R.string.settings_notifications_blocked_body)) },
+            leadingContent = { AppIcon(R.drawable.ic_info, null) },
+        ) { Text(stringResource(R.string.settings_notifications_blocked), color = MaterialTheme.colorScheme.error) }
+    }
+    if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ListItem(
+            onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()),
+                )
+            },
+            supportingContent = { Text(stringResource(R.string.settings_exact_body)) },
+            leadingContent = { AppIcon(R.drawable.ic_schedule, null) },
+        ) { Text(stringResource(R.string.settings_exact)) }
+    }
+}
+
+/**
+ * Android 12+ opens unverified web links in the browser until the user adds them under "Open by
+ * default". Show whether they did, and take them there.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun LinkSettings() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        val state = context.getSystemService(DomainVerificationManager::class.java)
+            ?.getDomainVerificationUserState(context.packageName)
+        enabled = state?.hostToStateMap?.values?.any { it != DomainVerificationUserState.DOMAIN_STATE_NONE } == true
+        onPauseOrDispose {}
+    }
+    ListItem(
+        onClick = {
+            context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri()))
+        },
+        supportingContent = { Text(stringResource(if (enabled) R.string.settings_links_on else R.string.settings_links_off)) },
+        leadingContent = { AppIcon(R.drawable.ic_open_in_new, null) },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+    ) { Text(stringResource(R.string.settings_links)) }
 }
 
 @Composable

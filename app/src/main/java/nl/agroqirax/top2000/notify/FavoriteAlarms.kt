@@ -1,0 +1,108 @@
+package nl.agroqirax.top2000.notify
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import nl.agroqirax.top2000.data.AppClock
+import nl.agroqirax.top2000.data.db.AppDatabase
+import nl.agroqirax.top2000.data.prefs.SettingsRepository
+
+/**
+ * "Your favourite is up in 10 minutes" alerts, from the local plan only (no network): the plan is
+ * accurate to a minute or two. One alarm at a time: when it fires, every alert that is due is
+ * posted and the next alarm is set.
+ */
+class FavoriteAlarms(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val settings: SettingsRepository,
+    private val clock: AppClock,
+    private val notifications: Notifications,
+) {
+    private val alarmManager = context.getSystemService(AlarmManager::class.java)
+    private val mutex = Mutex()
+
+    /** Exact alarms need the "Alarms & reminders" permission on Android 12+. */
+    fun canScheduleExact(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+
+    suspend fun reschedule() = mutex.withLock { scheduleNext() }
+
+    suspend fun onAlarm() = mutex.withLock {
+        val s = settings.settings.first()
+        val edition = db.editions().latest()
+        if (s.notifyFavorites && edition != null) {
+            val now = clock.now()
+            val lead = s.leadMinutes * 60L
+            var until = validNotifiedUntil(now, lead)
+            val due = db.favorites().upcomingAlerts(edition.year, until).takeWhile { it.plannedTime - lead <= now + EARLY_SECONDS }
+            for (alert in due) {
+                if (alert.plannedTime >= now - STALE_SECONDS) notifications.favoriteSoon(alert)
+                until = maxOf(until, alert.plannedTime)
+            }
+            settings.setNotifiedUntil(until)
+            Log.i(TAG, "Alarm: posted ${due.size} alert(s)")
+        }
+        scheduleNext()
+    }
+
+    /** Debug: post the next alert right away. */
+    suspend fun notifyNextNow(): Boolean {
+        val edition = db.editions().latest() ?: return false
+        val next = db.favorites().upcomingAlerts(edition.year, clock.now()).firstOrNull() ?: return false
+        notifications.favoriteSoon(next)
+        return true
+    }
+
+    private suspend fun scheduleNext() {
+        val s = settings.settings.first()
+        val edition = db.editions().latest()
+        if (!s.notifyFavorites || edition == null) return cancel()
+        val now = clock.now()
+        val lead = s.leadMinutes * 60L
+        val after = maxOf(validNotifiedUntil(now, lead), now - STALE_SECONDS)
+        val next = db.favorites().upcomingAlerts(edition.year, after).firstOrNull() ?: return cancel()
+        val alertAt = maxOf(next.plannedTime - lead, now)
+        // The alarm runs on real time; the app clock may be time-travelling (debug).
+        val triggerMillis = (alertAt - clock.offsetSeconds) * 1000
+        val pending = alarmIntent()
+        if (canScheduleExact()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pending)
+        } else {
+            alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerMillis - WINDOW_MILLIS / 2, WINDOW_MILLIS, pending)
+        }
+        Log.i(TAG, "Next alert for #${next.position} at clock ${alertAt} (in ${alertAt - now} s, exact=${canScheduleExact()})")
+    }
+
+    /** After time-travelling backwards the stored mark lies in the "future": start over from now. */
+    private suspend fun validNotifiedUntil(now: Long, lead: Long): Long {
+        val stored = settings.notifiedUntil()
+        if (stored <= now + lead + EARLY_SECONDS) return stored
+        settings.setNotifiedUntil(now)
+        return now
+    }
+
+    private fun cancel() = alarmManager.cancel(alarmIntent())
+
+    private fun alarmIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_FAVORITE_ALARM),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private companion object {
+        const val TAG = "FavoriteAlarms"
+        /** Inexact alarms may fire a little early; post what's due within this margin. */
+        const val EARLY_SECONDS = 90L
+        /** Don't announce songs that started more than this long ago (phone was off, etc.). */
+        const val STALE_SECONDS = 120L
+        const val WINDOW_MILLIS = 2 * 60_000L
+    }
+}

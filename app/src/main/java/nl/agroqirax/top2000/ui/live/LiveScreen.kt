@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.live
 
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.schedule.Schedule
-import nl.agroqirax.top2000.data.db.TimelineRow
+import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.repo.SyncOutcome
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
@@ -68,14 +69,15 @@ fun LiveScreen(
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             val edition = state.edition
             item {
+                val np = state.nowPlaying
                 when {
-                    state.phase == Schedule.Phase.LIVE && state.current != null -> OnAirCard(state.current!!, state.progress, onOpenSong)
+                    state.phase == Schedule.Phase.LIVE && np.row != null -> OnAirCard(np, state.now, onOpenSong)
                     state.phase == Schedule.Phase.BEFORE && edition?.plannedStart != null -> CountdownCard(
                         title = stringResource(R.string.live_starts_in, edition.year),
                         seconds = edition.plannedStart - state.now,
@@ -88,9 +90,9 @@ fun LiveScreen(
                     )
                 }
             }
-            if (state.upNext.isNotEmpty()) {
+            if (state.phase == Schedule.Phase.LIVE && state.nowPlaying.upNext.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.live_up_next)) }
-                state.upNext.forEach { row ->
+                state.nowPlaying.upNext.forEach { row ->
                     item(key = "next${row.position}") {
                         TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
                     }
@@ -132,14 +134,26 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun OnAirCard(row: TimelineRow, progress: Float?, onOpenSong: (String) -> Unit) {
+private fun OnAirCard(np: NowPlaying, now: Long, onOpenSong: (String) -> Unit) {
+    val row = np.row ?: return
+    val onAir = np.onAir
+    val progress = onAir?.progress(now)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) },
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(stringResource(R.string.live_on_air_scheduled), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(
+                    when {
+                        onAir?.pending == true -> R.string.player_coming_up
+                        onAir?.confirmed == true -> R.string.player_on_air
+                        else -> R.string.player_on_air_scheduled
+                    },
+                ),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoverImage(row.coverUrl, 112.dp, corner = 28.dp)

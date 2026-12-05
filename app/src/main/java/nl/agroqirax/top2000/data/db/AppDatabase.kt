@@ -28,6 +28,10 @@ interface TrackDao {
     @Query("SELECT * FROM track WHERE slug = :slug LIMIT 1")
     suspend fun bySlug(slug: String): TrackEntity?
 
+    /** Every song with its highest position, for matching imported playlists. */
+    @Query("SELECT t.id, t.artist, t.title, t.coverUrl, (SELECT MIN(c.position) FROM chart_entry c WHERE c.trackId = t.id) AS best FROM track t")
+    suspend fun matchRows(): List<MatchRow>
+
     @Query("SELECT trackId FROM track_alias WHERE npoId = :npoId")
     suspend fun trackIdForNpoId(npoId: String): String?
 
@@ -37,8 +41,12 @@ interface TrackDao {
     @Query("SELECT * FROM track_alias")
     suspend fun aliases(): List<TrackAliasEntity>
 
-    @Query("SELECT * FROM track WHERE artist = :artist ORDER BY title")
-    fun byArtist(artist: String): Flow<List<TrackEntity>>
+    @Query("SELECT * FROM track WHERE id IN (:ids)")
+    fun observeAll(ids: List<String>): Flow<List<TrackEntity>>
+
+    /** The artist credited on most songs whose statistics slug starts with "[artistSlug]/". */
+    @Query("SELECT artist FROM track WHERE slug LIKE :artistSlug || '/%' GROUP BY artist ORDER BY COUNT(*) DESC LIMIT 1")
+    suspend fun artistForSlug(artistSlug: String): String?
 
     @Query(
         """
@@ -57,6 +65,9 @@ interface TrackDao {
 
     @Query("SELECT * FROM track_details WHERE trackId = :trackId")
     fun observeDetails(trackId: String): Flow<TrackDetailsEntity?>
+
+    @Query("SELECT * FROM track_details WHERE trackId = :trackId")
+    suspend fun details(trackId: String): TrackDetailsEntity?
 }
 
 @Dao
@@ -112,11 +123,17 @@ interface ChartDao {
     @Query("SELECT year, position, plannedTime FROM chart_entry WHERE trackId = :trackId ORDER BY year")
     fun history(trackId: String): Flow<List<HistoryPoint>>
 
+    @Query("SELECT trackId, year, position FROM chart_entry WHERE trackId IN (:trackIds) ORDER BY year")
+    fun histories(trackIds: List<String>): Flow<List<TrackHistoryPoint>>
+
     @Query("SELECT * FROM chart_entry WHERE year = :year")
     suspend fun entries(year: Int): List<ChartEntryEntity>
 
     @Query("SELECT position, plannedTime FROM chart_entry WHERE year = :year AND plannedTime IS NOT NULL")
     suspend fun schedule(year: Int): List<PlannedSlot>
+
+    @Query("SELECT * FROM chart_entry WHERE year = :year AND trackId = :trackId")
+    suspend fun entry(year: Int, trackId: String): ChartEntryEntity?
 
     @Query("SELECT EXISTS(SELECT 1 FROM chart_entry WHERE trackId = :trackId AND year < :year)")
     suspend fun appearedBefore(trackId: String, year: Int): Boolean
@@ -130,6 +147,10 @@ interface ChartDao {
     )
     fun topArtists(year: Int, limit: Int): Flow<List<ArtistCount>>
 
+    /** Every NPO track id of every song in [year], with its position (to place miniplayer plays). */
+    @Query("SELECT a.npoId AS npoId, c.position AS position FROM track_alias a JOIN chart_entry c ON c.trackId = a.trackId WHERE c.year = :year")
+    suspend fun npoPositions(year: Int): List<NpoPosition>
+
     @Query("SELECT trackId, COUNT(*) AS editions FROM chart_entry GROUP BY trackId")
     fun editionCounts(): Flow<List<TrackEditionCount>>
 }
@@ -141,8 +162,12 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(favorite: FavoriteEntity)
 
+    /** Row ids, -1 for songs that already were favourites. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertAll(favorites: List<FavoriteEntity>)
+    suspend fun insertAll(favorites: List<FavoriteEntity>): List<Long>
+
+    @Query("SELECT trackId FROM favorite")
+    suspend fun ids(): List<String>
 
     @Query("DELETE FROM favorite WHERE trackId = :trackId")
     suspend fun delete(trackId: String)
@@ -152,6 +177,25 @@ interface FavoriteDao {
 
     @Query("SELECT trackId FROM favorite")
     fun observeIds(): Flow<List<String>>
+
+    /** Favourites with notifications on, planned in [year] after [after] (epoch seconds), soonest first. */
+    @Query(
+        """
+        SELECT c.position AS position, c.plannedTime AS plannedTime, t.id AS trackId, t.artist AS artist,
+               t.title AS title, t.coverUrl AS coverUrl
+        FROM favorite f JOIN chart_entry c ON c.trackId = f.trackId AND c.year = :year
+        JOIN track t ON t.id = f.trackId
+        WHERE f.notify = 1 AND c.plannedTime > :after
+        ORDER BY c.plannedTime
+        """,
+    )
+    suspend fun upcomingAlerts(year: Int, after: Long): List<AlertRow>
+
+    @Query("SELECT COUNT(*) FROM favorite f JOIN chart_entry c ON c.trackId = f.trackId AND c.year = :year")
+    suspend fun countIn(year: Int): Int
+
+    @Query("SELECT COUNT(*) FROM favorite")
+    fun observeCount(): Flow<Int>
 
     @Query(
         """

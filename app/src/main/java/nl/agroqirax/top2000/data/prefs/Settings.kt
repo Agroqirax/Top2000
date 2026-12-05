@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -27,10 +28,22 @@ enum class ColorSource {
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** NPO's Icecast streams for Radio 2. */
+enum class StreamQuality(val url: String, val kbps: Int) {
+    NORMAL("https://icecast.omroep.nl/radio2-bb-aac", 64),
+    HIGH("https://icecast.omroep.nl/radio2-bb-mp3", 192),
+    DATA_SAVER("https://icecast.omroep.nl/radio2-sb-aac", 32),
+}
+
 data class AppSettings(
     val colorSource: ColorSource,
     val themeMode: ThemeMode,
     val pureBlack: Boolean,
+    val streamQuality: StreamQuality = StreamQuality.NORMAL,
+    /** Notify before favourites are broadcast. */
+    val notifyFavorites: Boolean = true,
+    /** Minutes before the planned start. */
+    val leadMinutes: Int = 10,
     /** Debug only: seconds added to the real clock to replay a past broadcast. */
     val timeTravelOffset: Long,
 )
@@ -42,10 +55,16 @@ class SettingsRepository(private val context: Context) {
         val colorSource = stringPreferencesKey("color_source")
         val themeMode = stringPreferencesKey("theme_mode")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val streamQuality = stringPreferencesKey("stream_quality")
+        val notifyFavorites = booleanPreferencesKey("notify_favorites")
+        val leadMinutes = intPreferencesKey("lead_minutes")
+        val notifiedUntil = longPreferencesKey("notified_until")
+        val askedNotificationPermission = booleanPreferencesKey("asked_notification_permission")
         val timeTravelOffset = longPreferencesKey("time_travel_offset")
         val seedVersion = intPreferencesKey("seed_version")
         val lastSync = longPreferencesKey("last_sync")
         val lastScrape = longPreferencesKey("last_scrape")
+        val lyricsOffset = longPreferencesKey("lyrics_offset_ms")
     }
 
     private val defaultColorSource =
@@ -58,6 +77,10 @@ class SettingsRepository(private val context: Context) {
             themeMode = p[Keys.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
             pureBlack = p[Keys.pureBlack] ?: false,
+            streamQuality = p[Keys.streamQuality]?.let { runCatching { StreamQuality.valueOf(it) }.getOrNull() }
+                ?: StreamQuality.NORMAL,
+            notifyFavorites = p[Keys.notifyFavorites] ?: true,
+            leadMinutes = p[Keys.leadMinutes] ?: 10,
             timeTravelOffset = p[Keys.timeTravelOffset] ?: 0L,
         )
     }
@@ -65,7 +88,23 @@ class SettingsRepository(private val context: Context) {
     suspend fun setColorSource(value: ColorSource) = edit { it[Keys.colorSource] = value.name }
     suspend fun setThemeMode(value: ThemeMode) = edit { it[Keys.themeMode] = value.name }
     suspend fun setPureBlack(value: Boolean) = edit { it[Keys.pureBlack] = value }
+    suspend fun setStreamQuality(value: StreamQuality) = edit { it[Keys.streamQuality] = value.name }
+    suspend fun setNotifyFavorites(value: Boolean) = edit { it[Keys.notifyFavorites] = value }
+    suspend fun setLeadMinutes(value: Int) = edit { it[Keys.leadMinutes] = value }
+
+    /** Planned time (clock seconds) up to which favourite alerts have been posted. */
+    suspend fun notifiedUntil(): Long = context.dataStore.data.first()[Keys.notifiedUntil] ?: 0L
+    suspend fun setNotifiedUntil(value: Long) = edit { it[Keys.notifiedUntil] = value }
+    suspend fun askedNotificationPermission(): Boolean = context.dataStore.data.first()[Keys.askedNotificationPermission] ?: false
+    suspend fun setAskedNotificationPermission() = edit { it[Keys.askedNotificationPermission] = true }
     suspend fun setTimeTravelOffset(value: Long) = edit { it[Keys.timeTravelOffset] = value }
+
+    /**
+     * Milliseconds between NPO's ICY title change and the song really starting, as learned from
+     * tap-to-sync. Kept out of [settings] so adjusting it doesn't redraw the whole theme.
+     */
+    val lyricsOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsOffset] ?: 0L }.distinctUntilChanged()
+    suspend fun setLyricsOffset(value: Long) = edit { it[Keys.lyricsOffset] = value }
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }

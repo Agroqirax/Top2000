@@ -18,4 +18,10 @@ class FavoritesRepository(private val db: AppDatabase, private val clock: AppClo
     }
 
     suspend fun toggle(trackId: String, currentlyFavorite: Boolean) = setFavorite(trackId, !currentlyFavorite)
+
+    /** Adds [trackIds] as favourites; returns how many weren't favourites yet. */
+    suspend fun addAll(trackIds: Collection<String>, source: String): Int {
+        val now = clock.now()
+        return db.favorites().insertAll(trackIds.map { FavoriteEntity(trackId = it, addedAt = now, source = source) }).count { it != -1L }
+    }
 }

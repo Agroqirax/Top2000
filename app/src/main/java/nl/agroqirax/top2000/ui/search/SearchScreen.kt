@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.search
 
+import androidx.compose.foundation.layout.PaddingValues
+import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +63,8 @@ data class SearchState(val query: String = "", val results: List<SearchRow> = em
 
 /** Searches every song that was ever in the Top 2000, in memory (≈5k rows). */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SearchViewModel(container: AppContainer) : ViewModel() {
-    private val query = MutableStateFlow("")
+class SearchViewModel(container: AppContainer, initialQuery: String = "") : ViewModel() {
+    private val query = MutableStateFlow(initialQuery)
     private val latestYear = container.db.editions().observeLatest().map { it?.year }
     private val rows = latestYear.filterNotNull().flatMapLatest { container.db.tracks().searchRows(it) }
 
@@ -81,12 +84,12 @@ class SearchViewModel(container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit) {
+fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit, initialQuery: String = "") {
     val context = LocalContext.current
-    val vm: SearchViewModel = viewModel { SearchViewModel(context.container) }
+    val vm: SearchViewModel = viewModel { SearchViewModel(context.container, initialQuery) }
     val state by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (initialQuery.isEmpty()) focus.requestFocus() }
 
     Scaffold(
         topBar = {
@@ -119,36 +122,42 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit) {
         },
     ) { padding ->
         if (state.query.isNotBlank() && state.results.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(padding).aboveMiniPlayer().fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.search_all_empty))
             }
         }
-        LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay()), modifier = Modifier.fillMaxSize()) {
             items(state.results, key = { it.trackId }) { row ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSong(row.trackId) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CoverImage(row.coverUrl, 48.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${row.artist} · " + stringResource(R.string.search_meta, row.editions, row.best ?: 0),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (row.position != null) {
-                        PositionNumber(row.position, Modifier.padding(start = 8.dp))
-                    }
-                }
+                SearchResultRow(row, onClick = { onOpenSong(row.trackId) })
             }
+        }
+    }
+}
+
+/** A song in search results: cover, title, artist, editions/best and its current position. */
+@Composable
+fun SearchResultRow(row: SearchRow, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(row.coverUrl, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${row.artist} · " + stringResource(R.string.search_meta, row.editions, row.best ?: 0),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (row.position != null) {
+            PositionNumber(row.position, Modifier.padding(start = 8.dp))
         }
     }
 }

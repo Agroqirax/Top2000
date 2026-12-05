@@ -14,6 +14,9 @@ class AppClock {
 
     fun now(): Long = System.currentTimeMillis() / 1000 + offsetSeconds
 
+    /** Wall-clock time, ignoring time travel: for cache ages and network politeness. */
+    fun realNow(): Long = System.currentTimeMillis() / 1000
+
     /** Emits [now] immediately and then every [periodMillis]. */
     fun ticks(periodMillis: Long = 15_000): Flow<Long> = flow {
         while (true) {

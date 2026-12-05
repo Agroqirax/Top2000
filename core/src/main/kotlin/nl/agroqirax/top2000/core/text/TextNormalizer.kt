@@ -19,6 +19,12 @@ object TextNormalizer {
     private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val LEADING_THE = Regex("""^(?:the|de)\s+""")
 
+    /** Between artists in a credit. Not "/" (AC/DC) and not "and"/"en" (Simon and Garfunkel). */
+    private val ARTIST_SEPARATORS = Regex(
+        """\s*(?:[,;&+]|\s(?:feat\.?|ft\.?|featuring|with|met|x|vs\.?)\s)\s*""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private fun base(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
 
@@ -32,6 +38,13 @@ object TextNormalizer {
 
     /** Exact-match key for a song: normalized "artist|title". */
     fun nameKey(artist: String, title: String): String = artist(artist) + "|" + title(title)
+
+    /**
+     * The individual artists of a credit, normalized: "Queen & David Bowie" → [queen, david bowie],
+     * "Ed Sheeran feat. Andrea Bocelli" → [ed sheeran, andrea bocelli].
+     */
+    fun artistParts(s: String): List<String> =
+        base(s).replace(BRACKETS, "").split(ARTIST_SEPARATORS).map(::words).filter { it.isNotEmpty() }.distinct()
 
     fun tokens(s: String): Set<String> = s.split(' ').filter { it.isNotEmpty() }.toSet()
 }

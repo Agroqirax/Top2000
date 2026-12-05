@@ -128,4 +128,139 @@
     <string name="settings_time_travel_reset">Echte tijd</string>
     <string name="settings_about">Over</string>
     <string name="settings_about_body">Vrije en open-source software (GPL-3.0). Onofficiële app, niet verbonden aan NPO of NPO Radio 2. Lijstgegevens © NPO Radio 2.</string>
+
+    <string name="action_listen_live">Luister live</string>
+    <string name="action_pause">Pauzeren</string>
+    <string name="action_song_details">Nummerinfo</string>
+    <string name="player_on_air">Nu op de radio</string>
+    <string name="player_on_air_scheduled">Nu op de radio (volgens de planning)</string>
+    <string name="player_coming_up">Zo meteen</string>
+    <string name="player_on_radio2">Nu op NPO Radio 2</string>
+    <string name="player_expected_at">Verwacht rond %1$s</string>
+    <string name="player_schedule_hint">Op basis van de gepubliceerde planning; NPO zit daar meestal hooguit een minuut of twee naast.</string>
+    <string name="settings_stream_quality">Streamkwaliteit</string>
+    <string name="settings_stream_normal">Normaal</string>
+    <string name="settings_stream_high">Hoog</string>
+    <string name="settings_stream_saver">Databesparing</string>
+    <string name="settings_stream_body">%1$d kbit/s · ongeveer %2$d MB per uur</string>
+
+    <string name="channel_coming_up">Favorieten komen eraan</string>
+    <string name="channel_coming_up_body">Een seintje voordat een favoriet nummer wordt gedraaid</string>
+    <string name="channel_new_list">Nieuwe lijst</string>
+    <string name="channel_new_list_body">Als NPO een nieuwe Top 2000 publiceert</string>
+    <string name="notify_soon_body">%1$s · rond %2$s</string>
+    <string name="notify_now_body">%1$s · begint nu</string>
+    <string name="notify_new_list_title">De Top 2000 van %1$d is uit</string>
+    <string name="notify_new_list_body">Bekijk de lijst en markeer je favorieten.</string>
+    <plurals name="notify_new_list_favorites">
+        <item quantity="one">%1$d van je favorieten staat erin</item>
+        <item quantity="other">%1$d van je favorieten staan erin</item>
+    </plurals>
+    <string name="settings_notifications">Meldingen</string>
+    <string name="settings_notify">Voor mijn favorieten</string>
+    <string name="settings_notify_body">Een melding %1$d minuten voor de geplande start</string>
+    <string name="settings_lead_time">Hoe vroeg</string>
+    <string name="settings_notifications_blocked">Meldingen staan uit</string>
+    <string name="settings_notifications_blocked_body">Sta meldingen voor deze app toe in de systeeminstellingen</string>
+    <string name="settings_exact">Precieze timing</string>
+    <string name="settings_exact_body">Sta \"Wekkers en herinneringen\" toe, dan komen meldingen op de minuut in plaats van binnen een paar minuten</string>
+    <string name="settings_listening">Luisteren</string>
+    <string name="settings_debug_alert">Stuur nu de volgende favorietenmelding</string>
+    <string name="tile_label">NPO Radio 2 live</string>
+
+    <string name="widget_now_playing_name">Nu op NPO Radio 2</string>
+    <string name="widget_now_playing_description">Het Top 2000-nummer dat nu draait, met afspelen/pauzeren</string>
+    <string name="widget_countdown_name">Top 2000-aftelklok</string>
+    <string name="widget_countdown_description">Telt af naar een nummer of je volgende favoriet</string>
+    <string name="widget_next_favorite">Volgende favoriet</string>
+    <string name="widget_planned">Gepland %1$s</string>
+    <string name="widget_played">Gedraaid ✓</string>
+    <string name="widget_not_in_list">Niet in de lijst van %1$d</string>
+    <string name="widget_unscheduled">Nog geen tijd gepland</string>
+    <string name="widget_no_favorites">Geen favorieten meer te gaan. Tik op een hartje in de app.</string>
+    <string name="countdown_pick_title">Aftellen naar…</string>
+    <string name="countdown_pick_next">Mijn volgende favoriet</string>
+    <string name="countdown_pick_next_body">Altijd de eerstvolgende favoriet</string>
+
+    <!-- Artiest -->
+    <plurals name="artist_subtitle">
+        <item quantity="one">%1$d nummer · sinds %2$d</item>
+        <item quantity="other">%1$d nummers · sinds %2$d</item>
+    </plurals>
+    <string name="artist_songs">Nummers</string>
+    <string name="artist_songs_unit">nummers</string>
+    <string name="artist_with_others">Met andere artiesten</string>
+    <string name="artist_entries">Noteringen</string>
+    <string name="artist_entries_caption">in %1$d edities</string>
+    <string name="artist_per_edition">Nummers per editie</string>
+    <string name="artist_compare_top">Vergelijk top %1$d</string>
+    <string name="artist_not_found">Geen nummers van deze artiest in de Top 2000.</string>
+
+    <!-- Vergelijken -->
+    <string name="compare_title">Vergelijken</string>
+    <string name="compare_add">Nummer toevoegen</string>
+    <string name="compare_remove">%1$s verwijderen</string>
+    <string name="compare_year">Jaar</string>
+    <string name="compare_empty">Voeg tot %1$d nummers toe om hun posities naast elkaar te zien.</string>
+
+    <!-- Links -->
+    <string name="settings_links">Links van nporadio2.nl</string>
+    <string name="settings_links_on">Top 2000-pagina\'s op nporadio2.nl openen in deze app</string>
+    <string name="settings_links_off">Openen in de browser. Tik en voeg de links toe onder \"Standaard openen\"</string>
+    <string name="listen_more">Meer apps</string>
+    <string name="song_story">Het verhaal</string>
+    <string name="song_story_source">Van nporadio2.nl</string>
+    <string name="action_read_more">Lees meer</string>
+
+    <!-- Importeren -->
+    <string name="import_title">Favorieten importeren</string>
+    <string name="action_import">Importeren</string>
+    <string name="favorites_import">Playlist importeren</string>
+    <plurals name="import_add">
+        <item quantity="one">%1$d favoriet toevoegen</item>
+        <item quantity="other">%1$d favorieten toevoegen</item>
+    </plurals>
+    <string name="import_matching">Nummers opzoeken…</string>
+    <plurals name="import_done">
+        <item quantity="one">%1$d nummer toegevoegd aan je favorieten</item>
+        <item quantity="other">%1$d nummers toegevoegd aan je favorieten</item>
+    </plurals>
+    <string name="import_done_body">Met meldingen aan hoor je het voordat ze gedraaid worden.</string>
+    <string name="action_done">Klaar</string>
+    <string name="import_file_title">Uit een bestand</string>
+    <string name="import_file_body">Een CSV-export van Spotify (bijv. Exportify), YouTube Music, TuneMyMusic of een spreadsheet met kolommen voor titel en artiest. Het bestand blijft op je telefoon.</string>
+    <string name="import_file_pick">Bestand kiezen</string>
+    <string name="import_paste_title">Lijst plakken</string>
+    <string name="import_paste_body">Eén nummer per regel: Artiest - Titel.</string>
+    <string name="import_paste_go">Nummers zoeken</string>
+    <string name="import_columns_title">Welke kolommen?</string>
+    <string name="import_columns_body">%1$s heeft geen kopregel die we herkennen. Kies de kolommen met titel en artiest.</string>
+    <string name="import_column_title">Titel</string>
+    <string name="import_column_artist">Artiest</string>
+    <string name="import_first_row_header">Eerste regel is een kopregel</string>
+    <string name="import_continue">Verder</string>
+    <string name="import_summary">%1$d gevonden · %2$d controleren · %3$d niet in de Top 2000</string>
+    <string name="import_section_check">Bedoel je…</string>
+    <string name="import_section_found">Gevonden</string>
+    <string name="import_already_favorite">%1$s · al favoriet</string>
+    <plurals name="import_section_missing">
+        <item quantity="one">%1$d nummer nooit in de Top 2000</item>
+        <item quantity="other">%1$d nummers nooit in de Top 2000</item>
+    </plurals>
+    <string name="import_error_empty">Daar staan geen nummers in.</string>
+    <string name="import_error_read">Dat bestand kon niet gelezen worden.</string>
+
+    <!-- Songteksten -->
+    <string name="lyrics_title">Songtekst</string>
+    <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
+    <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
+    <string name="lyrics_unsynced">Deze songtekst heeft geen timing.</string>
+    <string name="lyrics_listen_to_follow">Luister live om mee te lezen.</string>
+    <string name="lyrics_synced_stream">Gelijk met de stream. Tik op de regel die gezongen wordt om bij te stellen.</string>
+    <string name="lyrics_synced_tap">Gelijkgezet met je tik. Tik op een andere regel om bij te stellen.</string>
+    <string name="lyrics_tap_to_sync">Tik op de regel die gezongen wordt om mee te lezen, of wacht op het volgende nummer.</string>
+    <string name="lyrics_reset_offset">Timing herstellen</string>
+    <string name="lyrics_follow">Meelezen</string>
+    <string name="lyrics_from">Songtekst van</string>
+    <string name="lyrics_by">door</string>
 </resources>
