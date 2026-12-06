@@ -78,8 +78,10 @@ broadcast) to test the live screen, notifications and widgets outside of Decembe
 [GNU General Public License v3.0 or later](LICENSE).
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), except the
-app icon, the full-screen icons and the TV banner, which were drawn for this app. Lyrics come
-from [LRCLIB](https://lrclib.net); the app credits the source with each song. Release years come
-from the Dutch Wikipedia page [Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
+app icon, the full-screen icons and the TV banner, which were drawn for this app. The logos of
+streaming services come from [Simple Icons](https://simpleicons.org) (CC0 1.0) and are trademarks
+of their owners. Lyrics come from [LRCLIB](https://lrclib.net); the app credits the source with
+each song. Release years come from the Dutch Wikipedia page
+[Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)); they are bundled with the app,
 which never contacts Wikipedia itself.

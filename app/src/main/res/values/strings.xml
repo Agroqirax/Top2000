@@ -90,7 +90,6 @@
     <string name="stat_streak">In a row</string>
     <string name="stat_streak_unit">editions</string>
     <string name="listen_ytm">YouTube Music</string>
-    <string name="listen_spotify">Spotify</string>
     <string name="detail_placeholder_title">Pick a song</string>
     <string name="detail_placeholder_body">Its history and statistics show up here.</string>
 
@@ -245,7 +244,6 @@
     <string name="preview_play">Play preview</string>
     <string name="preview_pause">Pause preview</string>
     <string name="preview_failed">Couldn\'t play the preview</string>
-    <string name="listen_more">More apps</string>
     <string name="song_story">The story</string>
     <string name="song_story_source">From nporadio2.nl, in Dutch</string>
     <string name="action_read_more">Read more</string>

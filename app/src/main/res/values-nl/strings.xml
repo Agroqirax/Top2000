@@ -80,7 +80,6 @@
     <string name="stat_streak">Op rij</string>
     <string name="stat_streak_unit">edities</string>
     <string name="listen_ytm">YouTube Music</string>
-    <string name="listen_spotify">Spotify</string>
     <string name="detail_placeholder_title">Kies een nummer</string>
     <string name="detail_placeholder_body">De geschiedenis en statistieken verschijnen hier.</string>
 
@@ -228,7 +227,6 @@
     <string name="preview_play">Fragment afspelen</string>
     <string name="preview_pause">Fragment pauzeren</string>
     <string name="preview_failed">Kon het fragment niet afspelen</string>
-    <string name="listen_more">Meer apps</string>
     <string name="song_story">Het verhaal</string>
     <string name="song_story_source">Van nporadio2.nl</string>
     <string name="action_read_more">Lees meer</string>

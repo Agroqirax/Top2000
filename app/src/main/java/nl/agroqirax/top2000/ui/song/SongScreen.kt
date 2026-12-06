@@ -5,9 +5,16 @@ import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import androidx.compose.animation.animateContentSize
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,12 +42,10 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -270,9 +275,12 @@ private fun StatsTiles(stats: SongStats) {
     }
 }
 
+/** A place to listen to the song: [direct] when NPO's song page links to it, else a [search] there. */
+private class ListenService(val name: String, @DrawableRes val icon: Int, val tint: Color?, val direct: String?, val search: String)
+
 /**
- * Open the song elsewhere: direct links when the NPO song page has them (YouTube id, Spotify
- * URL), otherwise a search in that app. Other services sit in an overflow menu.
+ * Open the song elsewhere: a scrollable row of chips, one per service, with the services NPO
+ * links to directly (YouTube id, Spotify URL) first. The others open a search in that service.
  */
 @Composable
 private fun ListenButtons(artist: String, title: String, details: TrackDetailsEntity?) {
@@ -285,45 +293,49 @@ private fun ListenButtons(artist: String, title: String, details: TrackDetailsEn
             // No browser at all; nothing sensible to fall back to.
         }
     }
-    var more by remember { mutableStateOf(false) }
-    Row(
+    val youtubeId = details?.youtubeId
+    val services = listOf(
+        ListenService("YouTube Music", R.drawable.ic_logo_youtube_music, YOUTUBE_RED, youtubeId?.let { "https://music.youtube.com/watch?v=$it" }, "https://music.youtube.com/search?q=$query"),
+        ListenService("Spotify", R.drawable.ic_logo_spotify, SPOTIFY_GREEN, details?.spotifyUrl, "https://open.spotify.com/search/$query"),
+        ListenService("YouTube", R.drawable.ic_logo_youtube, YOUTUBE_RED, youtubeId?.let { "https://www.youtube.com/watch?v=$it" }, "https://www.youtube.com/results?search_query=$query"),
+        ListenService("Apple Music", R.drawable.ic_logo_apple_music, APPLE_MUSIC_RED, null, "https://music.apple.com/search?term=$query"),
+        // Deezer's current logo isn't in Simple Icons (only an outdated one).
+        ListenService("Deezer", R.drawable.ic_music_note, null, null, "https://www.deezer.com/search/$query"),
+        // Black in its brand colours: drawn in the chip's own colour instead.
+        ListenService("Tidal", R.drawable.ic_logo_tidal, null, null, "https://listen.tidal.com/search?q=$query"),
+    ).sortedByDescending { it.direct != null } // stable: keeps this order within each group
+    val inset = 16.dp
+    LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = inset),
+        // Scrolls under the screen's side padding, edge to edge, while the first chip lines up with the content.
+        modifier = Modifier.layout { measurable, constraints ->
+            val bleed = inset.roundToPx()
+            val wide = constraints.copy(minWidth = constraints.maxWidth + 2 * bleed, maxWidth = constraints.maxWidth + 2 * bleed)
+            val row = measurable.measure(wide)
+            layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
+        },
     ) {
-        FilledTonalButton(
-            onClick = {
-                open(details?.youtubeId?.let { "https://music.youtube.com/watch?v=$it" } ?: "https://music.youtube.com/search?q=$query")
-            },
-            modifier = Modifier.weight(1f),
-        ) {
-            AppIcon(R.drawable.ic_headphones, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.listen_ytm), maxLines = 1)
-        }
-        OutlinedButton(
-            onClick = { open(details?.spotifyUrl ?: "https://open.spotify.com/search/$query") },
-            modifier = Modifier.weight(1f),
-        ) {
-            AppIcon(R.drawable.ic_open_in_new, null, Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.listen_spotify), maxLines = 1)
-        }
-        Box {
-            IconButton(onClick = { more = true }) { AppIcon(R.drawable.ic_more_vert, stringResource(R.string.listen_more)) }
-            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                listOf(
-                    "YouTube" to (details?.youtubeId?.let { "https://www.youtube.com/watch?v=$it" } ?: "https://www.youtube.com/results?search_query=$query"),
-                    "Apple Music" to "https://music.apple.com/search?term=$query",
-                    "Deezer" to "https://www.deezer.com/search/$query",
-                    "Tidal" to "https://listen.tidal.com/search?q=$query",
-                ).forEach { (name, url) ->
-                    DropdownMenuItem(text = { Text(name) }, onClick = { more = false; open(url) })
-                }
-            }
+        items(services, key = { it.name }) { service ->
+            AssistChip(
+                onClick = { open(service.direct ?: service.search) },
+                label = { Text(service.name) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(service.icon),
+                        null,
+                        Modifier.size(AssistChipDefaults.IconSize),
+                        tint = service.tint ?: LocalContentColor.current,
+                    )
+                },
+            )
         }
     }
 }
+
+private val YOUTUBE_RED = Color(0xFFFF0000)
+private val SPOTIFY_GREEN = Color(0xFF1DB954)
+private val APPLE_MUSIC_RED = Color(0xFFFA243C)
 
 /** NPO's background story for the song (Dutch only), collapsed to a few lines when it's longer. */
 @Composable
