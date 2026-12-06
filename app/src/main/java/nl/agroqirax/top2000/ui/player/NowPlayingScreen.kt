@@ -506,7 +506,7 @@ private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: Now
                     }
                 },
                 divider = { if (selected != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
-                modifier = Modifier.padding(horizontal = 8.dp),
+                // Edge to edge: the card's rounded clip shapes the outer tabs' touch feedback.
             ) {
                 PlayerTab.entries.forEach { t ->
                     Tab(
