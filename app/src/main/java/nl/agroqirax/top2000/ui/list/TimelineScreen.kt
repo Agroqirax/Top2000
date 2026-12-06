@@ -145,6 +145,8 @@ fun TimelineScreen(
                 onOpenSong = onOpenSong,
                 onToggleFavorite = vm::toggleFavorite,
                 contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(80.dp)),
+                byHour = grouped && state.broadcastOrder && state.hasSchedule,
+                onScrub = { follow.following = false },
             )
         }
     }
@@ -172,7 +174,11 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
         return
     }
     Box(modifier.fillMaxSize()) {
-        TimelineList(state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 80.dp))
+        TimelineList(
+            state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 80.dp),
+            byHour = state.broadcastOrder && state.hasSchedule,
+            onScrub = { follow.following = false },
+        )
         if (liveIndex >= 0 && !follow.following) {
             // Solid with a shadow, like the lyrics' "Follow along": it floats over the list.
             FilledTonalButton(
@@ -245,28 +251,54 @@ private fun TimelineList(
     onOpenSong: (String) -> Unit,
     onToggleFavorite: (TimelineRow) -> Unit,
     contentPadding: PaddingValues,
+    /** The list has a header per hour: the scrubber goes from hour to hour instead of song to song. */
+    byHour: Boolean,
+    /** A drag of the scrubber starts (it scrolls the list without the list's own drag). */
+    onScrub: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(state = listState, contentPadding = contentPadding, modifier = modifier.fillMaxSize()) {
-        for (item in items) {
-            when (item) {
-                is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }
-                is ListItem.Song -> item(key = item.key) {
-                    val row = item.row
-                    val live = state.livePosition
-                    val played = live != null && state.broadcastOrder && row.position > live
-                    TrackRow(
-                        row = row,
-                        onClick = { onOpenSong(row.trackId) },
-                        onToggleFavorite = { onToggleFavorite(row) },
-                        showTime = state.hasSchedule,
-                        played = played,
-                        highlighted = row.position == live,
-                        modifier = Modifier.animateItem(),
-                    )
+    // For each item, the index of the header of its section.
+    val sections = remember(items) {
+        var header = 0
+        IntArray(items.size) { i -> if (items[i] is ListItem.Header) header = i; header }
+    }
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+            for (item in items) {
+                when (item) {
+                    is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }
+                    is ListItem.Song -> item(key = item.key) {
+                        val row = item.row
+                        val live = state.livePosition
+                        val played = live != null && state.broadcastOrder && row.position > live
+                        TrackRow(
+                            row = row,
+                            onClick = { onOpenSong(row.trackId) },
+                            onToggleFavorite = { onToggleFavorite(row) },
+                            showTime = state.hasSchedule,
+                            played = played,
+                            highlighted = row.position == live,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }
+        FastScroller(
+            listState = listState,
+            itemCount = items.size,
+            // "Sat 27 Dec · 15:00" for an hour; otherwise the position of the song there.
+            label = { i ->
+                if (byHour) {
+                    (items[sections[i]] as? ListItem.Header)?.title.orEmpty()
+                } else {
+                    (i until items.size).firstNotNullOfOrNull { items[it] as? ListItem.Song }?.let { "#${it.row.position}" }.orEmpty()
+                }
+            },
+            target = { i -> if (byHour) sections[i] else i },
+            onScrub = onScrub,
+            modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
+        )
     }
 }
 
