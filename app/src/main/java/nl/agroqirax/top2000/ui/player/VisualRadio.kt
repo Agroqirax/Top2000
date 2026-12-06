@@ -161,12 +161,21 @@ class VisualRadioPlayer(
     fun stop() {
         release()
         status = Status.OFF
+        // The next time starts from the frame it's shown in then.
+        viewport = null
     }
 
-    /** The video's frame was laid out at this size: pick the quality to match. */
+    /**
+     * The video's frame was laid out at this size: pick the quality to match. It only grows while
+     * the video plays: a quality change makes the player drop what it buffered (a stutter and a
+     * moment of silence), and the frame shrinks and grows again whenever the player's tabs open
+     * and close (the compact player's frame is small).
+     */
     fun setViewport(width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || viewport == width to height) return
-        viewport = width to height
+        if (width <= 0 || height <= 0) return
+        val grown = viewport?.let { (w, h) -> maxOf(w, width) to maxOf(h, height) } ?: (width to height)
+        if (viewport == grown) return
+        viewport = grown
         applyLimits()
     }
 
@@ -262,8 +271,8 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
 
 /**
  * The video in a 16:9 frame, with a loading indicator until the first frame and a message on
- * failure. Without [surface] the frame stays black: while the player animates between two
- * frames, only the one it's heading to shows the video and decides its quality.
+ * failure. Without [surface] the frame stays empty: the phone player draws the video itself, over
+ * its two frames (big and compact), so it can move between them without a moment of black.
  */
 @Composable
 fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, surface: Boolean = true) {
@@ -273,7 +282,9 @@ fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, su
             .aspectRatio(16f / 9f)
             .onSizeChanged { if (surface) video.setViewport(it.width, it.height) }
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.Black),
+            // Drawn elsewhere while playing: see-through, so the moving video leaves no black box
+            // behind but whatever the frame sits on. Black for the spinner and the error message.
+            .background(if (!surface && video.status == VisualRadioPlayer.Status.PLAYING) Color.Transparent else Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         // A TextureView, unlike a SurfaceView, follows the rounded clip and the player's animations.
