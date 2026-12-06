@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Feature graphic (1024 × 500): the TV banner's look with two phone screenshots. render.sh renders it
+  next to copies of phone-1.png and phone-2.png (phoneScreenshots/1.png and 2.png).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <clipPath id="screen1"><rect x="592" y="64" width="200" height="446" rx="22"/></clipPath>
+    <clipPath id="screen2"><rect x="812" y="114" width="200" height="446" rx="22"/></clipPath>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+  <path fill="#B3121A" d="M0,0H1024V500H0Z"/>
+  <circle cx="690" cy="60" r="300" fill="#FFFFFF" fill-opacity="0.102"/>
+  <circle cx="300" cy="560" r="200" fill="#000000" fill-opacity="0.122"/>
+
+  <!-- TOP 2000, as on the TV banner -->
+  <g transform="translate(24 52) scale(1.35)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4" d="M30,40H46M38,40V60M57,47A6,7 0 0 1 69,47V53A6,7 0 0 1 57,53ZM79,60V40H86A5,5 0 0 1 86,50H79"/>
+    <path stroke-width="12" d="M32,90C32,78 40,72 49,72C59,72 66,79 66,89C66,106 33,118 33,138H68M84,92A19,20 0 0 1 122,92V118A19,20 0 0 1 84,118ZM138,92A19,20 0 0 1 176,92V118A19,20 0 0 1 138,118ZM192,92A19,20 0 0 1 230,92V118A19,20 0 0 1 192,118Z"/>
+  </g>
+  <g font-family="Noto Sans, sans-serif" fill="#FFFFFF">
+    <text x="64" y="312" font-size="27" font-weight="600">Unofficial companion for the</text>
+    <text x="64" y="346" font-size="27" font-weight="600">NPO Radio 2 Top 2000</text>
+    <text x="64" y="398" font-size="20" fill-opacity="0.85">Live · List · Lyrics · Favourites · Stats</text>
+  </g>
+
+  <!-- Phones: a dark bezel with a soft shadow, the screenshot clipped to rounded corners -->
+  <rect x="586" y="70" width="212" height="458" rx="28" fill="#000000" fill-opacity="0.45" filter="url(#shadow)"/>
+  <rect x="806" y="120" width="212" height="458" rx="28" fill="#000000" fill-opacity="0.45" filter="url(#shadow)"/>
+  <rect x="586" y="58" width="212" height="458" rx="28" fill="#141414"/>
+  <rect x="806" y="108" width="212" height="458" rx="28" fill="#141414"/>
+  <image x="592" y="64" width="200" height="446" preserveAspectRatio="xMidYMin slice" clip-path="url(#screen1)" xlink:href="phone-1.png" href="phone-1.png"/>
+  <image x="812" y="114" width="200" height="446" preserveAspectRatio="xMidYMin slice" clip-path="url(#screen2)" xlink:href="phone-2.png" href="phone-2.png"/>
+</svg>

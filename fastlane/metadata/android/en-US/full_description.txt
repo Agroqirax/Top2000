@@ -1,0 +1,33 @@
+An unofficial, open-source companion for the <b>NPO Radio 2 Top 2000</b>: the yearly countdown of 2000 songs, broadcast from Christmas Day to New Year's Eve.
+
+<b>Live</b>
+• The song on air now, with its position, what's next and what just played
+• Listen to the live stream, also in the background, or watch the visual radio
+• Lyrics that follow along with the song
+• Media controls with a heart to add the song on air to your favourites
+• Living-room mode: the song on air in large type, for a tablet or TV across the room
+
+<b>The list</b>
+• Every edition since 1999, with day and hour headers and the planned time for each song
+• Filter on favourites, new songs, re-entries, risers and fallers
+
+<b>Favourites</b>
+• A notification shortly before a favourite is played
+• Import favourites from a playlist export (Spotify, YouTube Music, TuneMyMusic or any spreadsheet)
+
+<b>Songs and artists</b>
+• Position over the years, best, worst and average, and the story behind the song
+• A 30-second preview and links to YouTube Music, Spotify and other apps
+
+<b>Statistics</b>
+• Risers and fallers, new songs, re-entries and drop-outs per edition
+• Artists with the most songs, songs in every edition and songs per decade
+
+<b>And more</b>
+• Quick Settings tile, and widgets for now playing and a countdown to a song
+• Material You design, in English and Dutch
+• Top 2000 links from nporadio2.nl and shared vote lists from npo.nl open in the app
+
+<b>Privacy</b>: no account, ads, analytics or Google Play Services. Every past edition ships with the app, so it works offline and only contacts NPO when it needs to.
+
+<i>Not affiliated with NPO or NPO Radio 2. The app uses NPO Radio 2's public website data and audio stream; chart data, covers and texts belong to their owners. Lyrics come from LRCLIB.</i>

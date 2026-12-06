@@ -1,0 +1,33 @@
+Een onofficiële, open-source app bij de <b>NPO Radio 2 Top 2000</b>: het jaarlijkse aftellen van 2000 nummers, van eerste kerstdag tot oudejaarsavond.
+
+<b>Live</b>
+• Het nummer dat nu op de radio is, met de positie, wat er hierna komt en wat er net was
+• Luister naar de livestream, ook op de achtergrond, of kijk naar de visual radio
+• Songteksten die meelopen met het nummer
+• Mediabediening met een hartje om het nummer dat nu speelt aan je favorieten toe te voegen
+• Woonkamermodus: het nummer van nu in grote letters, voor een tablet of tv aan de andere kant van de kamer
+
+<b>De lijst</b>
+• Elke editie sinds 1999, met dag en uur als kopjes en de geplande tijd van elk nummer
+• Filter op favorieten, nieuwe nummers, terugkomers, stijgers en dalers
+
+<b>Favorieten</b>
+• Een melding vlak voordat een favoriet wordt gedraaid
+• Importeer favorieten uit een export van een afspeellijst (Spotify, YouTube Music, TuneMyMusic of een spreadsheet)
+
+<b>Nummers en artiesten</b>
+• Positie door de jaren heen, hoogste, laagste en gemiddelde notering en het verhaal achter het nummer
+• Een fragment van 30 seconden en links naar YouTube Music, Spotify en andere apps
+
+<b>Statistieken</b>
+• Stijgers en dalers, nieuwe nummers, terugkomers en nummers die eruit zijn, per editie
+• Artiesten met de meeste nummers, nummers die in elke editie stonden en nummers per decennium
+
+<b>En verder</b>
+• Snelle-instellingentegel, en widgets voor wat er nu speelt en een aftelklok naar een nummer
+• Material You-ontwerp, in het Nederlands en Engels
+• Top 2000-links van nporadio2.nl en gedeelde stemlijsten van npo.nl openen in de app
+
+<b>Privacy</b>: geen account, advertenties, analytics of Google Play-services. Alle eerdere edities zitten in de app, dus hij werkt offline en neemt alleen contact op met NPO als dat nodig is.
+
+<i>Niet verbonden aan NPO of NPO Radio 2. De app gebruikt openbare gegevens van de website en de audiostream van NPO Radio 2; lijstgegevens, hoezen en teksten zijn van hun eigenaren. Songteksten komen van LRCLIB.</i>

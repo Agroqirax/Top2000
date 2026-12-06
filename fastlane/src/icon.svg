@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Store icon: the adaptive launcher icon (res/drawable/ic_launcher_*.xml), its visible 72 dp, in a circle. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72">
+  <defs>
+    <clipPath id="mask"><circle cx="54" cy="54" r="36"/></clipPath>
+  </defs>
+  <g clip-path="url(#mask)">
+    <path fill="#B3121A" d="M0,0H108V108H0Z"/>
+    <path fill="#FFFFFF" fill-opacity="0.102" d="M60,8a40,40 0 1,0 80,0a40,40 0 1,0 -80,0Z"/>
+    <path fill="#000000" fill-opacity="0.122" d="M40,118a30,30 0 1,0 60,0a30,30 0 1,0 -60,0Z"/>
+    <g transform="translate(54 54) scale(0.9) translate(-54 -54)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="2.6" d="M38.5,38H46.5M42.5,38V48M50,41.5A4,3.5 0 0 1 58,41.5V44.5A4,3.5 0 0 1 50,44.5ZM61.5,48V38H65.5A2.75,2.75 0 0 1 65.5,43.5H61.5"/>
+      <path stroke-width="3.5" d="M27.25,56.5C27.25,53.5 29.75,52 32.25,52C35.25,52 37.75,54 37.75,57C37.75,62 27.25,65 27.25,70H37.75M41.25,57.5A5.5,5.5 0 0 1 52.25,57.5V64.5A5.5,5.5 0 0 1 41.25,64.5ZM55.75,57.5A5.5,5.5 0 0 1 66.75,57.5V64.5A5.5,5.5 0 0 1 55.75,64.5ZM70.25,57.5A5.5,5.5 0 0 1 81.25,57.5V64.5A5.5,5.5 0 0 1 70.25,64.5Z"/>
+    </g>
+  </g>
+</svg>

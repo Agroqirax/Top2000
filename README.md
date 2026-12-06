@@ -1,10 +1,30 @@
+<div align="center">
+
+<img src="fastlane/metadata/android/en-US/images/icon.png" alt="" width="128" height="128">
+
 # Top 2000
 
 An unofficial, open-source Android companion for the **NPO Radio 2 Top 2000**, the yearly
 countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 
+<a href="https://github.com/Agroqirax/Top2000/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Agroqirax/Top2000"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Live: the song on air and what's next" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Full-screen player" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Lyrics that follow the song" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="The list with planned times" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Statistics per edition" width="19%">
+
+</div>
+
 > **Not affiliated with NPO or NPO Radio 2.** This app uses NPO Radio 2's public website data
 > and audio stream; chart data, covers and texts belong to their owners.
+
+## Install
+
+Download the APK from the [latest release](https://github.com/Agroqirax/Top2000/releases/latest),
+or add the app to [Obtainium](https://obtainium.imranr.dev) with the badge above to get updates. Android 8.0 or newer.
 
 ## Features
 
@@ -20,6 +40,8 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 - **Player**: tap the mini player for a full-screen player with tabs for the live list, the
   lyrics and more about the song. On tablets and in landscape, the player and the tabs sit side
   by side.
+- **Media controls**: the notification and lock screen show the song's progress and a heart to
+  add the song on air to your favourites. Tapping them opens the player.
 - **Living-room mode**: the song on air in large type with lyrics or what's next, for a tablet
   or TV across the room. It keeps the screen on and works with a remote.
 - **Lyrics** that follow along while you listen or watch live, synced to the moment the stream
@@ -36,15 +58,15 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 No account, ads, analytics or Google Play Services. Every edition up to 2025 ships with the
 app, so it works offline and asks NPO for as little as possible:
 
-| What                                                                                  | When                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New edition (e.g. 2026)                                                               | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
-| Now playing & livestream                                                              | Only while the app is open or the stream plays, timed to song changes                                                                                                                        |
-| Song page                                                                             | When you open a song, then cached for a month                                                                                                                                                |
-| Shared vote list                                                                      | When you open one                                                                                                                                                                            |
-| Song preview                                                                          | Only when you tap play on a song's cover                                                                                                                                                     |
-| Lyrics ([LRCLIB](https://lrclib.net))                                                 | When the Lyrics tab or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
-| Covers                                                                                | Once, then cached on the device                                                                                                                                                              |
+| What                                  | When                                                                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New edition (e.g. 2026)               | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
+| Now playing & livestream              | Only while the app is open or the stream plays, timed to song changes                                                                                                                        |
+| Song page                             | When you open a song, then cached for a month                                                                                                                                                |
+| Shared vote list                      | When you open one                                                                                                                                                                            |
+| Song preview                          | Only when you tap play on a song's cover                                                                                                                                                     |
+| Lyrics ([LRCLIB](https://lrclib.net)) | When the Lyrics tab or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
+| Covers                                | Once, then cached on the device                                                                                                                                                              |
 
 Requests carry a generic `Top2000-Android/<version>` user agent. Playlist files you import are
 read on the device and never uploaded.
@@ -68,6 +90,10 @@ The project has three modules:
   Wikipedia's list has the new edition (for the release years). It asks NPO for one edition per
   second, makes one request to Wikipedia, and caches responses in `seedtool/cache/`.
 - `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
+
+Store listing texts and graphics live in `fastlane/metadata/android` (the F-Droid layout). The icon,
+feature graphic and TV banner are drawn in `fastlane/src`; `fastlane/src/render.sh` renders them
+(it needs `rsvg-convert` and ImageMagick).
 
 Debug builds have hidden debug options: tap _About_ in Settings seven times to show them. They
 include _time travel_, which makes the app act as if it's a moment you pick (e.g. during the 2025
