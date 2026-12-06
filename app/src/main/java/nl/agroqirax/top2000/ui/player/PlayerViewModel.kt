@@ -47,5 +47,6 @@ class PlayerViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
     }
 
-    fun now(): Long = container.clock.now()
+    /** The app's time (time travel included) in epoch milliseconds. */
+    fun now(): Long = container.clock.nowMillis()
 }

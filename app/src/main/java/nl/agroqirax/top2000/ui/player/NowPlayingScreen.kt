@@ -130,6 +130,7 @@ class PlayerActions(
 @Composable
 fun NowPlayingScreen(
     state: PlayerState,
+    /** The app's time (time travel included) in epoch milliseconds. */
     now: () -> Long,
     video: VisualRadioPlayer,
     actions: PlayerActions,
@@ -372,7 +373,7 @@ private fun PlayerPanel(
     videoAnchor: Modifier = Modifier,
 ) {
     val np = state.nowPlaying
-    val progress = rememberProgress(np, now)
+    val progress = rememberProgress(np.onAir, now)
     BoxWithConstraints(modifier) {
         val short = maxHeight < 440.dp
         Column(
@@ -392,7 +393,7 @@ private fun PlayerPanel(
             }
             if (progress != null) {
                 Column(Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
-                    LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Text(TimeFormat.time(np.onAir?.start ?: 0), style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.weight(1f))
@@ -539,7 +540,7 @@ private fun CompactPlayer(
     videoAnchor: Modifier = Modifier,
 ) {
     val np = state.nowPlaying
-    val progress = rememberProgress(np, now)
+    val progress = rememberProgress(np.onAir, now)
     Surface(onClick = onExpand, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -574,7 +575,7 @@ private fun CompactPlayer(
             }
             if (progress != null) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = progress,
                     strokeCap = StrokeCap.Round,
                     gapSize = 0.dp,
                     drawStopIndicator = {},

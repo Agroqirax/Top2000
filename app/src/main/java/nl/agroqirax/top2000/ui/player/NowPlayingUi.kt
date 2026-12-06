@@ -29,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,23 +44,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.core.live.OnAir
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.remoteFocusRing
 
-/** Song progress 0..1 from the expected start/end, ticking every second. */
+/**
+ * Song progress 0..1 from the expected start/end, as a progress indicator's lambda, or null while
+ * unknown. [nowMillis] is the app's time in epoch milliseconds. The time is taken every frame but
+ * only read while the indicator draws, so the bar moves smoothly without recomposing anything.
+ */
 @Composable
-internal fun rememberProgress(np: NowPlaying, now: () -> Long): Float? {
-    var t by remember { mutableLongStateOf(now()) }
-    LaunchedEffect(np.onAir) {
-        while (true) {
-            t = now()
-            delay(1_000)
-        }
+internal fun rememberProgress(onAir: OnAir?, nowMillis: () -> Long): (() -> Float)? {
+    val clock by rememberUpdatedState(nowMillis)
+    val current by rememberUpdatedState(onAir)
+    val time = remember { mutableLongStateOf(nowMillis()) }
+    val known = onAir?.progressMillis(time.longValue) != null
+    LaunchedEffect(known) {
+        while (known) withFrameMillis { time.longValue = clock() }
     }
-    return np.onAir?.progress(t)
+    return if (known) remember { { current?.progressMillis(time.longValue) ?: 0f } } else null
 }
 
 /**
@@ -107,7 +114,7 @@ internal fun nowLabel(np: NowPlaying): String = when {
 @Composable
 fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val np = state.nowPlaying
-    val progress = rememberProgress(np, now)
+    val progress = rememberProgress(np.onAir, now)
     Surface(
         onClick = onOpen,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -148,7 +155,7 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
             }
             if (progress != null) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = progress,
                     strokeCap = StrokeCap.Round,
                     gapSize = 0.dp,
                     drawStopIndicator = {},

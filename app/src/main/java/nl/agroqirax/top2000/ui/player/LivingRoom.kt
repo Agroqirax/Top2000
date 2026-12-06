@@ -82,6 +82,7 @@ import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
 @Composable
 fun LivingRoom(
     state: PlayerState,
+    /** The app's time (time travel included) in epoch milliseconds. */
     now: () -> Long,
     video: VisualRadioPlayer,
     actions: PlayerActions,
@@ -354,8 +355,8 @@ private class LivingRoomUi(
 
     @Composable
     private fun Progress() {
-        val progress = rememberProgress(np, now) ?: return
-        LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(d(16).coerceAtLeast(10.dp)))
+        val progress = rememberProgress(np.onAir, now) ?: return
+        LinearWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(d(16).coerceAtLeast(10.dp)))
     }
 
     /** The next three songs, under the lyrics. */
@@ -389,6 +390,6 @@ private class LivingRoomUi(
                 delay(5_000)
             }
         }
-        Text(TimeFormat.time(t), fontSize = (26 * s).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = modifier)
+        Text(TimeFormat.time(t / 1000), fontSize = (26 * s).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = modifier)
     }
 }

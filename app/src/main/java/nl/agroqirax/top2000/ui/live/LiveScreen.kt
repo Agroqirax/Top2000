@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.ui.player.rememberProgress
 import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.repo.SyncOutcome
@@ -100,7 +101,7 @@ fun LiveScreen(
             item {
                 val np = state.nowPlaying
                 when {
-                    state.phase == Schedule.Phase.LIVE && np.row != null -> OnAirCard(np, state.now, onOpenSong)
+                    state.phase == Schedule.Phase.LIVE && np.row != null -> OnAirCard(np, onOpenSong)
                     state.phase == Schedule.Phase.BEFORE && edition?.plannedStart != null -> CountdownCard(
                         title = stringResource(R.string.live_starts_in, edition.year),
                         target = edition.plannedStart,
@@ -158,10 +159,11 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun OnAirCard(np: NowPlaying, now: Long, onOpenSong: (String) -> Unit) {
+private fun OnAirCard(np: NowPlaying, onOpenSong: (String) -> Unit) {
     val row = np.row ?: return
     val onAir = np.onAir
-    val progress = onAir?.progress(now)
+    val clock = LocalContext.current.applicationContext.container.clock
+    val progress = rememberProgress(onAir, clock::nowMillis)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
@@ -192,7 +194,7 @@ private fun OnAirCard(np: NowPlaying, now: Long, onOpenSong: (String) -> Unit) {
             }
             if (progress != null) {
                 Spacer(Modifier.height(16.dp))
-                LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
             }
         }
     }

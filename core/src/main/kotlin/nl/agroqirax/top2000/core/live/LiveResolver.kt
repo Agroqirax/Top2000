@@ -57,12 +57,15 @@ data class OnAir(
     val end: Long?,
     val anchor: LiveAnchor?,
 ) {
-    /** 0..1 through the current song, or null when unknown or not started yet. */
-    fun progress(now: Long): Float? {
+    /** 0..1 through the current song at [now] (epoch seconds), or null when unknown or not started yet. */
+    fun progress(now: Long): Float? = progressMillis(now * 1000)
+
+    /** [progress] at [nowMillis] (epoch milliseconds), for a bar that moves smoothly. */
+    fun progressMillis(nowMillis: Long): Float? {
         val s = start ?: return null
         val e = end ?: return null
         if (pending || e <= s) return null
-        return ((now - s).toFloat() / (e - s)).coerceIn(0f, 1f)
+        return ((nowMillis - s * 1000).toFloat() / ((e - s) * 1000)).coerceIn(0f, 1f)
     }
 }
 

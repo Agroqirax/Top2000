@@ -14,6 +14,9 @@ class AppClock {
 
     fun now(): Long = System.currentTimeMillis() / 1000 + offsetSeconds
 
+    /** [now] in epoch milliseconds, for what moves smoothly (progress bars). */
+    fun nowMillis(): Long = System.currentTimeMillis() + offsetSeconds * 1000
+
     /** Wall-clock time, ignoring time travel: for cache ages and network politeness. */
     fun realNow(): Long = System.currentTimeMillis() / 1000
 
