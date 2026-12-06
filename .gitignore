@@ -17,3 +17,7 @@ build/
 .kotlin/
 # Raw NPO API responses cached by the seed tool (regenerable, not committed)
 /seedtool/cache/
+# Signing keys and their passwords never go in the repository
+*.jks
+*.keystore
+keystore.properties
