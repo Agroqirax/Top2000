@@ -35,11 +35,21 @@ enum class StreamQuality(val url: String, val kbps: Int) {
     DATA_SAVER("https://icecast.omroep.nl/radio2-sb-aac", 32),
 }
 
+/** How much of NPO's visual radio stream (480p to 1080p) to allow. */
+enum class VideoQuality(val maxHeight: Int) {
+    /** Whatever fits the video's size on screen, as the connection allows. */
+    AUTO(Int.MAX_VALUE),
+
+    /** At most 480p, whatever the screen. */
+    DATA_SAVER(480),
+}
+
 data class AppSettings(
     val colorSource: ColorSource,
     val themeMode: ThemeMode,
     val pureBlack: Boolean,
     val streamQuality: StreamQuality = StreamQuality.NORMAL,
+    val videoQuality: VideoQuality = VideoQuality.AUTO,
     /** Notify before favourites are broadcast. */
     val notifyFavorites: Boolean = true,
     /** Minutes before the planned start. */
@@ -56,6 +66,7 @@ class SettingsRepository(private val context: Context) {
         val themeMode = stringPreferencesKey("theme_mode")
         val pureBlack = booleanPreferencesKey("pure_black")
         val streamQuality = stringPreferencesKey("stream_quality")
+        val videoQuality = stringPreferencesKey("video_quality")
         val notifyFavorites = booleanPreferencesKey("notify_favorites")
         val leadMinutes = intPreferencesKey("lead_minutes")
         val notifiedUntil = longPreferencesKey("notified_until")
@@ -80,6 +91,8 @@ class SettingsRepository(private val context: Context) {
             pureBlack = p[Keys.pureBlack] ?: false,
             streamQuality = p[Keys.streamQuality]?.let { runCatching { StreamQuality.valueOf(it) }.getOrNull() }
                 ?: StreamQuality.NORMAL,
+            videoQuality = p[Keys.videoQuality]?.let { runCatching { VideoQuality.valueOf(it) }.getOrNull() }
+                ?: VideoQuality.AUTO,
             notifyFavorites = p[Keys.notifyFavorites] ?: true,
             leadMinutes = p[Keys.leadMinutes] ?: 10,
             timeTravelOffset = p[Keys.timeTravelOffset] ?: 0L,
@@ -90,6 +103,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setThemeMode(value: ThemeMode) = edit { it[Keys.themeMode] = value.name }
     suspend fun setPureBlack(value: Boolean) = edit { it[Keys.pureBlack] = value }
     suspend fun setStreamQuality(value: StreamQuality) = edit { it[Keys.streamQuality] = value.name }
+    suspend fun setVideoQuality(value: VideoQuality) = edit { it[Keys.videoQuality] = value.name }
     suspend fun setNotifyFavorites(value: Boolean) = edit { it[Keys.notifyFavorites] = value }
     suspend fun setLeadMinutes(value: Int) = edit { it[Keys.leadMinutes] = value }
 

@@ -61,6 +61,7 @@ import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.data.prefs.AppSettings
 import nl.agroqirax.top2000.data.prefs.ColorSource
 import nl.agroqirax.top2000.data.prefs.StreamQuality
+import nl.agroqirax.top2000.data.prefs.VideoQuality
 import nl.agroqirax.top2000.data.prefs.ThemeMode
 import nl.agroqirax.top2000.data.repo.SyncOutcome
 import nl.agroqirax.top2000.ui.components.AppIcon
@@ -95,6 +96,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setColorSource(value: ColorSource) = launch { prefs.setColorSource(value) }
     fun setPureBlack(value: Boolean) = launch { prefs.setPureBlack(value) }
     fun setStreamQuality(value: StreamQuality) = launch { prefs.setStreamQuality(value) }
+    fun setVideoQuality(value: VideoQuality) = launch { prefs.setVideoQuality(value) }
     fun setNotifyFavorites(value: Boolean) = launch { prefs.setNotifyFavorites(value) }
     fun setLeadMinutes(value: Int) = launch { prefs.setLeadMinutes(value) }
     fun canPostNotifications() = container.notifications.canPost()
@@ -224,6 +226,22 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 ),
                 selected = s.streamQuality,
                 onSelect = vm::setStreamQuality,
+            )
+            Choice(
+                icon = R.drawable.ic_live_tv,
+                title = stringResource(R.string.settings_video_quality),
+                supporting = stringResource(
+                    when (s.videoQuality) {
+                        VideoQuality.AUTO -> R.string.settings_video_auto_body
+                        VideoQuality.DATA_SAVER -> R.string.settings_video_saver_body
+                    },
+                ),
+                options = listOf(
+                    VideoQuality.DATA_SAVER to stringResource(R.string.settings_stream_saver),
+                    VideoQuality.AUTO to stringResource(R.string.settings_video_auto),
+                ),
+                selected = s.videoQuality,
+                onSelect = vm::setVideoQuality,
             )
 
             SectionTitle(stringResource(R.string.settings_data))

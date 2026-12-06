@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -46,15 +47,23 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.data.prefs.VideoQuality
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
  * Fetched only when someone taps Watch, and never played in the background: closing the player or
  * leaving the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
+ *
+ * NPO offers 480p to 1080p. The player picks the smallest that still fills the frame on screen
+ * (so a phone gets 720p, a TV 1080p), then steps down if the connection can't keep up; the
+ * data saver setting caps it at 480p.
  */
 @Stable
 class VisualRadioPlayer(
@@ -71,6 +80,20 @@ class VisualRadioPlayer(
         private set
 
     private var job: Job? = null
+    private var tracks: DefaultTrackSelector? = null
+
+    /** The frame's size in pixels, once laid out. */
+    private var viewport: Pair<Int, Int>? = null
+    private var quality = VideoQuality.AUTO
+
+    init {
+        scope.launch {
+            container.settings.settings.map { it.videoQuality }.distinctUntilChanged().collect {
+                quality = it
+                applyLimits()
+            }
+        }
+    }
 
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
@@ -101,6 +124,7 @@ class VisualRadioPlayer(
                 status = Status.FAILED
                 return@launch
             }
+            quality = container.settings.settings.first().videoQuality
             val p = build()
             player = p
             p.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
@@ -114,24 +138,42 @@ class VisualRadioPlayer(
         status = Status.OFF
     }
 
+    /** The video's frame was laid out at this size: pick the quality to match. */
+    fun setViewport(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || viewport == width to height) return
+        viewport = width to height
+        applyLimits()
+    }
+
+    private fun applyLimits() {
+        val t = tracks ?: return
+        t.setParameters(
+            t.buildUponParameters().apply {
+                viewport?.let { (w, h) -> setViewportSize(w, h, false) }
+                setMaxVideoSize(Int.MAX_VALUE, quality.maxHeight)
+            },
+        )
+    }
+
     private fun release() {
         job?.cancel()
         job = null
         player?.release()
         player = null
+        tracks = null
     }
 
     private fun build(): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
-        // 720p is plenty for a studio camera seen across the room, and saves data.
-        val tracks = DefaultTrackSelector(context).apply {
-            setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
-        }
+        // Until the frame is laid out, the selector falls back to the screen's size.
+        val selector = DefaultTrackSelector(context)
+        tracks = selector
+        applyLimits()
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
-            .setTrackSelector(tracks)
+            .setTrackSelector(selector)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 true,
@@ -178,6 +220,7 @@ fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
+            .onSizeChanged { video.setViewport(it.width, it.height) }
             .clip(RoundedCornerShape(24.dp))
             .background(Color.Black),
         contentAlignment = Alignment.Center,

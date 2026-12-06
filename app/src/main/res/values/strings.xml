@@ -163,6 +163,10 @@
     <string name="settings_stream_high">High</string>
     <string name="settings_stream_saver">Data saver</string>
     <string name="settings_stream_body">%1$d kbit/s · about %2$d MB per hour</string>
+    <string name="settings_video_quality">Visual radio quality</string>
+    <string name="settings_video_auto">Auto</string>
+    <string name="settings_video_auto_body">As sharp as the video\'s size on screen needs, up to 1080p · up to about 1.3 GB per hour</string>
+    <string name="settings_video_saver_body">At most 480p · about 310 MB per hour</string>
 
     <!-- Notifications -->
     <string name="channel_coming_up">Favourites coming up</string>
@@ -187,7 +191,7 @@
     <string name="settings_notifications_blocked_body">Allow notifications for this app in system settings</string>
     <string name="settings_exact">Exact timing</string>
     <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the minute instead of within a couple of minutes</string>
-    <string name="settings_listening">Listening</string>
+    <string name="settings_listening">Listening and watching</string>
     <string name="settings_debug_live">Live diagnostics</string>
     <string name="settings_debug_alert">Send the next favourite alert now</string>
     <string name="tile_label">NPO Radio 2 live</string>
