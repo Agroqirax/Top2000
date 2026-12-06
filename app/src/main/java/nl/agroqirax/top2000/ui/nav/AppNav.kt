@@ -123,6 +123,8 @@ import nl.agroqirax.top2000.ui.votes.VoteListScreen
 sealed interface LaunchRequest {
     data class Song(val trackId: String) : LaunchRequest
     data object List : LaunchRequest
+    /** The full-screen player, on top of wherever the app was. */
+    data object Player : LaunchRequest
     /** A tapped nporadio2.nl [url]; [startedApp] when the app was opened just for it. */
     data class Link(val link: DeepLink, val url: String, val startedApp: Boolean) : LaunchRequest
 }
@@ -175,6 +177,12 @@ fun AppNav(
     var statsYear by rememberSaveable { mutableStateOf<Int?>(null) }
     NotificationPermissionPrompt()
     LaunchedEffect(launchRequest, ready) {
+        if (launchRequest == LaunchRequest.Player) {
+            // Needs no data, so it doesn't wait for [ready]. A TV stays in living-room mode.
+            if (!tv) playerView = PlayerView.PLAYER
+            onLaunchHandled()
+            return@LaunchedEffect
+        }
         if (launchRequest == null || !ready) return@LaunchedEffect
         fun push(route: NavKey) {
             if (backStack.lastOrNull()?.let { it::class } == route::class) backStack.removeAt(backStack.lastIndex)
@@ -183,6 +191,7 @@ fun AppNav(
         when (launchRequest) {
             is LaunchRequest.Song -> push(SongRoute(launchRequest.trackId))
             LaunchRequest.List -> backStack.selectTab(Tab.LIST)
+            LaunchRequest.Player -> Unit // handled above
             is LaunchRequest.Link -> when (val link = launchRequest.link) {
                 DeepLink.List -> backStack.selectTab(Tab.LIST)
                 is DeepLink.Stats -> {

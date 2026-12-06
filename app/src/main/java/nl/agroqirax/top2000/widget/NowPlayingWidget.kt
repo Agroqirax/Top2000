@@ -4,7 +4,6 @@ import androidx.glance.color.ColorProviders
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
@@ -100,7 +99,7 @@ class NowPlayingWidget : GlanceAppWidget() {
                 .appWidgetBackground()
                 .cornerRadius(24.dp)
                 .background(colors.widgetBackground)
-                .clickable(actionStartActivity(Intent(context(), MainActivity::class.java)))
+                .clickable(actionStartActivity(MainActivity.playerIntent(context())))
                 .padding(12.dp),
             // Centred: on a big widget (e.g. a tablet) the content used to sit at the top.
             verticalAlignment = Alignment.CenterVertically,

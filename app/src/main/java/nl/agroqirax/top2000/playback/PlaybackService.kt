@@ -2,8 +2,16 @@ package nl.agroqirax.top2000.playback
 
 import androidx.media3.session.DefaultMediaNotificationProvider
 import android.app.PendingIntent
-import android.content.Intent
 import android.os.SystemClock
+import android.os.Bundle
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import nl.agroqirax.top2000.data.repo.FavoritesRepository
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -43,6 +51,7 @@ import nl.agroqirax.top2000.data.prefs.StreamQuality
  * notification, lock screen and Bluetooth show the Top 2000 position, song and cover.
  */
 @OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackService : MediaSessionService() {
     private lateinit var container: AppContainer
     private lateinit var exo: ExoPlayer
@@ -50,10 +59,15 @@ class PlaybackService : MediaSessionService() {
     private var quality = StreamQuality.NORMAL
     private var retryJob: Job? = null
     private var retries = 0
+    private lateinit var favorites: FavoritesRepository
+
+    /** The song on air and whether it's a favourite; null when no known song plays. */
+    private var favorite: Pair<String, Boolean>? = null
 
     override fun onCreate() {
         super.onCreate()
         container = applicationContext.container
+        favorites = FavoritesRepository(container.db, container.clock)
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -77,12 +91,40 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, LiveRadioPlayer(exo))
             .setSessionActivity(
                 PendingIntent.getActivity(
-                    this, 0, Intent(this, MainActivity::class.java),
+                    this, 0, MainActivity.playerIntent(this),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
             .setBitmapLoader(CoilBitmapLoader(this, lifecycleScope))
             .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            .add(CMD_FAVORITE)
+                            .build(),
+                    )
+                    .build()
+
+                override fun onCustomCommand(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand,
+                    args: Bundle,
+                ): ListenableFuture<SessionResult> {
+                    when (customCommand.customAction) {
+                        CMD_FAVORITE.customAction -> {
+                            val (trackId, isFavorite) = favorite
+                                ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                            lifecycleScope.launch { favorites.setFavorite(trackId, !isFavorite) }
+                        }
+                        else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
                 override fun onPlaybackResumption(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -91,8 +133,22 @@ class PlaybackService : MediaSessionService() {
                     MediaSession.MediaItemsWithStartPosition(listOf(stationItem(quality, exo.mediaMetadata)), 0, C.TIME_UNSET),
                 )
             })
+            .setMediaButtonPreferences(mediaButtons(null))
             .build()
 
+        lifecycleScope.launch {
+            // The heart follows the song on air (and changes made in the app); there's none
+            // while no known song plays.
+            container.nowPlaying.state.map { it.trackId }.distinctUntilChanged()
+                .flatMapLatest { id ->
+                    if (id == null) flowOf(null) else favorites.observeIsFavorite(id).map { id to it }
+                }
+                .distinctUntilChanged()
+                .collect { fav ->
+                    favorite = fav
+                    session?.setMediaButtonPreferences(mediaButtons(fav?.second))
+                }
+        }
         lifecycleScope.launch {
             container.settings.settings.map { it.streamQuality }.distinctUntilChanged().collect { q ->
                 if (q == quality) return@collect
@@ -158,6 +214,21 @@ class PlaybackService : MediaSessionService() {
             }
         }
     }
+
+    /**
+     * The button beside play/pause, in the slot seeking would use (it's disabled): a heart for the
+     * song on air. [isFavorite] is null when there's no known song, and then there's no button.
+     */
+    private fun mediaButtons(isFavorite: Boolean?): List<CommandButton> = listOfNotNull(
+        isFavorite?.let { fav ->
+            CommandButton.Builder(if (fav) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                .setCustomIconResId(if (fav) R.drawable.ic_favorite_filled else R.drawable.ic_favorite)
+                .setDisplayName(getString(if (fav) R.string.action_unfavorite else R.string.action_favorite))
+                .setSessionCommand(CMD_FAVORITE)
+                .setSlots(CommandButton.SLOT_BACK)
+                .build()
+        },
+    )
 
     private fun stationItem(quality: StreamQuality, metadata: MediaMetadata): MediaItem =
         MediaItem.Builder()
@@ -237,5 +308,6 @@ class PlaybackService : MediaSessionService() {
         const val TAG = "PlaybackService"
         const val MAX_RETRIES = 5
         const val STALE_AFTER_MS = 10_000L
+        val CMD_FAVORITE = SessionCommand("nl.agroqirax.top2000.FAVORITE", Bundle.EMPTY)
     }
 }

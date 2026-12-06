@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             ACTION_SONG -> intent.getStringExtra(EXTRA_TRACK_ID)?.let { launchRequest.value = LaunchRequest.Song(it) }
             ACTION_LIST -> launchRequest.value = LaunchRequest.List
+            ACTION_PLAYER -> launchRequest.value = LaunchRequest.Player
             ACTION_LISTEN -> container.player.play()
             Intent.ACTION_VIEW -> intent.data?.let { uri ->
                 val link = DeepLinks.parse(uri.host, uri.path)
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
         private const val ACTION_SONG = "nl.agroqirax.top2000.action.SONG"
         private const val ACTION_LIST = "nl.agroqirax.top2000.action.LIST"
         private const val ACTION_LISTEN = "nl.agroqirax.top2000.action.LISTEN"
+        private const val ACTION_PLAYER = "nl.agroqirax.top2000.action.PLAYER"
         private const val EXTRA_TRACK_ID = "track_id"
 
         fun songIntent(context: Context, trackId: String): Intent =
@@ -97,5 +99,8 @@ class MainActivity : ComponentActivity() {
         fun listIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_LIST)
 
         fun listenIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_LISTEN)
+
+        /** Opens the full-screen player (from the media notification and the now-playing widget). */
+        fun playerIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_PLAYER)
     }
 }
