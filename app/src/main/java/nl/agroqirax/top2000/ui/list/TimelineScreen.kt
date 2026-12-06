@@ -2,7 +2,15 @@ package nl.agroqirax.top2000.ui.list
 
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.Stable
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +35,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,23 +85,17 @@ fun TimelineScreen(
     val vm: TimelineViewModel = viewModel { TimelineViewModel(context.container, initialYear, initialFilter) }
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(false) }
 
     val grouped = state.filter == ListFilter.ALL && state.query.isBlank()
     val items = remember(state.rows, grouped, state.broadcastOrder, state.hasSchedule) {
         buildItems(state.rows, grouped, state.broadcastOrder && state.hasSchedule)
     }
-    val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } }
+    val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
 
-    // Open at the song on air the first time a live edition is shown.
-    var autoScrolledFor by rememberSaveable { mutableStateOf<Int?>(null) }
-    LaunchedEffect(liveIndex, state.year) {
-        if (liveIndex != null && liveIndex >= 0 && autoScrolledFor != state.year) {
-            listState.scrollToItem((liveIndex - 2).coerceAtLeast(0))
-            autoScrolledFor = state.year
-        }
-    }
+    // Follows the song on air in the whole list; a search or filter result stays where it is
+    // (though "Jump to now" still finds the song on air in it). Another year starts over.
+    val follow = rememberLiveFollow(listState, liveIndex, enabled = grouped, resetKey = state.year to grouped)
 
     Scaffold(
         topBar = {
@@ -118,9 +121,9 @@ fun TimelineScreen(
             }
         },
         floatingActionButton = {
-            if (liveIndex != null && liveIndex >= 0) {
+            if (liveIndex >= 0 && !(grouped && follow.following)) {
                 ExtendedFloatingActionButton(
-                    onClick = { scope.launch { listState.animateScrollToItem((liveIndex - 2).coerceAtLeast(0)) } },
+                    onClick = follow::jump,
                     modifier = Modifier.aboveMiniPlayer(),
                     icon = { AppIcon(R.drawable.ic_my_location, null) },
                     text = { Text(stringResource(R.string.action_jump_to_now)) },
@@ -149,7 +152,7 @@ fun TimelineScreen(
 
 /**
  * The edition on air, for the player's List tab: the same list as the List tab, in broadcast
- * order, opened at the song on air, without the year picker, search and filters.
+ * order, following the song on air, without the year picker, search and filters.
  */
 @Composable
 fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -160,22 +163,78 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
         buildItems(state.rows, grouped = true, byHour = state.broadcastOrder && state.hasSchedule)
     }
     val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
-    // Starts at the song on air every time the tab opens (the list isn't kept between openings).
     val listState = rememberLazyListState()
-    var scrolled by remember { mutableStateOf(false) }
-    LaunchedEffect(liveIndex) {
-        if (liveIndex >= 0 && !scrolled) {
-            listState.scrollToItem((liveIndex - 2).coerceAtLeast(0))
-            scrolled = true
-        }
-    }
+    val follow = rememberLiveFollow(listState, liveIndex, enabled = true)
     if (items.isEmpty() && !state.loading) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyState(R.drawable.ic_list, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
         }
         return
     }
-    TimelineList(state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 16.dp), modifier)
+    Box(modifier.fillMaxSize()) {
+        TimelineList(state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 80.dp))
+        if (liveIndex >= 0 && !follow.following) {
+            // Solid with a shadow, like the lyrics' "Follow along": it floats over the list.
+            FilledTonalButton(
+                onClick = follow::jump,
+                elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            ) {
+                AppIcon(R.drawable.ic_my_location, null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.action_jump_to_now))
+            }
+        }
+    }
+}
+
+/** Whether a list is following the song on air, and the way back to it. */
+@Stable
+private class LiveFollow(
+    private val listState: LazyListState,
+    private val scope: CoroutineScope,
+    private val state: MutableState<Boolean>,
+) {
+    var following by state
+    var liveIndex = -1
+
+    /** "Jump to now": scrolls to the song on air and follows it again. */
+    fun jump() {
+        if (liveIndex < 0) return
+        scope.launch {
+            listState.animateScrollToItem(liveTarget(liveIndex))
+            following = true
+        }
+    }
+}
+
+/** Where the song on air goes: two rows down, so the last songs played show above it. */
+private fun liveTarget(liveIndex: Int) = (liveIndex - 2).coerceAtLeast(0)
+
+/**
+ * Keeps the song on air ([liveIndex], -1 for none) in view as the broadcast moves on, while
+ * [enabled], until the user scrolls the list; [LiveFollow.jump] picks it up again. Following
+ * starts over when [resetKey] changes.
+ */
+@Composable
+private fun rememberLiveFollow(listState: LazyListState, liveIndex: Int, enabled: Boolean, resetKey: Any? = Unit): LiveFollow {
+    val scope = rememberCoroutineScope()
+    // Saved, so a list you scrolled away from stays put when you come back to the tab.
+    val following = rememberSaveable(resetKey) { mutableStateOf(true) }
+    val follow = remember(listState, following) { LiveFollow(listState, scope, following) }
+    follow.liveIndex = liveIndex
+    // Keyed on [follow] too: it's replaced when following starts over, and the old one is no longer read.
+    LaunchedEffect(listState, follow) {
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) follow.following = false }
+    }
+    LaunchedEffect(liveIndex, enabled, follow.following) {
+        if (!enabled || !follow.following || liveIndex < 0) return@LaunchedEffect
+        // Glide along from song to song; jump when it's further away (just opened, other order).
+        val near = listState.layoutInfo.visibleItemsInfo.any { it.index == liveIndex }
+        if (near) listState.animateScrollToItem(liveTarget(liveIndex)) else listState.scrollToItem(liveTarget(liveIndex))
+    }
+    return follow
 }
 
 @Composable
