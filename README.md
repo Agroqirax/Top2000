@@ -7,8 +7,8 @@
 An unofficial, open-source Android companion for the **NPO Radio 2 Top 2000**, the yearly
 countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 
-<a href="https://github.com/Agroqirax/Top2000/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Agroqirax/Top2000"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
+<a href="https://github.com/Agroqirax/Top2000/releases/latest"><img src=".github/badges/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22nl.agroqirax.top2000%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FAgroqirax%2FTop2000%22%2C%22author%22%3A%22Agroqirax%22%2C%22name%22%3A%22Top%202000%22%7D"><img src=".github/badges/get-it-on-obtainium.png" alt="Get it on Obtainium" height="80"></a>
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Live: the song on air and what's next" width="19%">
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Full-screen player" width="19%">
@@ -25,6 +25,12 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 
 Download the APK from the [latest release](https://github.com/Agroqirax/Top2000/releases/latest),
 or add the app to [Obtainium](https://obtainium.imranr.dev) with the badge above to get updates. Android 8.0 or newer.
+
+Signing key certificate hash:
+
+```sha256
+5A:BC:B4:F1:E5:39:A4:3A:D9:27:AC:47:AF:57:BE:49:3A:46:96:C5:F9:93:96:3B:97:2B:4C:5A:2A:B9:CD:1D
+```
 
 ## Features
 
@@ -106,7 +112,9 @@ broadcast) to test the live screen, notifications and widgets outside of Decembe
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), except the
 app icon, the full-screen icons and the TV banner, which were drawn for this app. The logos of
 streaming services come from [Simple Icons](https://simpleicons.org) (CC0 1.0) and are trademarks
-of their owners. Lyrics come from [LRCLIB](https://lrclib.net); the app credits the source with
+of their owners. The "Get it on GitHub" badge is by flocke for F-Droid
+([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)); the "Get it on Obtainium" badge comes
+from [Obtainium](https://github.com/ImranR98/Obtainium) (GPL-3.0). Lyrics come from [LRCLIB](https://lrclib.net); the app credits the source with
 each song. Release years come from the Dutch Wikipedia page
 [Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)); they are bundled with the app,
