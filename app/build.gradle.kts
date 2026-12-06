@@ -15,8 +15,8 @@ android {
         applicationId = "nl.agroqirax.top2000"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -41,6 +41,7 @@ android {
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                keepRules { files.add(file("proguard-rules.pro")) }
             }
             if (releaseKeystoreFile != null) {
                 signingConfig = signingConfigs.getByName("release")
