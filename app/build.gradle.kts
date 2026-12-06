@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to a release build, with its own data.
+            applicationIdSuffix = ".debug"
+        }
         release {
             optimization {
                 enable = true
