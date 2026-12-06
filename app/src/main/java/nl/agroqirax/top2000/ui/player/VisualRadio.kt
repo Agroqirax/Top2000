@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.player
 
+import androidx.annotation.OptIn
 import androidx.compose.runtime.rememberUpdatedState
 import android.content.Context
 import android.os.SystemClock
@@ -41,6 +42,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -78,6 +80,7 @@ import kotlin.math.abs
  * the audio stream, resuming after a while jumps back to live.
  */
 @Stable
+@OptIn(UnstableApi::class)
 class VisualRadioPlayer(
     private val context: Context,
     private val container: AppContainer,
@@ -319,6 +322,7 @@ private val DRAWN_ELSEWHERE = setOf(VisualRadioPlayer.Status.PLAYING, VisualRadi
  * its two frames (big and compact), so it can move between them without a moment of black.
  */
 @Composable
+@OptIn(UnstableApi::class)
 fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, surface: Boolean = true) {
     Box(
         modifier

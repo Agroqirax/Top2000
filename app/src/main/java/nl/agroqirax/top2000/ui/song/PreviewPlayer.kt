@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.song
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.container
 import android.content.Context
@@ -45,6 +47,7 @@ import nl.agroqirax.top2000.ui.components.AppIcon
  * preview ends, is paused or the screen goes away. It never runs in the background.
  */
 @Stable
+@OptIn(UnstableApi::class)
 class PreviewPlayer(private val context: Context, private val container: AppContainer) {
     private var exo: ExoPlayer? = null
 

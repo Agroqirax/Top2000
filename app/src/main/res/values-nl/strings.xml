@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="preparing">27 edities uitpakken…</string>
 
     <string name="nav_live">Live</string>
@@ -43,7 +43,6 @@
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
     <string name="search_meta">%1$d× · hoogste #%2$d</string>
 
-    <string name="live_on_air_scheduled">Nu op de radio (volgens de planning)</string>
     <string name="live_up_next">Hierna</string>
     <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>
     <string name="live_no_favorites">Geen favorieten meer te gaan. Tik op een hartje in de lijst.</string>
@@ -103,7 +102,10 @@
     <string name="stats_dropouts_title">Uit de lijst (positie in %1$d)</string>
     <string name="stats_top_artists">Meeste nummers</string>
     <string name="stats_artist_best">hoogste #%1$d</string>
-    <string name="stats_ever_present">In elke editie (%1$d nummers, %2$d×)</string>
+    <plurals name="stats_ever_present">
+        <item quantity="one">In elke editie (%1$d nummer, %2$d×)</item>
+        <item quantity="other">In elke editie (%1$d nummers, %2$d×)</item>
+    </plurals>
     <plurals name="stats_songs">
         <item quantity="one">%1$d nummer</item>
         <item quantity="other">%1$d nummers</item>
@@ -127,7 +129,10 @@
     <string name="settings_language_body">Nederlands of Engels</string>
     <string name="settings_data">Gegevens</string>
     <string name="settings_check_body">De app kijkt één keer per dag, vaker tijdens de uitzending</string>
-    <string name="settings_editions">%1$d edities op dit apparaat</string>
+    <plurals name="settings_editions">
+        <item quantity="one">%1$d editie op dit apparaat</item>
+        <item quantity="other">%1$d edities op dit apparaat</item>
+    </plurals>
     <string name="settings_debug">Debug</string>
     <string name="settings_time_travel">Tijdreizen</string>
     <string name="settings_time_travel_off">Uit: de app gebruikt de echte tijd</string>
@@ -168,7 +173,10 @@
     </plurals>
     <string name="settings_notifications">Meldingen</string>
     <string name="settings_notify">Voor mijn favorieten</string>
-    <string name="settings_notify_body">Een melding %1$d minuten voor de geplande start</string>
+    <plurals name="settings_notify_body">
+        <item quantity="one">Een melding %1$d minuut voor de geplande start</item>
+        <item quantity="other">Een melding %1$d minuten voor de geplande start</item>
+    </plurals>
     <string name="settings_notify_body_start">Een melding bij de geplande start</string>
     <string name="settings_lead_time">Hoe vroeg</string>
     <string name="settings_lead_time_minutes">Minuten voor de geplande start</string>
@@ -207,7 +215,10 @@
     <string name="artist_songs_unit">nummers</string>
     <string name="artist_with_others">Met andere artiesten</string>
     <string name="artist_entries">Noteringen</string>
-    <string name="artist_entries_caption">in %1$d edities</string>
+    <plurals name="artist_entries_caption">
+        <item quantity="one">in %1$d editie</item>
+        <item quantity="other">in %1$d edities</item>
+    </plurals>
     <string name="artist_per_edition">Nummers per editie</string>
     <string name="artist_compare_top">Vergelijk top %1$d</string>
     <string name="artist_not_found">Geen nummers van deze artiest in de Top 2000.</string>
@@ -286,13 +297,17 @@
     <string name="stats_years_known">jaar bekend voor %1$d van %2$d nummers</string>
     <string name="stats_oldest">Oudste nummer</string>
     <string name="stats_newest">Nieuwste nummer</string>
-    <string name="decade_20th">jaren \'%2$02d</string>
+    <!-- "jaren '70": only the 2-digit decade (argument 2); English uses argument 1 -->
+    <string name="decade_20th" tools:ignore="StringFormatCount">jaren \'%2$02d</string>
     <string name="decade_21st">jaren %1$d</string>
 
     <!-- Gedeelde stemlijsten (npo.nl) -->
     <string name="votes_title">Stemlijst</string>
     <string name="votes_title_by">Stemlijst van %1$s</string>
-    <string name="votes_in_list">%1$d van de %2$d nummers staan in de lijst van %3$d</string>
+    <plurals name="votes_in_list">
+        <item quantity="one">%1$d van de %2$d nummers staat in de lijst van %3$d</item>
+        <item quantity="other">%1$d van de %2$d nummers staan in de lijst van %3$d</item>
+    </plurals>
     <string name="votes_positions_from">Posities uit de lijst van %1$d, tot die van %2$d uit is</string>
     <string name="votes_in_list_title">In de lijst van %1$d</string>
     <string name="votes_not_in_list_title">Niet in de lijst</string>

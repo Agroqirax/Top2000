@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- targetCell* (API 31+) and widgetFeatures (API 28+) sit next to the min sizes for older versions, as Android's widget docs ask. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
     android:configure="nl.agroqirax.top2000.widget.CountdownConfigActivity"
     android:description="@string/widget_countdown_description"
     android:initialLayout="@layout/glance_default_loading_layout"

@@ -1,6 +1,7 @@
 package nl.agroqirax.top2000.ui.player
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
@@ -65,6 +66,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
 import androidx.compose.runtime.Stable
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.compose.ui.geometry.Rect
@@ -170,6 +172,7 @@ fun NowPlayingScreen(
  * cut off above the card and fades out, and the compact player fades in.
  */
 @Composable
+@OptIn(UnstableApi::class)
 private fun PhoneTabs(
     tab: PlayerTab?,
     onTab: (PlayerTab?) -> Unit,
@@ -632,7 +635,7 @@ private fun TabCard(
                 selectedTabIndex = selected?.ordinal ?: 0,
                 containerColor = Color.Transparent,
                 indicator = {
-                    if (pager != null) TabRowDefaults.PrimaryIndicator(followPager(pager), width = Dp.Unspecified)
+                    if (pager != null) TabRowDefaults.PrimaryIndicator(Modifier.followPager(this, pager), width = Dp.Unspecified)
                 },
                 divider = { if (selected != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
                 // Edge to edge: the card's rounded clip shapes the outer tabs' touch feedback.
@@ -687,7 +690,8 @@ private fun TabCard(
  * The tab indicator following [pager] while it's dragged: it stretches towards the tab it's
  * heading for (the leading edge moves first, the trailing edge catches up) and settles under it.
  */
-private fun TabIndicatorScope.followPager(pager: PagerState): Modifier = Modifier.tabIndicatorLayout { measurable, constraints, tabs ->
+private fun Modifier.followPager(scope: TabIndicatorScope, pager: PagerState): Modifier = with(scope) {
+    this@followPager.tabIndicatorLayout { measurable, constraints, tabs ->
     val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, tabs.lastIndex.toFloat())
     val from = position.toInt().coerceAtMost((tabs.lastIndex - 1).coerceAtLeast(0))
     val a = tabs[from]
@@ -702,6 +706,7 @@ private fun TabIndicatorScope.followPager(pager: PagerState): Modifier = Modifie
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
     layout(constraints.maxWidth, maxOf(placeable.height, constraints.minHeight)) {
         placeable.place(start.roundToPx(), 0)
+    }
     }
 }
 

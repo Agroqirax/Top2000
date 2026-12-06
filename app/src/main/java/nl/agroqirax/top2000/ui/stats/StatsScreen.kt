@@ -159,7 +159,7 @@ fun StatsScreen(
                             }
                         }
                     StatsSection.EVER_PRESENT -> SongListCard(
-                        stringResource(R.string.stats_ever_present, state.everPresent.size, state.totalEditions),
+                        pluralStringResource(R.plurals.stats_ever_present, state.everPresent.size, state.everPresent.size, state.totalEditions),
                         state.everPresent,
                         onOpenSong,
                         showDelta = true,

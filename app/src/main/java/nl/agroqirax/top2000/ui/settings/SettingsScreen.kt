@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.settings
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
 import android.widget.Toast
@@ -137,6 +139,7 @@ private const val DEBUG_TAPS = 7
 @Composable
 fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vm: SettingsViewModel = viewModel { SettingsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state.settings
@@ -267,7 +270,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 ListItem(
                     supportingContent = { Text("${state.editions.min()}–${state.editions.max()}") },
                     leadingContent = { AppIcon(R.drawable.ic_history, null) },
-                ) { Text(stringResource(R.string.settings_editions, state.editions.size)) }
+                ) { Text(pluralStringResource(R.plurals.settings_editions, state.editions.size, state.editions.size)) }
             }
 
             if (BuildConfig.DEBUG && debugUnlocked) {
@@ -322,7 +325,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                             vm.setDebugUnlocked(true)
                             Toast.makeText(context, R.string.settings_debug_shown, Toast.LENGTH_SHORT)
                         }
-                        left <= 4 -> Toast.makeText(context, context.resources.getQuantityString(R.plurals.settings_debug_steps, left, left), Toast.LENGTH_SHORT)
+                        left <= 4 -> Toast.makeText(context, resources.getQuantityString(R.plurals.settings_debug_steps, left, left), Toast.LENGTH_SHORT)
                         else -> null
                     }
                     toast?.show()
@@ -348,7 +351,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     ListItem(
         onClick = { vm.setNotifyFavorites(!s.notifyFavorites) },
         supportingContent = {
-            Text(if (s.leadMinutes == 0) stringResource(R.string.settings_notify_body_start) else stringResource(R.string.settings_notify_body, s.leadMinutes))
+            Text(if (s.leadMinutes == 0) stringResource(R.string.settings_notify_body_start) else pluralStringResource(R.plurals.settings_notify_body, s.leadMinutes, s.leadMinutes))
         },
         leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
         trailingContent = { Switch(checked = s.notifyFavorites, onCheckedChange = null) },

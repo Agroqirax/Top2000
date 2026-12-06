@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Top 2000</string>
     <string name="preparing">Unpacking 27 editions…</string>
 
@@ -51,11 +51,10 @@
     <string name="search_meta">%1$d× · best #%2$d</string>
 
     <!-- Live -->
-    <string name="live_on_air_scheduled">On air now (according to the schedule)</string>
     <string name="live_up_next">Up next</string>
     <string name="live_your_favorites">Your favourites (%1$d in %2$d)</string>
     <string name="live_no_favorites">No upcoming favourites. Tap a heart in the list to get one here.</string>
-    <string name="live_starts_in">The Top 2000 of %1$d starts in</string>
+    <string name="live_starts_in" tools:ignore="PluralsCandidate">The Top 2000 of %1$d starts in</string>
     <string name="live_starts_at">%1$s on NPO Radio 2</string>
     <string name="live_next_broadcast">The next Top 2000 starts in</string>
     <string name="live_next_broadcast_caption">Christmas Day at midnight on NPO Radio 2</string>
@@ -63,10 +62,10 @@
 
     <!-- Edition status -->
     <string name="status_latest">Latest list: %1$d</string>
-    <string name="status_awaiting">Waiting for the %1$d list</string>
+    <string name="status_awaiting" tools:ignore="PluralsCandidate">Waiting for the %1$d list</string>
     <string name="status_awaiting_body">NPO publishes the list around 15 December. The app checks once a day and picks it up automatically.</string>
     <string name="status_checking">Checking…</string>
-    <string name="status_new_edition">The %1$d list is in!</string>
+    <string name="status_new_edition" tools:ignore="PluralsCandidate">The %1$d list is in!</string>
     <string name="status_failed">Couldn\'t reach NPO. Try again later.</string>
     <string name="status_last_checked">Last checked %1$s</string>
 
@@ -96,9 +95,9 @@
     <!-- Favourites -->
     <string name="favorites_empty_title">No favourites yet</string>
     <string name="favorites_empty_body">Tap the heart next to a song. Favourites show up on the Live tab during the broadcast.</string>
-    <string name="favorites_in_list">%1$d in the %2$d list</string>
+    <string name="favorites_in_list" tools:ignore="PluralsCandidate">%1$d in the %2$d list</string>
     <string name="favorites_removed">Removed “%1$s” from favourites</string>
-    <string name="favorites_not_in_list">%1$d not in the %2$d list</string>
+    <string name="favorites_not_in_list" tools:ignore="PluralsCandidate">%1$d not in the %2$d list</string>
 
     <!-- Stats -->
     <string name="stats_compared_to">Compared to %1$d</string>
@@ -115,7 +114,10 @@
     <string name="stats_dropouts_title">Dropped out (position in %1$d)</string>
     <string name="stats_top_artists">Most songs</string>
     <string name="stats_artist_best">highest #%1$d</string>
-    <string name="stats_ever_present">In every edition (%1$d songs, %2$d×)</string>
+    <plurals name="stats_ever_present">
+        <item quantity="one">In every edition (%1$d song, %2$d×)</item>
+        <item quantity="other">In every edition (%1$d songs, %2$d×)</item>
+    </plurals>
     <plurals name="stats_songs">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
@@ -140,7 +142,10 @@
     <string name="settings_language_body">English or Dutch</string>
     <string name="settings_data">Data</string>
     <string name="settings_check_body">The app checks once a day, more often during the broadcast</string>
-    <string name="settings_editions">%1$d editions on this device</string>
+    <plurals name="settings_editions">
+        <item quantity="one">%1$d edition on this device</item>
+        <item quantity="other">%1$d editions on this device</item>
+    </plurals>
     <string name="settings_debug">Debug</string>
     <string name="settings_time_travel">Time travel</string>
     <string name="settings_time_travel_off">Off: the app uses the real time</string>
@@ -163,7 +168,7 @@
     <string name="settings_stream_normal">Normal</string>
     <string name="settings_stream_high">High</string>
     <string name="settings_stream_saver">Data saver</string>
-    <string name="settings_stream_body">%1$d kbit/s · about %2$d MB per hour</string>
+    <string name="settings_stream_body" tools:ignore="PluralsCandidate">%1$d kbit/s · about %2$d MB per hour</string>
     <string name="settings_video_quality">Visual radio quality</string>
     <string name="settings_video_auto">Auto</string>
     <string name="settings_video_auto_body">As sharp as the video\'s size on screen needs, up to 1080p · up to about 1.3 GB per hour</string>
@@ -184,7 +189,10 @@
     </plurals>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notify">Before my favourites</string>
-    <string name="settings_notify_body">A notification %1$d minutes before the planned start</string>
+    <plurals name="settings_notify_body">
+        <item quantity="one">A notification %1$d minute before the planned start</item>
+        <item quantity="other">A notification %1$d minutes before the planned start</item>
+    </plurals>
     <string name="settings_notify_body_start">A notification at the planned start</string>
     <string name="settings_lead_time">How early</string>
     <string name="settings_lead_time_minutes">Minutes before the planned start</string>
@@ -208,7 +216,7 @@
         <item quantity="other">in %d days</item>
     </plurals>
     <string name="widget_played">Played ✓</string>
-    <string name="widget_not_in_list">Not in the %1$d list</string>
+    <string name="widget_not_in_list" tools:ignore="PluralsCandidate">Not in the %1$d list</string>
     <string name="widget_unscheduled">No time planned yet</string>
     <string name="widget_no_favorites">No favourites still to come. Tap a heart in the app.</string>
     <string name="countdown_pick_title">Count down to…</string>
@@ -224,7 +232,10 @@
     <string name="artist_songs_unit">songs</string>
     <string name="artist_with_others">With other artists</string>
     <string name="artist_entries">Entries</string>
-    <string name="artist_entries_caption">in %1$d editions</string>
+    <plurals name="artist_entries_caption">
+        <item quantity="one">in %1$d edition</item>
+        <item quantity="other">in %1$d editions</item>
+    </plurals>
     <string name="artist_per_edition">Songs per edition</string>
     <string name="artist_compare_top">Compare top %1$d</string>
     <string name="artist_not_found">No songs by this artist in the Top 2000.</string>
@@ -234,7 +245,7 @@
     <string name="compare_add">Add song</string>
     <string name="compare_remove">Remove %1$s</string>
     <string name="compare_year">Year</string>
-    <string name="compare_empty">Add up to %1$d songs to see their positions side by side.</string>
+    <string name="compare_empty" tools:ignore="PluralsCandidate">Add up to %1$d songs to see their positions side by side.</string>
 
     <!-- Links -->
     <string name="settings_links">NPO links</string>
@@ -275,7 +286,7 @@
     <string name="import_column_artist">Artist</string>
     <string name="import_first_row_header">First row is a header</string>
     <string name="import_continue">Continue</string>
-    <string name="import_summary">%1$d found · %2$d to check · %3$d not in the Top 2000</string>
+    <string name="import_summary" tools:ignore="PluralsCandidate">%1$d found · %2$d to check · %3$d not in the Top 2000</string>
     <string name="import_section_check">Did you mean…</string>
     <string name="import_section_found">Found</string>
     <string name="import_already_favorite">%1$s · already a favourite</string>
@@ -300,7 +311,7 @@
     <string name="song_released">Released in %1$d</string>
     <string name="stats_decades">Decades</string>
     <string name="stats_average_year">Average release year %1$d</string>
-    <string name="stats_years_known">year known for %1$d of %2$d songs</string>
+    <string name="stats_years_known" tools:ignore="PluralsCandidate">year known for %1$d of %2$d songs</string>
     <string name="stats_oldest">Oldest song</string>
     <string name="stats_newest">Newest song</string>
     <string name="decade_20th">%1$ds</string>
@@ -309,9 +320,12 @@
     <!-- Shared vote lists (npo.nl) -->
     <string name="votes_title">Vote list</string>
     <string name="votes_title_by">Votes by %1$s</string>
-    <string name="votes_in_list">%1$d of the %2$d songs are in the %3$d list</string>
-    <string name="votes_positions_from">Positions from the %1$d list, until the %2$d list is out</string>
-    <string name="votes_in_list_title">In the %1$d list</string>
+    <plurals name="votes_in_list">
+        <item quantity="one">%1$d of the %2$d songs is in the %3$d list</item>
+        <item quantity="other">%1$d of the %2$d songs are in the %3$d list</item>
+    </plurals>
+    <string name="votes_positions_from" tools:ignore="PluralsCandidate">Positions from the %1$d list, until the %2$d list is out</string>
+    <string name="votes_in_list_title" tools:ignore="PluralsCandidate">In the %1$d list</string>
     <string name="votes_not_in_list_title">Not in the list</string>
     <string name="votes_never_in_list">never in the Top 2000</string>
     <plurals name="votes_add_favorites">

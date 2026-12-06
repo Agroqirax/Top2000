@@ -28,9 +28,9 @@ fun StatTile(
     label: String,
     value: String,
     caption: String?,
+    modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.secondaryContainer,
     content: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    modifier: Modifier = Modifier,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),

@@ -141,7 +141,7 @@ private fun Tiles(state: ArtistState) {
             tile { StatTile(stringResource(R.string.stat_best), "#${best.best}", best.title, modifier = it) }
         }
         tile {
-            StatTile(stringResource(R.string.artist_entries), state.totalEntries.toString(), stringResource(R.string.artist_entries_caption, state.editionsWithSongs), modifier = it)
+            StatTile(stringResource(R.string.artist_entries), state.totalEntries.toString(), pluralStringResource(R.plurals.artist_entries_caption, state.editionsWithSongs, state.editionsWithSongs), modifier = it)
         }
     }
 }

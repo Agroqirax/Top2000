@@ -106,7 +106,7 @@ private fun Header(state: VoteListState, onAddAll: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val summary = when {
             state.listOut && state.year != null ->
-                stringResource(R.string.votes_in_list, state.inList.size, state.items.size, state.year)
+                pluralStringResource(R.plurals.votes_in_list, state.inList.size, state.inList.size, state.items.size, state.year)
             state.positionsYear != null && state.year != null ->
                 stringResource(R.string.votes_positions_from, state.positionsYear, state.year)
             else -> null

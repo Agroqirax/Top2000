@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -58,7 +59,6 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.ui.components.AppIcon
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -116,7 +116,7 @@ private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel
             InputChip(
                 selected = false,
                 onClick = { vm.resetOffset() },
-                label = { Text(String.format(Locale.getDefault(), "%+.1f s", state.offsetMs / 1000.0)) },
+                label = { Text(String.format(LocalLocale.current.platformLocale, "%+.1f s", state.offsetMs / 1000.0)) },
                 trailingIcon = { AppIcon(R.drawable.ic_close, stringResource(R.string.lyrics_reset_offset)) },
             )
         }

@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.notify
 
+import android.app.Notification
 import androidx.core.net.toUri
 import android.net.Uri
 import android.Manifest
@@ -33,7 +34,6 @@ class Notifications(private val context: Context, private val clock: AppClock) {
     private val manager = NotificationManagerCompat.from(context)
 
     fun createChannels() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val system = context.getSystemService(NotificationManager::class.java)
         system.createNotificationChannels(
             listOf(
@@ -95,7 +95,7 @@ class Notifications(private val context: Context, private val clock: AppClock) {
                 activityIntent(alert.position + OPEN_OFFSET, Intent(Intent.ACTION_VIEW, youTubeMusicUri(alert, youtubeId))),
             )
             .build()
-        manager.notify(TAG_COMING_UP, alert.position, notification)
+        post(TAG_COMING_UP, alert.position, notification)
     }
 
     fun newList(year: Int, favorites: Int) {
@@ -110,7 +110,18 @@ class Notifications(private val context: Context, private val clock: AppClock) {
             .setAutoCancel(true)
             .setContentIntent(activityIntent(NEW_LIST_ID, MainActivity.listIntent(context)))
             .build()
-        manager.notify(TAG_NEW_LIST, year, notification)
+        post(TAG_NEW_LIST, year, notification)
+    }
+
+    /**
+     * Callers check [canPost] first; the permission can still be revoked in between, and then
+     * the notification is dropped.
+     */
+    private fun post(tag: String, id: Int, notification: Notification) {
+        try {
+            manager.notify(tag, id, notification)
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun youTubeMusicUri(alert: AlertRow, youtubeId: String?): Uri =

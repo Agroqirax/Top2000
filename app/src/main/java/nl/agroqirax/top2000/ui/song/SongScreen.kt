@@ -264,10 +264,10 @@ private fun StatsTiles(stats: SongStats) {
             )
         }
         stats.biggestRise?.let { (year, n) ->
-            tile { StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString(), movement.riseContainer, movement.onRiseContainer, it) }
+            tile { StatTile(stringResource(R.string.stat_biggest_rise), "▲$n", year.toString(), it, movement.riseContainer, movement.onRiseContainer) }
         }
         stats.biggestFall?.let { (year, n) ->
-            tile { StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString(), movement.fallContainer, movement.onFallContainer, it) }
+            tile { StatTile(stringResource(R.string.stat_biggest_fall), "▼$n", year.toString(), it, movement.fallContainer, movement.onFallContainer) }
         }
         if (stats.currentStreak > 1) {
             tile { StatTile(stringResource(R.string.stat_streak), stats.currentStreak.toString(), stringResource(R.string.stat_streak_unit), modifier = it) }

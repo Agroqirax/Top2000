@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android TV home-screen banner (320 × 180): "TOP 2000" drawn as strokes on NPO red. -->
+<!-- Larger than lint's 200 dp guideline because Android TV wants a 320 × 180 dp banner; it's drawn rarely. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorRaster"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"

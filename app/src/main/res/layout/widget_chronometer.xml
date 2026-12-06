@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ticks by itself on the home screen: the countdown needs no app wake-ups. Glance gives the
-     frame a fixed size (it stretches unsized embedded views), so fill it and centre the text. -->
+     frame a fixed size (it stretches unsized embedded views), so fill it and centre the text.
+     The text size is in dp: in sp, a large font setting would overflow that fixed frame. -->
 <Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/countdown"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -11,4 +13,5 @@
     android:maxLines="1"
     android:textColor="?android:attr/textColorPrimary"
     android:textSize="28dp"
+    tools:ignore="SpUsage"
     android:textStyle="bold" />
