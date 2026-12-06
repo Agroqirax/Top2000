@@ -2,14 +2,8 @@ package nl.agroqirax.top2000.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,9 +33,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabIndicatorScope
+import androidx.compose.material3.TabPosition
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +81,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import nl.agroqirax.top2000.R
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -143,7 +150,7 @@ fun NowPlayingScreen(
                     if (wide) {
                         Row(Modifier.weight(1f).padding(start = 24.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             PlayerPanel(state, now, video, actions, Modifier.weight(0.42f).fillMaxHeight())
-                            TabCard(tab ?: PlayerTab.LIST, { tab = it }, np, actions, Modifier.weight(0.58f).fillMaxHeight())
+                            TabCard(tab ?: PlayerTab.LIST, { tab = it }, {}, np, actions, Modifier.weight(0.58f).fillMaxHeight())
                         }
                     } else {
                         if (tab != null) BackHandler { tab = null }
@@ -210,7 +217,7 @@ private fun PhoneTabs(
                         direction > 0 -> onClose()
                     }
                 }
-                TabCard(shown, { onTab(if (it == tab) null else it) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(swipe))
+                TabCard(shown, onTab, { onTab(null) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(swipe))
             },
             {
                 if (video.status != VisualRadioPlayer.Status.OFF) {
@@ -580,58 +587,83 @@ private fun CompactPlayer(
 
 /**
  * The card with List, Lyrics and About. [selected] null: only the tab row (phones, before a tab
- * is picked). Each tab loads only while it's shown (lyrics are fetched when Lyrics opens).
+ * is picked). [onReselect]: the open tab was tapped again.
+ *
+ * Once a tab is open, the pager alone decides which tab shows: a tap scrolls it (a quicker tap
+ * takes over from a scroll still going), a swipe drags it, and [onSelect] hears where it stops.
+ * Nothing scrolls it in response to [selected]: that went round in circles with quick taps.
  */
 @Composable
-private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: NowPlaying, actions: PlayerActions, modifier: Modifier) {
+private fun TabCard(
+    selected: PlayerTab?,
+    onSelect: (PlayerTab) -> Unit,
+    onReselect: () -> Unit,
+    np: NowPlaying,
+    actions: PlayerActions,
+    modifier: Modifier,
+) {
+    // Only while a tab is open: opening one again starts the pager on it, without scrolling there.
+    val pager = if (selected != null) rememberPagerState(selected.ordinal) { PlayerTab.entries.size } else null
+    val scope = rememberCoroutineScope()
+    if (pager != null) {
+        val select by rememberUpdatedState(onSelect)
+        // Where it comes to rest. A scroll cut short by the next tap may briefly count as resting
+        // on the tab in between; the last tap's scroll goes on regardless and reports its tab last.
+        LaunchedEffect(pager) {
+            snapshotFlow { pager.settledPage }.collect { select(PlayerTab.entries[it]) }
+        }
+    }
+    val tap = { t: PlayerTab ->
+        when {
+            pager == null -> onSelect(t)
+            t == selected && !pager.isScrollInProgress -> onReselect()
+            else -> {
+                onSelect(t)
+                // Not tied to [selected] (as a LaunchedEffect would be): the next tap's scroll
+                // replaces this one rather than cancelling it and leaving the pager halfway.
+                scope.launch { pager.animateScrollToPage(t.ordinal) }
+            }
+        }
+    }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
         Column {
             PrimaryTabRow(
                 selectedTabIndex = selected?.ordinal ?: 0,
                 containerColor = Color.Transparent,
                 indicator = {
-                    if (selected != null) {
-                        TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(selected.ordinal, matchContentSize = true), width = Dp.Unspecified)
-                    }
+                    if (pager != null) TabRowDefaults.PrimaryIndicator(followPager(pager), width = Dp.Unspecified)
                 },
                 divider = { if (selected != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
                 // Edge to edge: the card's rounded clip shapes the outer tabs' touch feedback.
             ) {
+                val on = TabRowDefaults.primaryContentColor
+                val off = MaterialTheme.colorScheme.onSurfaceVariant
                 PlayerTab.entries.forEach { t ->
+                    // How much this tab is the one shown (1 when it is), following the pager while
+                    // it's swiped or scrolls after a tap, so the label changes with the indicator.
+                    val shown = pager?.let { (1f - abs(it.currentPage + it.currentPageOffsetFraction - t.ordinal)).coerceIn(0f, 1f) } ?: 0f
                     Tab(
                         selected = t == selected,
-                        onClick = { onSelect(t) },
-                        text = { Text(stringResource(t.label), fontWeight = if (t == selected) FontWeight.Bold else FontWeight.Medium) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { tap(t) },
+                        text = {
+                            // The colour set here, not through the tab: the tab would animate each
+                            // change, trailing behind the finger.
+                            Text(
+                                stringResource(t.label),
+                                color = lerp(off, on, shown),
+                                fontWeight = if (shown > 0.5f) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
+                        unselectedContentColor = off,
                     )
                 }
             }
-            if (selected != null) {
-                val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                val slide = with(LocalDensity.current) { 32.dp.roundToPx() }
-                AnimatedContent(
-                    selected,
-                    // No size animation: the card sizes itself, and a tab still loading (About draws
-                    // nothing until its song is read) would shrink the content and slide it around.
-                    // A short slide shows which way the tabs went (they can be swiped).
-                    transitionSpec = {
-                        val forward = (targetState?.ordinal ?: 0) > (initialState?.ordinal ?: 0)
-                        val dir = if (forward) 1 else -1
-                        (fadeIn(fadeInSpec) + slideInHorizontally { dir * slide }) togetherWith
-                            (fadeOut(fadeOutSpec) + slideOutHorizontally { -dir * slide }) using null
-                    },
-                    label = "playerTabContent",
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        // Swipe left for the next tab, right for the previous one.
-                        .onSwipe(Orientation.Horizontal) { direction ->
-                            PlayerTab.entries.getOrNull(selected.ordinal - direction)?.let(onSelect)
-                        },
-                ) { content ->
+            if (pager != null) {
+                // Swipe left for the next tab, right for the previous one; the content follows the
+                // finger. Only the tab on screen (and, mid-swipe, the next one) is composed.
+                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
                     Box(Modifier.fillMaxSize()) {
-                        when (content) {
+                        when (PlayerTab.entries[page]) {
                             PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
                             PlayerTab.LYRICS -> if (np.hasSong) {
                                 LyricsContent(Modifier.fillMaxSize())
@@ -647,6 +679,28 @@ private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: Now
                 }
             }
         }
+    }
+}
+
+/**
+ * The tab indicator following [pager] while it's dragged: it stretches towards the tab it's
+ * heading for (the leading edge moves first, the trailing edge catches up) and settles under it.
+ */
+private fun TabIndicatorScope.followPager(pager: PagerState): Modifier = Modifier.tabIndicatorLayout { measurable, constraints, tabs ->
+    val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, tabs.lastIndex.toFloat())
+    val from = position.toInt().coerceAtMost((tabs.lastIndex - 1).coerceAtLeast(0))
+    val a = tabs[from]
+    val b = tabs.getOrElse(from + 1) { a }
+    val p = position - from
+    // Under the tab's text, as the indicator is when it rests.
+    fun TabPosition.start() = left + (width - contentWidth) / 2
+    fun TabPosition.end() = start() + contentWidth
+    val start = lerp(a.start(), b.start(), p * p)
+    val end = lerp(a.end(), b.end(), 1 - (1 - p) * (1 - p))
+    val width = (end - start).roundToPx().coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, maxOf(placeable.height, constraints.minHeight)) {
+        placeable.place(start.roundToPx(), 0)
     }
 }
 
