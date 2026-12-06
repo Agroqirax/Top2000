@@ -2,6 +2,7 @@ package nl.agroqirax.top2000.ui.player
 
 import androidx.compose.runtime.rememberUpdatedState
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -56,6 +57,7 @@ import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.VideoQuality
 import kotlin.math.abs
 
@@ -71,6 +73,9 @@ import kotlin.math.abs
  * While it plays it tells [nl.agroqirax.top2000.data.live.NowPlayingRepository.videoLatency] how
  * far behind the broadcast the picture is (NPO's playlist stamps each segment with the broadcast
  * time), so the lyrics can follow along.
+ *
+ * Play/pause pauses the video rather than closing it, so playing again goes on with the video. Like
+ * the audio stream, resuming after a while jumps back to live.
  */
 @Stable
 class VisualRadioPlayer(
@@ -78,7 +83,7 @@ class VisualRadioPlayer(
     private val container: AppContainer,
     private val scope: CoroutineScope,
 ) {
-    enum class Status { OFF, LOADING, PLAYING, FAILED }
+    enum class Status { OFF, LOADING, PLAYING, PAUSED, FAILED }
 
     var status by mutableStateOf(Status.OFF)
         private set
@@ -94,6 +99,7 @@ class VisualRadioPlayer(
     /** The frame's size in pixels, once laid out. */
     private var viewport: Pair<Int, Int>? = null
     private var quality = VideoQuality.AUTO
+    private var pausedAt = 0L
 
     init {
         scope.launch {
@@ -102,11 +108,16 @@ class VisualRadioPlayer(
                 applyLimits()
             }
         }
+        scope.launch {
+            // The audio stream started while the video was paused (from the notification, say):
+            // the listener chose audio, so the video closes.
+            container.nowPlaying.playback.collect { if (it == PlaybackStatus.PLAYING && status == Status.PAUSED) stop() }
+        }
     }
 
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            status = Status.PLAYING
+            if (status == Status.LOADING) status = Status.PLAYING
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -126,9 +137,9 @@ class VisualRadioPlayer(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            // Something else (most likely our own audio stream, from the mini player) took the
-            // audio focus: close the video.
-            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) stop()
+            // Paused by something else: another app took the audio focus, or the headphones came
+            // out. If it was our own audio stream, the collector in init closes the video next.
+            if (!playWhenReady && active) markPaused()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -138,9 +149,14 @@ class VisualRadioPlayer(
         }
     }
 
+    /** Playing, or about to. */
     val active: Boolean get() = status == Status.LOADING || status == Status.PLAYING
 
+    /** Watching: [active] or paused. The player shows the video rather than the cover. */
+    val on: Boolean get() = active || status == Status.PAUSED
+
     fun start() {
+        if (status == Status.PAUSED) return resume()
         if (active) return
         status = Status.LOADING
         job = scope.launch {
@@ -156,6 +172,29 @@ class VisualRadioPlayer(
             p.prepare()
             p.play()
         }
+    }
+
+    /** Play/pause while [on]. */
+    fun toggle() {
+        if (active) pause() else start()
+    }
+
+    fun pause() {
+        if (!active) return
+        player?.pause()
+        markPaused()
+    }
+
+    private fun markPaused() {
+        status = Status.PAUSED
+        pausedAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun resume() {
+        val p = player ?: return start()
+        if (SystemClock.elapsedRealtime() - pausedAt > STALE_AFTER_MS) p.seekToDefaultPosition()
+        status = Status.PLAYING
+        p.play()
     }
 
     fun stop() {
@@ -235,6 +274,9 @@ class VisualRadioPlayer(
     private companion object {
         const val LATENCY_INTERVAL_MS = 5_000L
 
+        /** Paused longer than this, playing again jumps back to live (as the audio stream does). */
+        const val STALE_AFTER_MS = 10_000L
+
         /** Smaller changes are measuring noise: not worth moving the lyrics for. */
         const val LATENCY_JITTER_MS = 200L
     }
@@ -265,9 +307,11 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
         video.stop()
     }
     DisposableEffect(video) { onDispose { leave() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (video.active) leave() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (video.on) leave() }
     return video
 }
+
+private val DRAWN_ELSEWHERE = setOf(VisualRadioPlayer.Status.PLAYING, VisualRadioPlayer.Status.PAUSED)
 
 /**
  * The video in a 16:9 frame, with a loading indicator until the first frame and a message on
@@ -284,7 +328,7 @@ fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, su
             .clip(RoundedCornerShape(24.dp))
             // Drawn elsewhere while playing: see-through, so the moving video leaves no black box
             // behind but whatever the frame sits on. Black for the spinner and the error message.
-            .background(if (!surface && video.status == VisualRadioPlayer.Status.PLAYING) Color.Transparent else Color.Black),
+            .background(if (!surface && video.status in DRAWN_ELSEWHERE) Color.Transparent else Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         // A TextureView, unlike a SurfaceView, follows the rounded clip and the player's animations.

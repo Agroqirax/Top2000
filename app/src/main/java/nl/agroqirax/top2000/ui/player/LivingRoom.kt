@@ -97,7 +97,7 @@ fun LivingRoom(
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
     var lyricsOn by rememberSaveable { mutableStateOf(true) }
-    val togglePlay = { if (video.active) video.stop() else actions.toggle() }
+    val togglePlay = { if (video.on) video.toggle() else actions.toggle() }
 
     Top2000Theme(settings.copy(colorSource = ColorSource.SONG, themeMode = ThemeMode.DARK), seedOverride = seed) {
         Surface(
@@ -106,7 +106,7 @@ fun LivingRoom(
                 .fillMaxSize()
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    val playing = video.active || state.playback != PlaybackStatus.STOPPED
+                    val playing = if (video.on) video.active else state.playback != PlaybackStatus.STOPPED
                     when (e.key) {
                         Key.MediaPlayPause -> { togglePlay(); true }
                         Key.MediaPlay -> { if (!playing) togglePlay(); true }
@@ -331,13 +331,8 @@ private class LivingRoomUi(
     @Composable
     private fun Controls() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(26))) {
-            Toggle(R.drawable.ic_live_tv, stringResource(if (video.active) R.string.visual_radio_audio_only else R.string.visual_radio_watch), video.active) {
-                if (video.active) {
-                    video.stop()
-                    actions.playAudio()
-                } else {
-                    video.start()
-                }
+            Toggle(R.drawable.ic_live_tv, stringResource(if (video.on) R.string.visual_radio_audio_only else R.string.visual_radio_watch), video.on) {
+                switchVisualRadio(video, actions)
             }
             PlayButton(state.playback, video, actions, (80 * s).toInt().coerceAtLeast(56), remote = true, focusRequester = playFocus)
             Toggle(R.drawable.ic_music_note, stringResource(R.string.lyrics_title), lyricsOn, onLyrics)

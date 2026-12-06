@@ -164,9 +164,9 @@ fun AppNav(
     // Shared by the player and living-room mode, so switching between them keeps the video.
     val video = rememberVisualRadio(onHandOver = playerVm::play)
     LaunchedEffect(playerView) {
-        // Closing the player switches the visual radio back to the audio stream.
-        if (playerView == PlayerView.CLOSED && video.active) {
-            playerVm.play()
+        // Closing the player switches the visual radio back to the audio stream (if it played).
+        if (playerView == PlayerView.CLOSED && video.on) {
+            if (video.active) playerVm.play()
             video.stop()
         }
     }

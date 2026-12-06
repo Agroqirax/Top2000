@@ -326,22 +326,26 @@ private fun TopBar(np: NowPlaying, video: VisualRadioPlayer, actions: PlayerActi
 
 /**
  * Visual radio on or off. The video has the radio sound too, so the audio stream pauses (audio
- * focus) while it plays; switching it off goes back to the audio stream.
+ * focus) while it plays; switching it off goes back to the audio stream, unless the video was
+ * paused.
  */
+internal fun switchVisualRadio(video: VisualRadioPlayer, actions: PlayerActions) {
+    if (video.on) {
+        val playing = video.active
+        video.stop()
+        if (playing) actions.playAudio()
+    } else {
+        video.start()
+    }
+}
+
 @Composable
 private fun VisualRadioToggle(video: VisualRadioPlayer, actions: PlayerActions) {
     IconToggleButton(
-        checked = video.active,
-        onCheckedChange = {
-            if (video.active) {
-                video.stop()
-                actions.playAudio()
-            } else {
-                video.start()
-            }
-        },
+        checked = video.on,
+        onCheckedChange = { switchVisualRadio(video, actions) },
     ) {
-        AppIcon(R.drawable.ic_live_tv, stringResource(if (video.active) R.string.visual_radio_audio_only else R.string.visual_radio_watch))
+        AppIcon(R.drawable.ic_live_tv, stringResource(if (video.on) R.string.visual_radio_audio_only else R.string.visual_radio_watch))
     }
 }
 
@@ -503,9 +507,13 @@ internal fun PlayButton(
     remote: Boolean = false,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
-    if (video.active) {
-        val shown = if (video.status == VisualRadioPlayer.Status.LOADING) PlaybackStatus.BUFFERING else PlaybackStatus.PLAYING
-        PlayPauseButton(shown, video::stop, size, modifier, remote, focusRequester)
+    if (video.on) {
+        val shown = when (video.status) {
+            VisualRadioPlayer.Status.LOADING -> PlaybackStatus.BUFFERING
+            VisualRadioPlayer.Status.PAUSED -> PlaybackStatus.STOPPED
+            else -> PlaybackStatus.PLAYING
+        }
+        PlayPauseButton(shown, video::toggle, size, modifier, remote, focusRequester)
     } else {
         PlayPauseButton(playback, actions.toggle, size, modifier, remote, focusRequester)
     }
