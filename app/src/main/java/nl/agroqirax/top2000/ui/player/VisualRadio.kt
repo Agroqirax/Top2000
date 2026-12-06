@@ -213,20 +213,24 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
     return video
 }
 
-/** The video in a 16:9 frame, with a loading indicator until the first frame and a message on failure. */
+/**
+ * The video in a 16:9 frame, with a loading indicator until the first frame and a message on
+ * failure. Without [surface] the frame stays black: while the player animates between two
+ * frames, only the one it's heading to shows the video and decides its quality.
+ */
 @Composable
-fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier) {
+fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, surface: Boolean = true) {
     Box(
         modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .onSizeChanged { video.setViewport(it.width, it.height) }
+            .onSizeChanged { if (surface) video.setViewport(it.width, it.height) }
             .clip(RoundedCornerShape(24.dp))
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         // A TextureView, unlike a SurfaceView, follows the rounded clip and the player's animations.
-        video.player?.let { PlayerSurface(it, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
+        if (surface) video.player?.let { PlayerSurface(it, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
         when (video.status) {
             VisualRadioPlayer.Status.LOADING -> LoadingIndicator(color = Color.White)
             VisualRadioPlayer.Status.FAILED -> Text(

@@ -2,6 +2,12 @@ package nl.agroqirax.top2000.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -31,14 +38,20 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import nl.agroqirax.top2000.R
+import kotlin.math.roundToInt
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.ColorSource
@@ -111,21 +125,95 @@ fun NowPlayingScreen(
                             TabCard(tab ?: PlayerTab.LIST, { tab = it }, np, actions, Modifier.weight(0.58f).fillMaxHeight())
                         }
                     } else {
-                        val open = tab
-                        if (open == null) {
-                            PlayerPanel(state, now, video, actions, Modifier.weight(1f).padding(horizontal = 24.dp))
-                            TabCard(null, { tab = it }, np, actions, Modifier.padding(12.dp))
-                        } else {
-                            BackHandler { tab = null }
-                            CompactPlayer(state, now, video, actions, onExpand = { tab = null }, Modifier.padding(horizontal = 12.dp))
-                            TabCard(open, { tab = if (it == open) null else it }, np, actions, Modifier.weight(1f).padding(12.dp))
-                        }
+                        if (tab != null) BackHandler { tab = null }
+                        PhoneTabs(tab, { tab = it }, state, now, video, actions, Modifier.weight(1f))
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * Phones: the full player with the tab row below it, or, with a tab open, the compact player
+ * over the open card. Switching animates one [progress] from 0 (closed) to 1 (open): the card
+ * grows from its tab row while the full player, kept at its own size so it doesn't reflow, is
+ * cut off above the card and fades out, and the compact player fades in.
+ */
+@Composable
+private fun PhoneTabs(
+    tab: PlayerTab?,
+    onTab: (PlayerTab?) -> Unit,
+    state: PlayerState,
+    now: () -> Long,
+    video: VisualRadioPlayer,
+    actions: PlayerActions,
+    modifier: Modifier,
+) {
+    val transition = updateTransition(tab != null, label = "playerTab")
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val progress by transition.animateFloat(transitionSpec = { spatial }, label = "playerTabProgress") { if (it) 1f else 0f }
+    // Composed while shown or animating; [progress] itself is only read in layout and drawing.
+    val fullShown = !transition.currentState || !transition.targetState
+    val compactShown = transition.currentState || transition.targetState
+    // While closing, the card keeps showing the tab it had as it shrinks.
+    var lastTab by remember { mutableStateOf(tab) }
+    SideEffect { if (tab != null) lastTab = tab }
+    val shown = tab ?: lastTab.takeIf { compactShown }
+    // One video surface at a time: the one that's coming.
+    val compactHasVideo = transition.targetState
+
+    val closedCardFallback = with(LocalDensity.current) { CLOSED_CARD_HEIGHT.roundToPx() }
+    val closedCard = remember { intArrayOf(0) }
+    Layout(
+        contents = listOf(
+            {
+                if (fullShown) {
+                    PlayerPanel(state, now, video, actions, Modifier.padding(horizontal = 24.dp), videoSurface = !compactHasVideo)
+                }
+            },
+            {
+                if (compactShown) {
+                    CompactPlayer(state, now, video, actions, onExpand = { onTab(null) }, Modifier.padding(horizontal = 12.dp), videoSurface = compactHasVideo)
+                }
+            },
+            { TabCard(shown, { onTab(if (it == tab) null else it) }, state.nowPlaying, actions, Modifier.padding(12.dp)) },
+        ),
+        modifier = modifier.fillMaxWidth(),
+    ) { (fullM, compactM, cardM), constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val p = progress.coerceIn(0f, 1f)
+        val compact = compactM.firstOrNull()?.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h))
+        val card = if (compact == null) {
+            // At rest with the tab row only: its height is where the card closes to.
+            cardM.first().measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h)).also { closedCard[0] = it.height }
+        } else {
+            val closed = closedCard[0].takeIf { it > 0 } ?: closedCardFallback
+            val open = (h - compact.height).coerceAtLeast(closed)
+            val height = closed + ((open - closed) * p).roundToInt()
+            cardM.first().measure(Constraints.fixed(w, height))
+        }
+        val closed = closedCard[0].takeIf { it > 0 } ?: card.height
+        val full = fullM.firstOrNull()?.measure(Constraints.fixed(w, (h - closed).coerceAtLeast(0)))
+        val top = (h - card.height).toFloat()
+        layout(w, h) {
+            full?.placeWithLayer(0, 0) {
+                alpha = 1f - (p / FADE_SPLIT).coerceIn(0f, 1f)
+                clip = true
+                shape = GenericShape { size, _ -> addRect(Rect(0f, 0f, size.width, top)) }
+            }
+            compact?.placeWithLayer(0, 0) { alpha = ((p - FADE_SPLIT) / (1f - FADE_SPLIT)).coerceIn(0f, 1f) }
+            card.place(0, h - card.height)
+        }
+    }
+}
+
+/** Where the full player has faded out and the compact one starts to fade in. */
+private const val FADE_SPLIT = 0.35f
+
+/** The tab row (48 dp) and the card's padding: only used until the closed card was measured. */
+private val CLOSED_CARD_HEIGHT = 72.dp
 
 @Composable
 private fun TopBar(np: NowPlaying, video: VisualRadioPlayer, actions: PlayerActions, onClose: () -> Unit, onLivingRoom: () -> Unit) {
@@ -172,7 +260,7 @@ private fun VisualRadioToggle(video: VisualRadioPlayer, actions: PlayerActions) 
  * see. The visual radio is wide, so it stays on top with the info below it.
  */
 @Composable
-private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, modifier: Modifier) {
+private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, modifier: Modifier, videoSurface: Boolean = true) {
     val np = state.nowPlaying
     val progress = rememberProgress(np, now)
     BoxWithConstraints(modifier) {
@@ -185,11 +273,11 @@ private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioP
             val videoOn = video.status != VisualRadioPlayer.Status.OFF
             if (short && !videoOn) {
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Artwork(np, video, Modifier.weight(1f).fillMaxHeight())
+                    Artwork(np, video, Modifier.weight(1f).fillMaxHeight(), videoSurface)
                     StackedSongInfo(np, Modifier.weight(1f))
                 }
             } else {
-                Artwork(np, video, Modifier.weight(1f).fillMaxWidth())
+                Artwork(np, video, Modifier.weight(1f).fillMaxWidth(), videoSurface)
                 SongInfo(np)
             }
             if (progress != null) {
@@ -214,10 +302,10 @@ private fun PlayerPanel(state: PlayerState, now: () -> Long, video: VisualRadioP
 
 /** The cover, or the visual radio while it's on, as large as fits in [modifier]. */
 @Composable
-private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier) {
+private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier, videoSurface: Boolean = true) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (video.status != VisualRadioPlayer.Status.OFF) {
-            VisualRadioFrame(video, Modifier.widthIn(max = min(maxWidth, maxHeight * 16f / 9f)))
+            VisualRadioFrame(video, Modifier.widthIn(max = min(maxWidth, maxHeight * 16f / 9f)), surface = videoSurface)
         } else {
             val side = min(min(maxWidth, maxHeight), 440.dp)
             if (side >= 48.dp) CoverImage(np.coverUrl, side, corner = side / 9)
@@ -326,14 +414,22 @@ internal fun PlayButton(
 
 /** The player in one row, above an open tab on phones; tapping it brings the whole player back. */
 @Composable
-private fun CompactPlayer(state: PlayerState, now: () -> Long, video: VisualRadioPlayer, actions: PlayerActions, onExpand: () -> Unit, modifier: Modifier) {
+private fun CompactPlayer(
+    state: PlayerState,
+    now: () -> Long,
+    video: VisualRadioPlayer,
+    actions: PlayerActions,
+    onExpand: () -> Unit,
+    modifier: Modifier,
+    videoSurface: Boolean = true,
+) {
     val np = state.nowPlaying
     val progress = rememberProgress(np, now)
     Surface(onClick = onExpand, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (video.status != VisualRadioPlayer.Status.OFF) {
-                    VisualRadioFrame(video, Modifier.width(96.dp))
+                    VisualRadioFrame(video, Modifier.width(96.dp), surface = videoSurface)
                 } else {
                     CoverImage(np.coverUrl, 56.dp, corner = 14.dp)
                 }
@@ -403,17 +499,28 @@ private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: Now
                 }
             }
             if (selected != null) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (selected) {
-                        PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
-                        PlayerTab.LYRICS -> if (np.hasSong) {
-                            LyricsContent(Modifier.fillMaxSize())
-                        } else {
-                            Empty(R.drawable.ic_music_note, R.string.lyrics_title, R.string.lyrics_none)
-                        }
-                        PlayerTab.ABOUT -> {
-                            val trackId = np.trackId
-                            if (trackId != null) SongAbout(trackId) else Empty(R.drawable.ic_info, R.string.player_tab_about, R.string.player_about_none)
+                val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                AnimatedContent(
+                    selected,
+                    // No size animation: the card sizes itself, and a tab still loading (About draws
+                    // nothing until its song is read) would shrink the content and slide it around.
+                    transitionSpec = { (fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec)).using(null) },
+                    label = "playerTabContent",
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) { content ->
+                    Box(Modifier.fillMaxSize()) {
+                        when (content) {
+                            PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
+                            PlayerTab.LYRICS -> if (np.hasSong) {
+                                LyricsContent(Modifier.fillMaxSize())
+                            } else {
+                                Empty(R.drawable.ic_music_note, R.string.lyrics_title, R.string.lyrics_none)
+                            }
+                            PlayerTab.ABOUT -> {
+                                val trackId = np.trackId
+                                if (trackId != null) SongAbout(trackId) else Empty(R.drawable.ic_info, R.string.player_tab_about, R.string.player_about_none)
+                            }
                         }
                     }
                 }

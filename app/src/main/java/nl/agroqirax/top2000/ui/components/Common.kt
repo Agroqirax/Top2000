@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.components
 
+import android.animation.ValueAnimator
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -28,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.core.npo.CoverUrls
 import nl.agroqirax.top2000.ui.theme.LocalMovementColors
@@ -56,8 +59,13 @@ fun CoverImage(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp
         AppIcon(R.drawable.ic_music_note, null, Modifier.size(size / 2.5f))
         if (url != null) {
             val px = with(LocalDensity.current) { size.roundToPx() }
+            val context = LocalContext.current
+            // Coil's crossfade runs on its own clock, so it ignores "Remove animations" unless told.
+            val fade = ValueAnimator.areAnimatorsEnabled()
             AsyncImage(
-                model = remember(url, px) { CoverUrls.forSize(url, px) },
+                model = remember(url, px, fade) {
+                    ImageRequest.Builder(context).data(CoverUrls.forSize(url, px)).crossfade(fade).build()
+                },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size),
