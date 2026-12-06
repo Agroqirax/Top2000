@@ -39,6 +39,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -47,6 +48,7 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -55,6 +57,7 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.prefs.VideoQuality
+import kotlin.math.abs
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
@@ -64,6 +67,10 @@ import nl.agroqirax.top2000.data.prefs.VideoQuality
  * NPO offers 480p to 1080p. The player picks the smallest that still fills the frame on screen
  * (so a phone gets 720p, a TV 1080p), then steps down if the connection can't keep up; the
  * data saver setting caps it at 480p.
+ *
+ * While it plays it tells [nl.agroqirax.top2000.data.live.NowPlayingRepository.videoLatency] how
+ * far behind the broadcast the picture is (NPO's playlist stamps each segment with the broadcast
+ * time), so the lyrics can follow along.
  */
 @Stable
 class VisualRadioPlayer(
@@ -80,6 +87,8 @@ class VisualRadioPlayer(
         private set
 
     private var job: Job? = null
+    private var latencyJob: Job? = null
+    private val window = Timeline.Window()
     private var tracks: DefaultTrackSelector? = null
 
     /** The frame's size in pixels, once laid out. */
@@ -98,6 +107,22 @@ class VisualRadioPlayer(
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             status = Status.PLAYING
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            latencyJob?.cancel()
+            latencyJob = null
+            if (isPlaying) {
+                // Re-measured now and then: the player drifts a little to keep its distance to live.
+                latencyJob = scope.launch {
+                    while (true) {
+                        measureLatency()
+                        delay(LATENCY_INTERVAL_MS)
+                    }
+                }
+            } else {
+                container.nowPlaying.videoLatency.value = null
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -155,9 +180,24 @@ class VisualRadioPlayer(
         )
     }
 
+    /** Wall-clock time minus the broadcast time on screen; skipped when the stream has no timestamps. */
+    private fun measureLatency() {
+        val p = player ?: return
+        val timeline = p.currentTimeline
+        if (timeline.isEmpty) return
+        timeline.getWindow(p.currentMediaItemIndex, window)
+        if (window.windowStartTimeMs == C.TIME_UNSET) return
+        val latency = System.currentTimeMillis() - (window.windowStartTimeMs + p.currentPosition)
+        val last = container.nowPlaying.videoLatency.value
+        if (last == null || abs(last - latency) >= LATENCY_JITTER_MS) container.nowPlaying.videoLatency.value = latency
+    }
+
     private fun release() {
         job?.cancel()
         job = null
+        latencyJob?.cancel()
+        latencyJob = null
+        container.nowPlaying.videoLatency.value = null
         player?.release()
         player = null
         tracks = null
@@ -181,6 +221,13 @@ class VisualRadioPlayer(
             .setHandleAudioBecomingNoisy(true)
             .build()
             .also { it.addListener(listener) }
+    }
+
+    private companion object {
+        const val LATENCY_INTERVAL_MS = 5_000L
+
+        /** Smaller changes are measuring noise: not worth moving the lyrics for. */
+        const val LATENCY_JITTER_MS = 200L
     }
 }
 

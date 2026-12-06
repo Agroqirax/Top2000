@@ -325,13 +325,21 @@ private fun ListenButtons(artist: String, title: String, details: TrackDetailsEn
     }
 }
 
-/** NPO's background story for the song (Dutch only), collapsed to a few lines. */
+/** NPO's background story for the song (Dutch only), collapsed to a few lines when it's longer. */
 @Composable
 private fun SummaryCard(summary: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // Whether the collapsed text is cut off; only then is there more to read.
+    var truncated by remember(summary) { mutableStateOf(false) }
     Card(
         onClick = { expanded = !expanded },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        enabled = expanded || truncated,
+        // Not tappable when it all fits, but it shouldn't look disabled.
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
     ) {
         Column(Modifier.padding(16.dp).animateContentSize()) {
             Text(stringResource(R.string.song_story), style = MaterialTheme.typography.titleMedium)
@@ -346,8 +354,9 @@ private fun SummaryCard(summary: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow },
             )
-            if (!expanded) {
+            if (!expanded && truncated) {
                 Text(
                     stringResource(R.string.action_read_more),
                     style = MaterialTheme.typography.labelLarge,

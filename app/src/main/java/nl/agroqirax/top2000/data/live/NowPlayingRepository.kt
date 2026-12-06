@@ -102,6 +102,12 @@ class NowPlayingRepository(
     /** Set by the playback service. */
     val playback = MutableStateFlow(PlaybackStatus.STOPPED)
 
+    /**
+     * While the visual radio plays: how far (ms) the picture on screen is behind the broadcast,
+     * i.e. wall-clock time minus the broadcast time being shown. Null when it isn't playing.
+     */
+    val videoLatency = MutableStateFlow<Long?>(null)
+
     private val _plays = MutableStateFlow<List<Play>>(emptyList())
 
     /** NPO's recent plays as last fetched, newest first. */

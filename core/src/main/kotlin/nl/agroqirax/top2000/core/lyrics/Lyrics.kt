@@ -1,27 +1,12 @@
 package nl.agroqirax.top2000.core.lyrics
 
 import kotlinx.serialization.Serializable
-import org.w3c.dom.Element
-import org.w3c.dom.Node
-import org.xml.sax.InputSource
-import java.io.StringReader
-import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.abs
 
 /** One line of lyrics; times in milliseconds from the start of the song (0 for unsynced lyrics). */
 data class LyricLine(val startMs: Long, val endMs: Long?, val text: String)
 
-enum class LyricsSource { LRCLIB, UNISON }
-
-data class Lyrics(
-    val lines: List<LyricLine>,
-    val synced: Boolean,
-    val source: LyricsSource,
-    /** Unison asks to credit the submitter, and links to the song page by video id. */
-    val submitter: String? = null,
-    val submitterId: String? = null,
-    val videoId: String? = null,
-) {
+data class Lyrics(val lines: List<LyricLine>, val synced: Boolean) {
     /** Index of the line being sung at [positionMs], or -1 before the first line. */
     fun lineAt(positionMs: Long): Int {
         if (!synced) return -1
@@ -70,55 +55,6 @@ object Lrc {
     }
 }
 
-/** TTML as served by Unison: `<p begin end>` per line, `<span>` per word. */
-object Ttml {
-    fun parse(xml: String): List<LyricLine> {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            // No DTDs or external entities: the XML comes from the network.
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            isExpandEntityReferences = false
-        }
-        val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
-        val ps = doc.getElementsByTagNameNS("*", "p")
-        val lines = ArrayList<LyricLine>()
-        for (i in 0 until ps.length) {
-            val p = ps.item(i) as Element
-            val text = textOf(p).replace(WHITESPACE, " ").trim()
-            if (text.isEmpty()) continue
-            val begin = time(p.getAttribute("begin")) ?: continue
-            lines += LyricLine(begin, time(p.getAttribute("end")), text)
-        }
-        return lines.sortedBy { it.startMs }
-    }
-
-    /** Text of [node], leaving out background-vocal and translation spans' markup but keeping their words. */
-    private fun textOf(node: Node): String = buildString {
-        val children = node.childNodes
-        for (i in 0 until children.length) {
-            val child = children.item(i)
-            when (child.nodeType) {
-                Node.TEXT_NODE, Node.CDATA_SECTION_NODE -> append(child.nodeValue)
-                Node.ELEMENT_NODE -> append(textOf(child))
-            }
-        }
-    }
-
-    private val WHITESPACE = Regex("\\s+")
-
-    /** "00:01:02.345", "01:02.345", "62.345", "62.345s" or "62345ms". */
-    fun time(value: String?): Long? {
-        val v = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (v.endsWith("ms")) return v.dropLast(2).toDoubleOrNull()?.toLong()
-        if (v.endsWith("s")) return v.dropLast(1).toDoubleOrNull()?.let { (it * 1000).toLong() }
-        val parts = v.split(':')
-        val seconds = parts.last().toDoubleOrNull() ?: return null
-        val minutes = parts.getOrNull(parts.size - 2)?.toLongOrNull() ?: 0
-        val hours = parts.getOrNull(parts.size - 3)?.toLongOrNull() ?: 0
-        return (hours * 3_600_000) + minutes * 60_000 + (seconds * 1000).toLong()
-    }
-}
-
 private fun List<LyricLine>.withEnds(): List<LyricLine> =
     mapIndexed { i, line -> if (line.endMs == null) line.copy(endMs = getOrNull(i + 1)?.startMs) else line }
 
@@ -133,25 +69,6 @@ data class LrclibTrack(
     val plainLyrics: String? = null,
     val syncedLyrics: String? = null,
 )
-
-@Serializable
-data class UnisonResponse(val success: Boolean = false, val data: UnisonLyrics? = null, val code: String? = null)
-
-@Serializable
-data class UnisonLyrics(
-    val id: Long,
-    val videoId: String? = null,
-    val song: String? = null,
-    val artist: String? = null,
-    val lyrics: String? = null,
-    val format: String? = null,
-    val syncType: String? = null,
-    val confidence: String? = null,
-    val submitter: UnisonSubmitter? = null,
-)
-
-@Serializable
-data class UnisonSubmitter(val keyId: String? = null, val displayName: String? = null)
 
 object LyricsPicker {
     /** LRCLIB's own matching window for `duration`. */
@@ -173,27 +90,10 @@ object LyricsPicker {
         track.syncedLyrics?.takeIf { it.isNotBlank() }?.let { lrc ->
             // Empty lines are kept: they mark instrumental parts.
             val lines = Lrc.parse(lrc)
-            if (lines.isNotEmpty()) return Lyrics(lines, synced = true, source = LyricsSource.LRCLIB)
+            if (lines.isNotEmpty()) return Lyrics(lines, synced = true)
         }
         return track.plainLyrics?.takeIf { it.isNotBlank() }?.let { plain ->
-            Lyrics(plain.lines().map { LyricLine(0, null, it.trim()) }, synced = false, source = LyricsSource.LRCLIB)
+            Lyrics(plain.lines().map { LyricLine(0, null, it.trim()) }, synced = false)
         }
-    }
-
-    fun fromUnison(data: UnisonLyrics): Lyrics? {
-        val body = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
-        val lines = when (data.format?.lowercase()) {
-            "ttml" -> runCatching { Ttml.parse(body) }.getOrNull()
-            "lrc" -> Lrc.parse(body)
-            else -> null
-        }?.takeIf { it.isNotEmpty() } ?: return null
-        return Lyrics(
-            lines,
-            synced = true,
-            source = LyricsSource.UNISON,
-            submitter = data.submitter?.displayName,
-            submitterId = data.submitter?.keyId,
-            videoId = data.videoId,
-        )
     }
 }

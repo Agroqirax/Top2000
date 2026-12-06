@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -51,18 +52,17 @@ import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
-import nl.agroqirax.top2000.core.lyrics.LyricsSource
 import nl.agroqirax.top2000.ui.components.AppIcon
 import java.util.Locale
 import kotlin.math.abs
 
 /**
  * Lyrics for the song on air, without a header: the player's Lyrics tab and living-room mode put
- * it in their own frame. While the stream plays the lines follow along, synced from the moment
- * the stream's title changed (see [LyricsViewModel]); tapping a line fine-tunes the timing.
+ * it in their own frame. While the stream or the visual radio plays the lines follow along (see
+ * [LyricsViewModel]); tapping the line being sung fine-tunes the timing.
  *
- * [livingRoom]: large type, read from across the room. It can't be scrolled or tapped (the remote
- * stays on the controls) and leaves out the sync status, but keeps the required credit.
+ * [livingRoom]: large type, read from across the room. It can't be scrolled, and its lines can be
+ * tapped but never take focus (the remote stays on the controls).
  */
 @Composable
 fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
@@ -72,7 +72,7 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
     val lyrics = state.lyrics
 
     Column(modifier) {
-        if (!livingRoom) SyncStatus(state, lyrics, vm)
+        if (!livingRoom && lyrics != null) SyncStatus(state, lyrics, vm)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 state.loading -> LoadingIndicator()
@@ -86,27 +86,28 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
                 else -> Lines(lyrics, state, livingRoom, onTap = { vm.syncTo(it) })
             }
         }
-        if (lyrics != null) Credit(lyrics, if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp))
+        if (lyrics != null) Credit(if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp))
     }
 }
 
+/** Says when the lyrics can't follow along at all, and offers to undo a learned timing offset. */
 @Composable
-private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics?, vm: LyricsViewModel) {
-    if (lyrics == null) return
-    val text = when {
-        !lyrics.synced -> stringResource(R.string.lyrics_unsynced)
-        !state.playing -> stringResource(R.string.lyrics_listen_to_follow)
-        state.sync == LyricsSync.STREAM -> stringResource(R.string.lyrics_synced_stream)
-        state.sync == LyricsSync.TAPPED -> stringResource(R.string.lyrics_synced_tap)
-        else -> stringResource(R.string.lyrics_tap_to_sync)
-    }
+private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel) {
+    val unsynced = !lyrics.synced
+    val offset = (state.sync == LyricsSync.STREAM || state.sync == LyricsSync.VIDEO) && abs(state.offsetMs) >= 100
+    if (!unsynced && !offset) return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        if (state.sync == LyricsSync.STREAM && abs(state.offsetMs) >= 100) {
+        Text(
+            if (unsynced) stringResource(R.string.lyrics_unsynced) else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (offset) {
             InputChip(
                 selected = false,
                 onClick = { vm.resetOffset() },
@@ -171,7 +172,8 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                     color = if (livingRoom && i == current) MaterialTheme.colorScheme.primary else color,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !livingRoom && lyrics.synced && state.playing) {
+                        .focusProperties { canFocus = !livingRoom }
+                        .clickable(enabled = lyrics.synced && state.playing) {
                             onTap(line.startMs)
                             autoScroll = true
                         },
@@ -194,26 +196,14 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
     }
 }
 
-/** Required credit (ODbL for Unison) with links to the source. */
+/** Credit with a link to the source. */
 @Composable
-private fun Credit(lyrics: Lyrics, padding: PaddingValues) {
+private fun Credit(padding: PaddingValues) {
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
     val from = stringResource(R.string.lyrics_from)
-    val by = stringResource(R.string.lyrics_by)
     val text = buildAnnotatedString {
         append("$from ")
-        when (lyrics.source) {
-            LyricsSource.LRCLIB -> withLink(LinkAnnotation.Url("https://lrclib.net", link)) { append("LRCLIB") }
-            LyricsSource.UNISON -> {
-                val songUrl = lyrics.videoId?.let { "https://unison.betterlyrics.org/song/$it" } ?: "https://unison.betterlyrics.org"
-                withLink(LinkAnnotation.Url(songUrl, link)) { append("Unison") }
-                lyrics.submitter?.let { name ->
-                    append(" · $by ")
-                    val curator = lyrics.submitterId?.let { "https://unison.betterlyrics.org/curator/$it" }
-                    if (curator != null) withLink(LinkAnnotation.Url(curator, link)) { append(name) } else append(name)
-                }
-            }
-        }
+        withLink(LinkAnnotation.Url("https://lrclib.net", link)) { append("LRCLIB") }
     }
     Text(
         text,

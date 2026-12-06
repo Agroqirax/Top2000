@@ -17,6 +17,7 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.core.live.IcyTitle
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.core.text.TextNormalizer
+import nl.agroqirax.top2000.data.live.IcyEvent
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.lyrics.LyricsQuery
@@ -24,8 +25,11 @@ import nl.agroqirax.top2000.data.lyrics.LyricsResult
 
 /** How the lyrics position is known. */
 enum class LyricsSync {
-    /** From the moment the stream's title changed: exact, plus the learned offset. */
+    /** Audio stream: from the moment the stream's title changed, exact, plus the learned offset. */
     STREAM,
+
+    /** Visual radio: from the song's start as NPO lists it and how far the picture is behind, plus the learned offset. */
+    VIDEO,
 
     /** The listener tapped the line being sung. */
     TAPPED,
@@ -40,32 +44,48 @@ data class LyricsUiState(
     val loading: Boolean = false,
     val lyrics: Lyrics? = null,
     val failed: Boolean = false,
+    /** The audio stream or the visual radio is playing. */
     val playing: Boolean = false,
     val sync: LyricsSync = LyricsSync.NONE,
     /** Wall-clock millis at which the song's lyrics time is 0 (before [offsetMs]). */
     val anchorMillis: Long? = null,
+    /** The learned offset for [sync] (0 for a tap, which is exact). */
     val offsetMs: Long = 0,
 ) {
     /** Lyrics time in ms at wall-clock [nowMillis], or null when not following along. */
     fun positionAt(nowMillis: Long): Long? {
         val anchor = anchorMillis ?: return null
-        return nowMillis - anchor + if (sync == LyricsSync.STREAM) offsetMs else 0
+        return nowMillis - anchor + offsetMs
     }
 }
 
-private data class SongRef(val artist: String, val title: String, val durationS: Double?, val trackId: String?) {
+private data class SongRef(val artist: String, val title: String, val durationS: Double?) {
     val key = TextNormalizer.nameKey(artist, title)
 }
+
+/** A tap-to-sync anchor for one song, heard on the audio stream or the visual radio. */
+private data class Tap(val songKey: String, val video: Boolean, val anchorMillis: Long)
+
+/** What's playing, and what can tell where in the song it is. */
+private data class Clock(
+    val audio: Boolean,
+    val icy: IcyEvent?,
+    /** See [nl.agroqirax.top2000.data.live.NowPlayingRepository.videoLatency]. */
+    val videoLatency: Long?,
+    /** The song's start as NPO lists it (wall-clock millis), with its title. */
+    val playStart: Pair<String, Long>?,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsViewModel(private val container: AppContainer) : ViewModel() {
     private val settings = container.settings
+    private val np = container.nowPlaying
 
-    /** A tap-to-sync anchor for one song (when the stream gave none). */
-    private val tapped = MutableStateFlow<Pair<String, Long>?>(null)
+    /** Set when the stream gives no anchor (joined mid-song) and the listener tapped a line. */
+    private val tapped = MutableStateFlow<Tap?>(null)
 
     // Re-looked-up once the play's length is known: it decides between radio edit and album version.
-    private val song = container.nowPlaying.state.map(::songOf)
+    private val song = np.state.map(::songOf)
         .distinctUntilChanged { a, b -> a?.key == b?.key && a?.durationS == b?.durationS }
 
     private val lyrics = song.flatMapLatest { ref ->
@@ -75,21 +95,36 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
                 return@flow
             }
             emit(ref to null)
-            val youtubeId = ref.trackId?.let { container.db.tracks().details(it)?.youtubeId }
-            emit(ref to container.lyrics.lyrics(LyricsQuery(ref.artist, ref.title, ref.durationS, youtubeId)))
+            emit(ref to container.lyrics.lyrics(LyricsQuery(ref.artist, ref.title, ref.durationS)))
         }
     }
 
-    val state: StateFlow<LyricsUiState> = combine(
-        lyrics,
-        container.nowPlaying.icy,
-        container.nowPlaying.playback,
-        settings.lyricsOffset,
-        tapped,
-    ) { (ref, result), icy, playback, offset, tap ->
-        val playing = playback == PlaybackStatus.PLAYING
-        val streamAnchor = icy?.takeIf { playing && it.boundary && ref != null && IcyTitle.matches(it.title, ref.title) }?.atMillis
-        val tapAnchor = tap?.takeIf { playing && it.first == ref?.key }?.second
+    private val clock = combine(
+        np.playback,
+        np.icy,
+        np.videoLatency,
+        np.state.map { it.onAir?.play?.let { play -> play.title to play.start * 1000 } }.distinctUntilChanged(),
+    ) { playback, icy, latency, start -> Clock(playback == PlaybackStatus.PLAYING, icy, latency, start) }
+
+    private val offsets = combine(settings.lyricsOffset, settings.lyricsVideoOffset) { audio, video -> audio to video }
+
+    val state: StateFlow<LyricsUiState> = combine(lyrics, clock, offsets, tapped) { (ref, result), clock, (audioOffset, videoOffset), tap ->
+        // The visual radio takes the audio focus, so the audio stream pauses while it plays.
+        val video = clock.videoLatency != null
+        val playing = clock.audio || video
+        val streamAnchor = clock.icy
+            ?.takeIf { clock.audio && it.boundary && ref != null && IcyTitle.matches(it.title, ref.title) }
+            ?.atMillis
+        val videoAnchor = clock.playStart
+            ?.takeIf { (title, _) -> video && ref != null && TextNormalizer.title(title) == TextNormalizer.title(ref.title) }
+            ?.let { (_, start) -> start + clock.videoLatency!! }
+        val tapAnchor = tap?.takeIf { playing && it.songKey == ref?.key && it.video == video }?.anchorMillis
+        val sync = when {
+            streamAnchor != null -> LyricsSync.STREAM
+            videoAnchor != null -> LyricsSync.VIDEO
+            tapAnchor != null -> LyricsSync.TAPPED
+            else -> LyricsSync.NONE
+        }
         LyricsUiState(
             artist = ref?.artist,
             title = ref?.title,
@@ -97,32 +132,44 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
             lyrics = (result as? LyricsResult.Found)?.lyrics,
             failed = result == LyricsResult.Failed,
             playing = playing,
-            sync = when {
-                streamAnchor != null -> LyricsSync.STREAM
-                tapAnchor != null -> LyricsSync.TAPPED
-                else -> LyricsSync.NONE
+            sync = sync,
+            anchorMillis = streamAnchor ?: videoAnchor ?: tapAnchor,
+            offsetMs = when (sync) {
+                LyricsSync.STREAM -> audioOffset
+                LyricsSync.VIDEO -> videoOffset
+                else -> 0
             },
-            anchorMillis = streamAnchor ?: tapAnchor,
-            offsetMs = offset,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState())
 
     /**
-     * "This line is being sung now". With a stream anchor this teaches the offset between NPO's
-     * title change and the song (kept for next songs); without one it anchors just this song.
+     * "This line is being sung now". With a stream or video anchor this teaches the offset
+     * between that anchor and the song (kept for next songs); without one it anchors just this song.
      */
     fun syncTo(lineStartMs: Long, nowMillis: Long = System.currentTimeMillis()) {
         val s = state.value
         val title = s.title ?: return
+        if (!s.playing) return
+        fun learned() = lineStartMs - (nowMillis - s.anchorMillis!!) + TAP_REACTION_MS
         when (s.sync) {
-            LyricsSync.STREAM -> viewModelScope.launch {
-                settings.setLyricsOffset(lineStartMs - (nowMillis - s.anchorMillis!!) + TAP_REACTION_MS)
-            }
-            else -> tapped.value = TextNormalizer.nameKey(s.artist.orEmpty(), title) to (nowMillis - lineStartMs - TAP_REACTION_MS)
+            LyricsSync.STREAM -> viewModelScope.launch { settings.setLyricsOffset(learned()) }
+            LyricsSync.VIDEO -> viewModelScope.launch { settings.setLyricsVideoOffset(learned()) }
+            else -> tapped.value = Tap(
+                TextNormalizer.nameKey(s.artist.orEmpty(), title),
+                video = np.videoLatency.value != null,
+                anchorMillis = nowMillis - lineStartMs - TAP_REACTION_MS,
+            )
         }
     }
 
-    fun resetOffset() = viewModelScope.launch { settings.setLyricsOffset(0) }
+    /** Forgets the learned offset in use. */
+    fun resetOffset() = viewModelScope.launch {
+        when (state.value.sync) {
+            LyricsSync.STREAM -> settings.setLyricsOffset(0)
+            LyricsSync.VIDEO -> settings.setLyricsVideoOffset(0)
+            else -> Unit
+        }
+    }
 
     private fun songOf(np: NowPlaying): SongRef? {
         val title = np.title ?: return null
@@ -130,7 +177,7 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
         // The play's length picks the right version (radio edit, album, live).
         val play = np.onAir?.play?.takeIf { TextNormalizer.title(it.title) == TextNormalizer.title(title) }
         val duration = play?.end?.let { end -> (end - play.start).takeIf { it in 30..1800 }?.toDouble() }
-        return SongRef(artist, title, duration, np.trackId)
+        return SongRef(artist, title, duration)
     }
 
     private companion object {

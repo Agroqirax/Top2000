@@ -294,14 +294,9 @@
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_failed">Couldn\'t load lyrics. Check your connection.</string>
     <string name="lyrics_unsynced">These lyrics have no timing.</string>
-    <string name="lyrics_listen_to_follow">Listen live to follow along.</string>
-    <string name="lyrics_synced_stream">Synced with the stream. Tap the line being sung to fine-tune.</string>
-    <string name="lyrics_synced_tap">Synced by your tap. Tap another line to adjust.</string>
-    <string name="lyrics_tap_to_sync">Tap the line being sung to follow along, or wait for the next song.</string>
     <string name="lyrics_reset_offset">Reset timing</string>
     <string name="lyrics_follow">Follow along</string>
     <string name="lyrics_from">Lyrics from</string>
-    <string name="lyrics_by">by</string>
     <string name="song_released">Released in %1$d</string>
     <string name="stats_decades">Decades</string>
     <string name="stats_average_year">Average release year %1$d</string>

@@ -8,7 +8,6 @@ import kotlinx.coroutines.withContext
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.core.lyrics.LyricsPicker
 import nl.agroqirax.top2000.core.lyrics.LrclibTrack
-import nl.agroqirax.top2000.core.lyrics.UnisonResponse
 import nl.agroqirax.top2000.core.npo.NpoJson
 import nl.agroqirax.top2000.core.text.TextNormalizer
 import okhttp3.HttpUrl
@@ -18,7 +17,7 @@ import okhttp3.Request
 import java.io.IOException
 
 /** What to look lyrics up for; [durationS] is the length of the play on air, if known. */
-data class LyricsQuery(val artist: String, val title: String, val durationS: Double?, val youtubeId: String?) {
+data class LyricsQuery(val artist: String, val title: String, val durationS: Double?) {
     val key: String get() = TextNormalizer.nameKey(artist, title) + "|" + (durationS?.toInt() ?: "")
 }
 
@@ -29,9 +28,8 @@ sealed interface LyricsResult {
 }
 
 /**
- * Lyrics from LRCLIB (largest catalogue of line-synced lyrics) with Unison (word-synced, ODbL) as
- * fallback. Only asked when someone opens the lyrics, at most four small requests per song, and
- * answers are kept in memory for the session.
+ * Lyrics from LRCLIB (largest catalogue of line-synced lyrics). Only asked when someone opens the
+ * lyrics, at most two small requests per song, and answers are kept in memory for the session.
  */
 class LyricsRepository(private val http: OkHttpClient) {
     private val cache = LruCache<String, LyricsResult>(40)
@@ -66,18 +64,7 @@ class LyricsRepository(private val http: OkHttpClient) {
                 LyricsPicker.pickLrclib(results, q.durationS)?.let(LyricsPicker::fromLrclib)?.let { return it }
                 if (plain == null) plain = results.firstNotNullOfOrNull { r -> LyricsPicker.fromLrclib(r.copy(syncedLyrics = null)) }
             }
-        // 3. Unison, by the YouTube video NPO links to, else by name.
-        val unison = if (q.youtubeId != null) unison("v" to q.youtubeId) else null
-        (unison ?: unison("song" to q.title, "artist" to q.artist))?.let { return it }
         return plain
-    }
-
-    private fun unison(vararg params: Pair<String, String>): Lyrics? {
-        val url = UNISON.toHttpUrl().newBuilder().addPathSegment("lyrics")
-        params.forEach { (k, v) -> url.addQueryParameter(k, v) }
-        val body = get(url.build()) ?: return null
-        val response = NpoJson.decodeFromString<UnisonResponse>(body)
-        return response.data?.takeIf { response.success }?.let(LyricsPicker::fromUnison)
     }
 
     private fun lrclib(endpoint: String) = LRCLIB.toHttpUrl().newBuilder().addPathSegments("api/$endpoint")
@@ -95,6 +82,5 @@ class LyricsRepository(private val http: OkHttpClient) {
     private companion object {
         const val TAG = "Lyrics"
         const val LRCLIB = "https://lrclib.net"
-        const val UNISON = "https://unison.betterlyrics.org"
     }
 }

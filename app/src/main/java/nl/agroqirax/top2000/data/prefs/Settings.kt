@@ -76,6 +76,7 @@ class SettingsRepository(private val context: Context) {
         val lastSync = longPreferencesKey("last_sync")
         val lastScrape = longPreferencesKey("last_scrape")
         val lyricsOffset = longPreferencesKey("lyrics_offset_ms")
+        val lyricsVideoOffset = longPreferencesKey("lyrics_video_offset_ms")
         val debugUnlocked = booleanPreferencesKey("debug_unlocked")
     }
 
@@ -124,6 +125,10 @@ class SettingsRepository(private val context: Context) {
      */
     val lyricsOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsOffset] ?: 0L }.distinctUntilChanged()
     suspend fun setLyricsOffset(value: Long) = edit { it[Keys.lyricsOffset] = value }
+
+    /** The same for the visual radio: between the song's start as NPO lists it and the song really starting. */
+    val lyricsVideoOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsVideoOffset] ?: 0L }.distinctUntilChanged()
+    suspend fun setLyricsVideoOffset(value: Long) = edit { it[Keys.lyricsVideoOffset] = value }
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }

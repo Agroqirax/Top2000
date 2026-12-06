@@ -8,7 +8,7 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 
 ## Features
 
-- **Live**: the song on air now, with its position and what comes next, plus live audio in the app.
+- **Live**: the song on air now, with its position and what comes next, plus live audio and video in the app.
 - **The list**: every edition since 1999 as a timeline with day and hour headers, a "now" marker
   during the broadcast, and the planned time for each song.
 - **Favourites**: get a notification shortly before a favourite is played. Import favourites
@@ -22,39 +22,29 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
   by side.
 - **Living-room mode**: the song on air in large type with lyrics or what's next, for a tablet
   or TV across the room. It keeps the screen on and works with a remote.
-- **Android TV**: install the app on a TV or TV box and it opens in living-room mode.
-- **Visual radio**: watch the NPO Radio 2 studio in the player or in living-room mode.
-- **Lyrics** that follow along while you listen live, synced to the moment the stream switches
-  songs; tap the line being sung to fine-tune.
-- **Compare** up to five songs in one chart.
+- **Lyrics** that follow along while you listen or watch live, synced to the moment the stream
+  switches songs; tap the line being sung to fine-tune.
 - **Statistics** per edition: risers and fallers, new songs and re-entries, drop-outs, the
-  artists with the most songs, songs that were in every edition, and songs per decade.
+  artists with the most songs, songs that were in every edition, and songs per decade. Compare multiple songs.
 - **Quick Settings tile** and **widgets** for now playing and a countdown to a song.
-- **Material You** (M3 Expressive) design for phones and tablets. Colours come from your
-  wallpaper, NPO red, or the cover of the song on air.
-- **English and Dutch**.
+- **Material You** design for phones and tablets.
 - **Links**: Top 2000 statistics pages and song pages on nporadio2.nl, and vote lists shared
-  from npo.nl, can open in the app (on Android 12+, enable this under *Settings → NPO links*).
-  Songs that were never in the Top 2000 go on to the browser. A shared vote list shows the
-  songs, where they ended up (or stood last year, until the new list is out), and can add them
-  all to your favourites.
+  from npo.nl, can open in the app (on Android 12+, enable this under _Settings → NPO links_)
 
 ## Privacy and network use
 
 No account, ads, analytics or Google Play Services. Every edition up to 2025 ships with the
 app, so it works offline and asks NPO for as little as possible:
 
-| What | When |
-|---|---|
-| New edition (e.g. 2026) | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
-| Now playing | Only while the app is open or the stream plays, timed to song changes |
-| Song page (story, YouTube link) | When you open a song, then cached for a month |
-| Shared vote list (npo.nl) | When you open one |
-| Song preview (30 s, from NPO's or Spotify's servers) | Only when you tap play on a song's cover |
-| Visual radio (video) | Only while you watch: a player token from NPO's player API, then the video stream (at most 720p) |
-| Audio stream | Only while you listen |
-| Lyrics ([LRCLIB](https://lrclib.net), then [Unison](https://unison.betterlyrics.org)) | When the Lyrics tab or living-room mode shows them; only the song's title, artist, length and YouTube id are sent |
-| Covers | Once, then cached on the device |
+| What                                                                                  | When                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New edition (e.g. 2026)                                                               | From mid-November: a daily check, and on app start at most every 6 hours, until the list is out. Then at most every 6 hours until the broadcast ends, downloading only if it changed (ETag). |
+| Now playing & livestream                                                              | Only while the app is open or the stream plays, timed to song changes                                                                                                                        |
+| Song page                                                                             | When you open a song, then cached for a month                                                                                                                                                |
+| Shared vote list                                                                      | When you open one                                                                                                                                                                            |
+| Song preview                                                                          | Only when you tap play on a song's cover                                                                                                                                                     |
+| Lyrics ([LRCLIB](https://lrclib.net))                                                 | When the Lyrics tab or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
+| Covers                                                                                | Once, then cached on the device                                                                                                                                                              |
 
 Requests carry a generic `Top2000-Android/<version>` user agent. Playlist files you import are
 read on the device and never uploaded.
@@ -79,8 +69,8 @@ The project has three modules:
   second, makes one request to Wikipedia, and caches responses in `seedtool/cache/`.
 - `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
 
-Debug builds have hidden debug options: tap *About* in Settings seven times to show them. They
-include *time travel*, which makes the app act as if it's a moment you pick (e.g. during the 2025
+Debug builds have hidden debug options: tap _About_ in Settings seven times to show them. They
+include _time travel_, which makes the app act as if it's a moment you pick (e.g. during the 2025
 broadcast) to test the live screen, notifications and widgets outside of December.
 
 ## License
@@ -89,8 +79,7 @@ broadcast) to test the live screen, notifications and widgets outside of Decembe
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), except the
 app icon, the full-screen icons and the TV banner, which were drawn for this app. Lyrics come
-from [LRCLIB](https://lrclib.net) and [Unison](https://unison.betterlyrics.org) (ODbL); the app
-credits the source with each song. Release years come from the Dutch Wikipedia page
-[Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
+from [LRCLIB](https://lrclib.net); the app credits the source with each song. Release years come
+from the Dutch Wikipedia page [Lijst van Radio 2-Top 2000's](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s)
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)); they are bundled with the app,
 which never contacts Wikipedia itself.

@@ -277,14 +277,9 @@
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
     <string name="lyrics_unsynced">Deze songtekst heeft geen timing.</string>
-    <string name="lyrics_listen_to_follow">Luister live om mee te lezen.</string>
-    <string name="lyrics_synced_stream">Gelijk met de stream. Tik op de regel die gezongen wordt om bij te stellen.</string>
-    <string name="lyrics_synced_tap">Gelijkgezet met je tik. Tik op een andere regel om bij te stellen.</string>
-    <string name="lyrics_tap_to_sync">Tik op de regel die gezongen wordt om mee te lezen, of wacht op het volgende nummer.</string>
     <string name="lyrics_reset_offset">Timing herstellen</string>
     <string name="lyrics_follow">Meelezen</string>
     <string name="lyrics_from">Songtekst van</string>
-    <string name="lyrics_by">door</string>
     <string name="song_released">Uitgebracht in %1$d</string>
     <string name="stats_decades">Decennia</string>
     <string name="stats_average_year">Gemiddeld jaar van uitgave %1$d</string>
