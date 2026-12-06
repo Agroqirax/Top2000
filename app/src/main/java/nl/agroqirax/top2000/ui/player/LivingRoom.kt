@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -154,6 +155,9 @@ private fun ImmersiveAndAwake() {
     }
 }
 
+/** Line height as a multiple of the font size, for living-room text (see LivingRoomUi.lineHeight). */
+private const val LINE_HEIGHT = 1.3f
+
 private enum class PlaylistRowKind { PLAYED, ON_AIR, NEXT }
 
 private class LivingRoomUi(
@@ -171,6 +175,12 @@ private class LivingRoomUi(
     val np get() = state.nowPlaying
 
     private fun d(v: Int): Dp = (v * s).dp
+
+    /**
+     * Line height for text of design size [size] sp. The theme's line heights are fixed, so a
+     * scaled-down font (a phone in landscape: about 0.57) would sit in lines far too tall for it.
+     */
+    private fun lineHeight(size: Int): TextUnit = (size * LINE_HEIGHT * s).sp
 
     @Composable
     fun Landscape() {
@@ -274,11 +284,12 @@ private class LivingRoomUi(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(d(16)),
             ) {
-                Text(row.position.toString(), fontSize = (24 * s).sp, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = Modifier.width(d(64)))
+                Text(row.position.toString(), fontSize = (24 * s).sp, lineHeight = lineHeight(24), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = Modifier.width(d(64)))
                 CoverImage(row.coverUrl, d(44), corner = d(10), modifier = Modifier.alpha(if (kind == PlaylistRowKind.PLAYED) 0.5f else 1f))
                 Text(
                     "${row.title} · ${row.artist}",
                     fontSize = (22 * s).sp,
+                    lineHeight = lineHeight(22),
                     fontWeight = if (kind == PlaylistRowKind.ON_AIR) FontWeight.ExtraBold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -288,6 +299,7 @@ private class LivingRoomUi(
                     Text(
                         TimeFormat.time(it),
                         fontSize = (18 * s).sp,
+                        lineHeight = lineHeight(18),
                         style = MaterialTheme.typography.bodyLarge.tabular(),
                         color = if (kind == PlaylistRowKind.NEXT) colors.onSurfaceVariant else content,
                     )
@@ -323,7 +335,7 @@ private class LivingRoomUi(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(12))) {
                 val row = np.row
                 val line = listOfNotNull(np.artist ?: nowLabel(np), row?.releaseYear?.toString()).joinToString(" · ")
-                Text(line, fontSize = (22 * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
             }
         }
@@ -365,15 +377,15 @@ private class LivingRoomUi(
         val next = np.upNext.take(3)
         if (next.isEmpty()) return
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
-            Text(stringResource(R.string.living_room_next).uppercase(), fontSize = (16 * s).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.living_room_next).uppercase(), fontSize = (16 * s).sp, lineHeight = lineHeight(16), fontWeight = FontWeight.ExtraBold, letterSpacing = (1 * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             next.forEach { row ->
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(d(20)), modifier = Modifier.weight(1f)) {
                     Row(Modifier.padding(horizontal = d(16), vertical = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(14))) {
                         CoverImage(row.coverUrl, d(44), corner = d(12))
                         Column(Modifier.weight(1f)) {
-                            Text("${row.position} · ${row.title}", fontSize = (18 * s).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${row.position} · ${row.title}", fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val time = row.plannedTime?.let { " · " + TimeFormat.time(it) }.orEmpty()
-                            Text(row.artist + time, fontSize = (15 * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.artist + time, fontSize = (15 * s).sp, lineHeight = lineHeight(15), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -390,6 +402,6 @@ private class LivingRoomUi(
                 delay(5_000)
             }
         }
-        Text(TimeFormat.time(t / 1000), fontSize = (26 * s).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = modifier)
+        Text(TimeFormat.time(t / 1000), fontSize = (26 * s).sp, lineHeight = lineHeight(26), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = modifier)
     }
 }
