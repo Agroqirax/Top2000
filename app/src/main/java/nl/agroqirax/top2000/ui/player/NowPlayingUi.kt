@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.player
 
+import androidx.compose.foundation.gestures.Orientation
+import nl.agroqirax.top2000.ui.components.onSwipe
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Column
@@ -113,7 +115,9 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
         shadowElevation = 6.dp,
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            // Swipe up opens the player, like tapping it.
+            .onSwipe(Orientation.Vertical) { if (it < 0) onOpen() },
     ) {
         Column {
             Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

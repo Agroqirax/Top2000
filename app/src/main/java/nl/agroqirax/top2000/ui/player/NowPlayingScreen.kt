@@ -7,7 +7,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,6 +71,8 @@ import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.EmptyState
+import nl.agroqirax.top2000.ui.components.onSwipe
+import nl.agroqirax.top2000.ui.components.pullDownToDismiss
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.tabular
 import nl.agroqirax.top2000.ui.list.LiveListContent
@@ -98,6 +103,9 @@ class PlayerActions(
  * Phones: the player with a card of tabs (List, Lyrics, About) at the bottom; picking a tab
  * shrinks the player to one row and the card takes the rest. Landscape and large screens: the
  * player on the left, the card (on List to start) on the right.
+ *
+ * Gestures: pull the player down to close it; swipe the card up to open it and down to close it
+ * again (phones); swipe sideways in the card to switch tabs.
  */
 @Composable
 fun NowPlayingScreen(
@@ -114,7 +122,7 @@ fun NowPlayingScreen(
     Top2000Theme(settings.copy(colorSource = ColorSource.SONG), seedOverride = seed) {
         var tab by rememberSaveable { mutableStateOf<PlayerTab?>(null) }
         BackHandler(onBack = onClose)
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().pullDownToDismiss(onClose)) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val wide = maxWidth > maxHeight || maxWidth >= 840.dp
                 Column(Modifier.fillMaxSize()) {
@@ -126,7 +134,7 @@ fun NowPlayingScreen(
                         }
                     } else {
                         if (tab != null) BackHandler { tab = null }
-                        PhoneTabs(tab, { tab = it }, state, now, video, actions, Modifier.weight(1f))
+                        PhoneTabs(tab, { tab = it }, state, now, video, actions, onClose, Modifier.weight(1f))
                     }
                 }
             }
@@ -148,6 +156,7 @@ private fun PhoneTabs(
     now: () -> Long,
     video: VisualRadioPlayer,
     actions: PlayerActions,
+    onClose: () -> Unit,
     modifier: Modifier,
 ) {
     val transition = updateTransition(tab != null, label = "playerTab")
@@ -177,7 +186,17 @@ private fun PhoneTabs(
                     CompactPlayer(state, now, video, actions, onExpand = { onTab(null) }, Modifier.padding(horizontal = 12.dp), videoSurface = compactHasVideo)
                 }
             },
-            { TabCard(shown, { onTab(if (it == tab) null else it) }, state.nowPlaying, actions, Modifier.padding(12.dp)) },
+            {
+                // The card takes vertical swipes itself: up opens it, down closes it, or the player when it's closed.
+                val swipe = Modifier.onSwipe(Orientation.Vertical) { direction ->
+                    when {
+                        direction < 0 && tab == null -> onTab(lastTab ?: PlayerTab.LIST)
+                        direction > 0 && tab != null -> onTab(null)
+                        direction > 0 -> onClose()
+                    }
+                }
+                TabCard(shown, { onTab(if (it == tab) null else it) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(swipe))
+            },
         ),
         modifier = modifier.fillMaxWidth(),
     ) { (fullM, compactM, cardM), constraints ->
@@ -501,13 +520,26 @@ private fun TabCard(selected: PlayerTab?, onSelect: (PlayerTab) -> Unit, np: Now
             if (selected != null) {
                 val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                 val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                val slide = with(LocalDensity.current) { 32.dp.roundToPx() }
                 AnimatedContent(
                     selected,
                     // No size animation: the card sizes itself, and a tab still loading (About draws
                     // nothing until its song is read) would shrink the content and slide it around.
-                    transitionSpec = { (fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec)).using(null) },
+                    // A short slide shows which way the tabs went (they can be swiped).
+                    transitionSpec = {
+                        val forward = (targetState?.ordinal ?: 0) > (initialState?.ordinal ?: 0)
+                        val dir = if (forward) 1 else -1
+                        (fadeIn(fadeInSpec) + slideInHorizontally { dir * slide }) togetherWith
+                            (fadeOut(fadeOutSpec) + slideOutHorizontally { -dir * slide }) using null
+                    },
                     label = "playerTabContent",
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        // Swipe left for the next tab, right for the previous one.
+                        .onSwipe(Orientation.Horizontal) { direction ->
+                            PlayerTab.entries.getOrNull(selected.ordinal - direction)?.let(onSelect)
+                        },
                 ) { content ->
                     Box(Modifier.fillMaxSize()) {
                         when (content) {

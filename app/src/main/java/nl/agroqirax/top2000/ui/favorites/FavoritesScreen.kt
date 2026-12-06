@@ -21,7 +21,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,8 +84,8 @@ class FavoritesViewModel(container: AppContainer) : ViewModel() {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoritesState())
 
-    fun toggleFavorite(row: TimelineRow) {
-        viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
+    fun setFavorite(row: TimelineRow, favorite: Boolean) {
+        viewModelScope.launch { favorites.setFavorite(row.trackId, favorite) }
     }
 }
 
@@ -81,8 +94,22 @@ fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit, onIm
     val context = LocalContext.current
     val vm: FavoritesViewModel = viewModel { FavoritesViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val removedText = stringResource(R.string.favorites_removed)
+    val undoText = stringResource(R.string.action_undo)
+    // Removing (swipe or heart) can be undone for a moment.
+    val remove: (TimelineRow) -> Unit = { row ->
+        vm.setFavorite(row, false)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(removedText.format(row.title), undoText, withDismissAction = false, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) vm.setFavorite(row, true)
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar, Modifier.aboveMiniPlayer()) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_favorites)) },
@@ -111,16 +138,46 @@ fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit, onIm
             if (state.inList.isNotEmpty() && year != null) {
                 stickyHeader(key = "in") { Header(stringResource(R.string.favorites_in_list, state.inList.size, year)) }
                 items(state.inList, key = { it.trackId }) { row ->
-                    TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }, modifier = Modifier.animateItem())
+                    SwipeToRemove(row, remove, Modifier.animateItem()) {
+                        TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { remove(row) })
+                    }
                 }
             }
             if (state.notInList.isNotEmpty() && year != null) {
                 stickyHeader(key = "out") { Header(stringResource(R.string.favorites_not_in_list, state.notInList.size, year)) }
                 items(state.notInList, key = { it.trackId }) { row ->
-                    TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }, showTime = false, modifier = Modifier.animateItem())
+                    SwipeToRemove(row, remove, Modifier.animateItem()) {
+                        TrackRow(row, onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { remove(row) }, showTime = false)
+                    }
                 }
             }
         }
+    }
+}
+
+/** A favourite that can be swiped away either way to remove it. */
+@Composable
+private fun SwipeToRemove(row: TimelineRow, onRemove: (TimelineRow) -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    // Not rememberSwipeToDismissBoxState: that one is saved, and the list restores it when the
+    // same song comes back (Undo), already dismissed, which removed it again straight away.
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember(row.trackId) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
+    SwipeToDismissBox(
+        state = state,
+        modifier = modifier,
+        onDismiss = { onRemove(row) },
+        backgroundContent = {
+            val start = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                contentAlignment = if (start) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Icon(painterResource(R.drawable.ic_favorite), stringResource(R.string.action_unfavorite), tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        },
+    ) {
+        // Opaque, so the background only shows where the row has moved away.
+        Surface(color = MaterialTheme.colorScheme.surface) { content() }
     }
 }
 

@@ -19,6 +19,7 @@
     <string name="action_choose_edition">Choose edition</string>
     <string name="action_favorite">Add to favourites</string>
     <string name="action_unfavorite">Remove from favourites</string>
+    <string name="action_undo">Undo</string>
     <string name="action_check_now">Check for a new list</string>
 
     <!-- Movement -->
@@ -97,6 +98,7 @@
     <string name="favorites_empty_title">No favourites yet</string>
     <string name="favorites_empty_body">Tap the heart next to a song. Favourites show up on the Live tab during the broadcast.</string>
     <string name="favorites_in_list">%1$d in the %2$d list</string>
+    <string name="favorites_removed">Removed “%1$s” from favourites</string>
     <string name="favorites_not_in_list">%1$d not in the %2$d list</string>
 
     <!-- Stats -->

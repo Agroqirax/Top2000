@@ -16,6 +16,7 @@
     <string name="action_choose_edition">Editie kiezen</string>
     <string name="action_favorite">Toevoegen aan favorieten</string>
     <string name="action_unfavorite">Verwijderen uit favorieten</string>
+    <string name="action_undo">Ongedaan maken</string>
     <string name="action_check_now">Zoeken naar nieuwe lijst</string>
 
     <string name="delta_new">NIEUW</string>
@@ -86,6 +87,7 @@
     <string name="favorites_empty_title">Nog geen favorieten</string>
     <string name="favorites_empty_body">Tik op het hartje naast een nummer. Tijdens de uitzending zie je je favorieten op het tabblad Live.</string>
     <string name="favorites_in_list">%1$d in de lijst van %2$d</string>
+    <string name="favorites_removed">“%1$s” verwijderd uit favorieten</string>
     <string name="favorites_not_in_list">%1$d niet in de lijst van %2$d</string>
 
     <string name="stats_compared_to">Vergeleken met %1$d</string>

@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.live
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import java.util.Locale
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.setValue
@@ -73,6 +76,21 @@ fun LiveScreen(
             )
         },
     ) { padding ->
+        val pull = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = state.syncing,
+            onRefresh = vm::refresh,
+            modifier = Modifier.fillMaxSize(),
+            state = pull,
+            indicator = {
+                // Below the top bar: the list scrolls behind it.
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pull,
+                    isRefreshing = state.syncing,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+                )
+            },
+        ) {
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -129,6 +147,7 @@ fun LiveScreen(
                 }
             }
             item { EditionStatusCard(state, vm::checkNow) }
+        }
         }
     }
 }

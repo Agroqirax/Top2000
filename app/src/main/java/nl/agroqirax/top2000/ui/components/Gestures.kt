@@ -1,0 +1,78 @@
+package nl.agroqirax.top2000.ui.components
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+
+/** How far a swipe has to go, or how fast it has to be flung, to count. */
+private val SWIPE_DISTANCE = 56.dp
+private val SWIPE_VELOCITY = 600.dp // per second
+
+/**
+ * A swipe along [orientation]: [onSwipe] gets +1 (down or right) or -1 (up or left) once a drag
+ * is released far or fast enough. Scrolling content inside wins: it takes the drag first.
+ */
+@Composable
+fun Modifier.onSwipe(orientation: Orientation, enabled: Boolean = true, onSwipe: (direction: Int) -> Unit): Modifier {
+    val density = LocalDensity.current
+    val distance = with(density) { SWIPE_DISTANCE.toPx() }
+    val fling = with(density) { SWIPE_VELOCITY.toPx() }
+    val callback by rememberUpdatedState(onSwipe)
+    // Not state: only read when the drag ends.
+    val total = remember { floatArrayOf(0f) }
+    val drag = rememberDraggableState { total[0] += it }
+    return draggable(
+        drag,
+        orientation,
+        enabled = enabled,
+        onDragStarted = { total[0] = 0f },
+        onDragStopped = { velocity ->
+            val moved = total[0]
+            val direction = when {
+                moved > distance || (velocity > fling && moved > 0) -> 1
+                moved < -distance || (velocity < -fling && moved < 0) -> -1
+                else -> 0
+            }
+            if (direction != 0) callback(direction)
+        },
+    )
+}
+
+/**
+ * Lets a full-screen sheet be pulled down with the finger and [onDismiss]ed when let go far or
+ * fast enough; otherwise it springs back. Pulling up does nothing.
+ */
+@Composable
+fun Modifier.pullDownToDismiss(onDismiss: () -> Unit): Modifier {
+    val density = LocalDensity.current
+    val distance = with(density) { DISMISS_DISTANCE.toPx() }
+    val fling = with(density) { SWIPE_VELOCITY.toPx() }
+    val dismiss by rememberUpdatedState(onDismiss)
+    var offset by remember { mutableFloatStateOf(0f) }
+    val drag = rememberDraggableState { offset = (offset + it).coerceAtLeast(0f) }
+    // The drag is measured outside the moving layer, so the sheet tracks the finger 1:1.
+    return draggable(
+        drag,
+        Orientation.Vertical,
+        onDragStopped = { velocity ->
+            if (offset > 0f && (offset > distance || velocity > fling)) {
+                dismiss()
+            } else {
+                animate(offset, 0f) { value, _ -> offset = value }
+            }
+        },
+    ).graphicsLayer { translationY = offset }
+}
+
+private val DISMISS_DISTANCE = 160.dp

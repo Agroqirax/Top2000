@@ -77,6 +77,12 @@ class LiveViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Pull to refresh: asks NPO what's on air now and checks for a new edition. */
+    fun refresh() {
+        container.nowPlaying.checkNow()
+        checkNow()
+    }
+
     fun toggleFavorite(row: TimelineRow) {
         viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
     }
