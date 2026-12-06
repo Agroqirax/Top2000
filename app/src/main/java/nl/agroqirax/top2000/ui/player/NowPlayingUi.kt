@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,7 +84,7 @@ internal fun PlayPauseButton(
     ) {
         AnimatedContent(playback, label = "playPause") { status ->
             when (status) {
-                PlaybackStatus.BUFFERING -> LoadingIndicator(Modifier.size((size * 0.6f).dp))
+                PlaybackStatus.BUFFERING -> LoadingIndicator(Modifier.size((size * 0.6f).dp), color = LocalContentColor.current)
                 PlaybackStatus.PLAYING -> AppIcon(R.drawable.ic_pause, stringResource(R.string.action_pause), Modifier.size((size * 0.45f).dp))
                 PlaybackStatus.STOPPED -> AppIcon(R.drawable.ic_play, stringResource(R.string.action_listen_live), Modifier.size((size * 0.45f).dp))
             }
