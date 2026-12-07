@@ -29,7 +29,39 @@ object SongPage {
         return SongPageDetails(
             youtubeId = text("youtubeId")?.takeIf(YOUTUBE_ID::matches),
             spotifyUrl = text("spotifyUrl")?.takeIf { it.startsWith("https://open.spotify.com/") },
-            summary = text("summary"),
+            summary = text("summary")?.let(::plainText)?.ifEmpty { null },
         )
     }
+
+    private val BREAK = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
+    private val BLOCK_END = Regex("""</(p|div|li|h[1-6])\s*>""", RegexOption.IGNORE_CASE)
+    // A letter after `<` so a plain "1 < 2" survives.
+    private val TAG = Regex("""</?[a-zA-Z][^>]*>""")
+    private val ENTITY = Regex("""&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
+    private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
+    private val SPACES = Regex("""[ \t\u00A0]+""")
+    private val BLANK_LINES = Regex("""\n\s*\n\s*""")
+
+    /**
+     * Some stories come as HTML (`<p>…</p>`): keep the paragraph breaks, drop the tags and
+     * decode entities. Plain text passes through unchanged, so it's safe to run twice.
+     */
+    fun plainText(story: String): String = story
+        .replace(BREAK, "\n")
+        .replace(BLOCK_END, "\n\n")
+        .replace(TAG, "")
+        .replace(ENTITY) { m ->
+            val e = m.groupValues[1]
+            when {
+                e.startsWith("#x", ignoreCase = true) -> e.drop(2).toIntOrNull(16)?.let(::codePoint)
+                e.startsWith("#") -> e.drop(1).toIntOrNull()?.let(::codePoint)
+                else -> NAMED[e.lowercase()]
+            } ?: m.value
+        }
+        .replace(SPACES, " ")
+        .lines().joinToString("\n") { it.trim() }
+        .replace(BLANK_LINES, "\n\n")
+        .trim()
+
+    private fun codePoint(cp: Int) = runCatching { String(Character.toChars(cp)) }.getOrNull()
 }

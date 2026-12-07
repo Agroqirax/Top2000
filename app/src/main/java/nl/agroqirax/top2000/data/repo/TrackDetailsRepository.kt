@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
 import nl.agroqirax.top2000.core.npo.SongPage
 import nl.agroqirax.top2000.data.AppClock
 import nl.agroqirax.top2000.data.db.AppDatabase
@@ -24,7 +25,11 @@ class TrackDetailsRepository(
 ) {
     private val mutex = Mutex()
 
-    fun observe(trackId: String) = db.tracks().observeDetails(trackId)
+    // Rows cached before stories were cleaned can still hold HTML; clean them here rather
+    // than asking NPO again.
+    fun observe(trackId: String) = db.tracks().observeDetails(trackId).map { d ->
+        d?.copy(summary = d.summary?.let(SongPage::plainText)?.ifEmpty { null })
+    }
 
     suspend fun refreshIfStale(trackId: String) = mutex.withLock {
         val now = clock.realNow()

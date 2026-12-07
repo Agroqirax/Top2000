@@ -22,4 +22,14 @@ class SongPageTest {
         assertNull(SongPage.parse("<html><body>Er ging iets mis</body></html>"))
         assertNull(SongPage.parse("""<script id="__NEXT_DATA__" type="application/json">{"props":{}}</script>"""))
     }
+
+    @Test
+    fun storyHtmlBecomesPlainText() {
+        assertEquals(
+            "Eerste alinea & meer.\n\nTweede \"alinea\"\nnieuwe regel.",
+            SongPage.plainText("<p>Eerste <b>alinea</b> &amp; meer.</p>\n<p>Tweede &quot;alinea&#34;<br/>nieuwe regel.</p>"),
+        )
+        val plain = "Queen is in 1975 bezig.\n\n1 < 2 en 3 > 2."
+        assertEquals(plain, SongPage.plainText(plain))
+    }
 }
