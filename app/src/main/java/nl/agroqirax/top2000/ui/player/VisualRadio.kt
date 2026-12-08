@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
@@ -66,6 +67,10 @@ import nl.agroqirax.top2000.playback.LiveJoin
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
  * Fetched only when someone taps Watch, and never played in the background: closing the player or
  * leaving the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
+ *
+ * Switching between the two doesn't drop the sound: the video starts muted, without the audio focus,
+ * and only takes the sound over (pausing the audio stream) once it plays; switching back, the
+ * video's sound carries on out of sight until the audio stream plays (see [switchToAudio]).
  *
  * NPO offers 480p to 1080p. The player picks the smallest that still fills the frame on screen
  * (so a phone gets 720p, a TV 1080p), then steps down if the connection can't keep up; the
@@ -96,6 +101,13 @@ class VisualRadioPlayer(
         private set
 
     private var job: Job? = null
+
+    /** The video has the sound and the audio focus, rather than playing muted until it's ready. */
+    private var hasSound = false
+
+    /** A video being switched away from, still heard until the audio stream plays. */
+    private var leaving: ExoPlayer? = null
+    private var leavingJob: Job? = null
     private var offsetJob: Job? = null
     private var join: LiveJoin? = null
     private var tracks: DefaultTrackSelector? = null
@@ -129,6 +141,7 @@ class VisualRadioPlayer(
             container.nowPlaying.videoPlaying.value = isPlaying
             val p = player
             if (isPlaying && p != null) {
+                if (!hasSound) takeSound(p)
                 // Playing again by itself: a call ended, or a stall cleared.
                 join?.takeIf { it.stale }?.rejoin()
                 // For the debug screen: where the video really is.
@@ -171,6 +184,7 @@ class VisualRadioPlayer(
         if (status == Status.PAUSED) return resume()
         if (active) return
         status = Status.LOADING
+        hasSound = false
         job = scope.launch {
             val url = runCatching { container.liveStreams.videoUrl() }.getOrNull()
             if (url == null) {
@@ -195,6 +209,8 @@ class VisualRadioPlayer(
 
     fun pause() {
         if (!active) return
+        // Still muted: what's heard is the audio stream, so that pauses too.
+        if (!hasSound && container.nowPlaying.playback.value != PlaybackStatus.STOPPED) container.player.stop()
         player?.pause()
         markPaused()
     }
@@ -215,6 +231,66 @@ class VisualRadioPlayer(
         status = Status.OFF
         // The next time starts from the frame it's shown in then.
         viewport = null
+    }
+
+    /**
+     * Closes the video and, if it was playing, switches to the audio stream with [playAudio]. The
+     * video's sound carries on, out of sight, until the audio stream plays (at most
+     * [HANDOVER_TIMEOUT_MS]), so there's no silence while that connects. Both play the same moment
+     * of the broadcast (see [LiveJoin]), so the sound carries on where it was.
+     */
+    fun switchToAudio(playAudio: () -> Unit) {
+        val p = player
+        if (!active) return stop()
+        if (p == null || !hasSound) {
+            // Not heard yet: the audio stream still plays (or never did).
+            stop()
+            playAudio()
+            return
+        }
+        finishLeaving()
+        p.removeListener(listener)
+        // Not paused when the audio stream takes the audio focus.
+        p.setAudioAttributes(attributes, false)
+        leaving = p
+        // Off the screen, but not released: release() leaves it alone once it's no longer [player].
+        player = null
+        container.nowPlaying.playerOffsetMs.value = null
+        stop()
+        leavingJob = scope.launch {
+            try {
+                withTimeoutOrNull(HANDOVER_TIMEOUT_MS) {
+                    container.nowPlaying.playback.first { it == PlaybackStatus.PLAYING }
+                }
+            } finally {
+                finishLeaving()
+            }
+        }
+        playAudio()
+    }
+
+    /** Stops everything, also a video still heard after [switchToAudio]. */
+    fun close() {
+        stop()
+        finishLeaving()
+    }
+
+    /** Unmutes the video and takes the audio focus, which pauses the audio stream. */
+    private fun takeSound(p: ExoPlayer) {
+        hasSound = true
+        // Switched back to the video before the audio stream took over: this has the sound now.
+        finishLeaving()
+        p.volume = 1f
+        p.setAudioAttributes(attributes, true)
+    }
+
+    private fun finishLeaving() {
+        val p = leaving ?: return
+        leaving = null
+        leavingJob?.cancel()
+        leavingJob = null
+        p.release()
+        container.nowPlaying.videoPlaying.value = player?.isPlaying == true
     }
 
     /**
@@ -271,13 +347,12 @@ class VisualRadioPlayer(
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setTrackSelector(selector)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                true,
-            )
+            // Muted and without the audio focus until it plays: see takeSound().
+            .setAudioAttributes(attributes, false)
             .setHandleAudioBecomingNoisy(true)
             .build()
             .also {
+                it.volume = 0f
                 it.addListener(listener)
                 join = LiveJoin(it)
             }
@@ -285,6 +360,12 @@ class VisualRadioPlayer(
 
     private companion object {
         const val OFFSET_INTERVAL_MS = 5_000L
+
+        /** How long the video's sound waits for the audio stream to play, at most. */
+        const val HANDOVER_TIMEOUT_MS = 15_000L
+
+        val attributes: AudioAttributes =
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
     }
 }
 
@@ -292,14 +373,15 @@ class VisualRadioPlayer(
 class VisualRadioViewModel(context: Context, container: AppContainer) : ViewModel() {
     val video = VisualRadioPlayer(context, container, viewModelScope)
 
-    override fun onCleared() = video.stop()
+    override fun onCleared() = video.close()
 }
 
 /**
  * The visual radio player, kept across rotations. When the app is left (paused) or this leaves
  * the screen for good while it plays, [onHandOver] runs first (to switch to the audio stream:
- * that can only reliably start while the app is still on screen), then the video stops. A
- * rotation doesn't count as leaving: the video just carries on.
+ * that can only reliably start while the app is still on screen), then the video closes, its sound
+ * carrying on until the audio stream plays. A rotation doesn't count as leaving: the video just
+ * carries on.
  */
 @Composable
 fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
@@ -309,8 +391,7 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
     val handOver by rememberUpdatedState(onHandOver)
     fun leave() {
         if (activity?.isChangingConfigurations == true) return
-        if (video.active) handOver()
-        video.stop()
+        video.switchToAudio { handOver() }
     }
     DisposableEffect(video) { onDispose { leave() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (video.on) leave() }

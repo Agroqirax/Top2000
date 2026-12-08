@@ -345,13 +345,7 @@ private fun TopBar(np: NowPlaying, video: VisualRadioPlayer, actions: PlayerActi
  * paused.
  */
 internal fun switchVisualRadio(video: VisualRadioPlayer, actions: PlayerActions) {
-    if (video.on) {
-        val playing = video.active
-        video.stop()
-        if (playing) actions.playAudio()
-    } else {
-        video.start()
-    }
+    if (video.on) video.switchToAudio(actions.playAudio) else video.start()
 }
 
 @Composable

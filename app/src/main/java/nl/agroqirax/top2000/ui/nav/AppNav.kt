@@ -168,10 +168,7 @@ fun AppNav(
     val video = rememberVisualRadio(onHandOver = playerVm::play)
     LaunchedEffect(playerView) {
         // Closing the player switches the visual radio back to the audio stream (if it played).
-        if (playerView == PlayerView.CLOSED && video.on) {
-            if (video.active) playerVm.play()
-            video.stop()
-        }
+        if (playerView == PlayerView.CLOSED && video.on) video.switchToAudio(playerVm::play)
     }
     /** Edition the Stats tab should show once (from a stijgers-en-dalers link). */
     var statsYear by rememberSaveable { mutableStateOf<Int?>(null) }
