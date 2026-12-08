@@ -152,14 +152,22 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
         listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) autoScroll = false }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The current line sits a third of the way down, with what's coming below it.
-        val third = with(LocalDensity.current) { (maxHeight / 3).roundToPx() }
-        LaunchedEffect(current, autoScroll) {
-            if (autoScroll && current >= 0) listState.animateScrollToItem(current, scrollOffset = -third)
+        // The current line sits a third of the way down, with what's coming below it. Scrolling to
+        // an item puts it just below the top padding, so the offset makes up the rest of the third.
+        // Below the lines there's room for the last ones to come up that far too.
+        val topPadding = if (livingRoom) maxHeight / 3 else 48.dp
+        val bottomPadding = maxHeight * 2 / 3
+        val toThird = with(LocalDensity.current) { (maxHeight / 3 - topPadding).roundToPx() }
+        LaunchedEffect(current, autoScroll, toThird) {
+            if (autoScroll && current >= 0) listState.animateScrollToItem(current, scrollOffset = -toThird)
         }
         LazyColumn(
             state = listState,
-            contentPadding = if (livingRoom) PaddingValues(vertical = maxHeight / 3) else PaddingValues(horizontal = 24.dp, vertical = 48.dp),
+            contentPadding = if (livingRoom) {
+                PaddingValues(top = topPadding, bottom = bottomPadding)
+            } else {
+                PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding)
+            },
             verticalArrangement = Arrangement.spacedBy(if (livingRoom) 10.dp else 14.dp),
             userScrollEnabled = !livingRoom,
             modifier = Modifier.fillMaxSize(),
