@@ -3,7 +3,6 @@ package nl.agroqirax.top2000.ui.nav
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -161,8 +160,10 @@ fun AppNav(
     val playerVm: PlayerViewModel = viewModel { PlayerViewModel(context.container) }
     val player by playerVm.state.collectAsStateWithLifecycle()
     val tv = isTv()
-    // On a TV the app opens in living-room mode: the rest of the app isn't made for a remote yet.
+    // On a TV the app opens in living-room mode, which is its player there too: Back from it goes
+    // to the rest of the app, and Back from there leaves (as from any TV app's start screen).
     var playerView by rememberSaveable { mutableStateOf(if (tv) PlayerView.LIVING_ROOM else PlayerView.CLOSED) }
+    val fullPlayer = if (tv) PlayerView.LIVING_ROOM else PlayerView.PLAYER
     // Shared by the player and living-room mode, so switching between them keeps the video.
     val video = rememberVisualRadio(onHandOver = playerVm::play)
     LaunchedEffect(playerView) {
@@ -172,14 +173,13 @@ fun AppNav(
             video.stop()
         }
     }
-    val activity = LocalActivity.current
     /** Edition the Stats tab should show once (from a stijgers-en-dalers link). */
     var statsYear by rememberSaveable { mutableStateOf<Int?>(null) }
     NotificationPermissionPrompt()
     LaunchedEffect(launchRequest, ready) {
         if (launchRequest == LaunchRequest.Player) {
-            // Needs no data, so it doesn't wait for [ready]. A TV stays in living-room mode.
-            if (!tv) playerView = PlayerView.PLAYER
+            // Needs no data, so it doesn't wait for [ready].
+            playerView = fullPlayer
             onLaunchHandled()
             return@LaunchedEffect
         }
@@ -263,10 +263,12 @@ fun AppNav(
         },
     )
 
-    Box(Modifier.fillMaxSize()) {
+    val appBackground = if (wide) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background
+    Box(Modifier.fillMaxSize().background(appBackground)) {
     NavigationSuiteScaffold(
-        modifier = Modifier.blockFocusWhen(playerView != PlayerView.CLOSED),
-        containerColor = if (wide) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
+        modifier = Modifier
+            .blockFocusWhen(playerView != PlayerView.CLOSED),
+        containerColor = appBackground,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
             wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = Color.Transparent),
             navigationRailContainerColor = Color.Transparent,
@@ -409,7 +411,7 @@ fun AppNav(
                 state = player,
                 now = playerVm::now,
                 onToggle = playerVm::toggle,
-                onOpen = { playerView = PlayerView.PLAYER },
+                onOpen = { playerView = fullPlayer },
                 modifier = Modifier
                     .then(if (wide) Modifier.width(directive.defaultPanePreferredWidth.coerceAtLeast(320.dp)) else Modifier.fillMaxWidth())
                     .onSizeChanged { overlay = with(density) { it.height.toDp() } },
@@ -438,9 +440,7 @@ fun AppNav(
             now = playerVm::now,
             video = video,
             actions = actions,
-            // On a TV, Back leaves the app (as from any TV app's start screen).
-            onExit = { if (tv) activity?.finish() else playerView = PlayerView.PLAYER },
-            showExit = !tv,
+            onExit = { playerView = if (tv) PlayerView.CLOSED else PlayerView.PLAYER },
         )
     }
     }

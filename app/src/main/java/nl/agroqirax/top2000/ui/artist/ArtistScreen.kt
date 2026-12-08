@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.artist
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
+
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -69,10 +72,12 @@ fun ArtistScreen(
             )
         },
     ) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
         ) {
             item { Header(state) }
             if (state.all.isNotEmpty()) {

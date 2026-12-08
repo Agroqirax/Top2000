@@ -45,6 +45,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import nl.agroqirax.top2000.ui.components.isTv
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +86,8 @@ class VisualRadioPlayer(
     private val scope: CoroutineScope,
 ) {
     enum class Status { OFF, LOADING, PLAYING, PAUSED, FAILED }
+
+    private val tv = context.isTv()
 
     var status by mutableStateOf(Status.OFF)
         private set
@@ -219,9 +222,13 @@ class VisualRadioPlayer(
      * the video plays: a quality change makes the player drop what it buffered (a stutter and a
      * moment of silence), and the frame shrinks and grows again whenever the player's tabs open
      * and close (the compact player's frame is small).
+     *
+     * Not on a TV: there a frame of a few hundred pixels is still large on the wall (and the TV
+     * scales the box's picture up further), and data is rarely metered. The selector keeps to its
+     * default, the screen's size, as the connection allows.
      */
     fun setViewport(width: Int, height: Int) {
-        if (width <= 0 || height <= 0) return
+        if (width <= 0 || height <= 0 || tv) return
         val grown = viewport?.let { (w, h) -> maxOf(w, width) to maxOf(h, height) } ?: (width to height)
         if (viewport == grown) return
         viewport = grown

@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.votes
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,12 +73,14 @@ fun VoteListScreen(link: DeepLink.Votes, onOpenSong: (String) -> Unit, onBack: (
             )
         },
     ) { padding ->
+        val list = rememberLazyListState()
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
             state.failed -> Failed(onRetry = vm::retry, onOpenInBrowser = { context.openInBrowser(link.url) })
             else -> LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().dpadScroll(list),
             ) {
                 item { Header(state, onAddAll = { vm.addAll() }) }
                 if (state.listOut) {

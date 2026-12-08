@@ -3,10 +3,13 @@ package nl.agroqirax.top2000.ui.song
 import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
-import android.content.ActivityNotFoundException
+import nl.agroqirax.top2000.startOrSay
 import androidx.compose.animation.animateContentSize
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
+import nl.agroqirax.top2000.ui.components.tvScrollThrough
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -115,10 +118,12 @@ fun SongScreen(
             },
         ) { padding ->
             val track = state.track ?: return@Scaffold
+            val list = rememberLazyListState()
             LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().dpadScroll(list),
             ) {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -169,7 +174,9 @@ internal fun LazyListScope.songBody(state: SongState) {
     state.details?.summary?.let { summary -> item { SummaryCard(summary) } }
     if (state.history.isNotEmpty()) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
@@ -214,10 +221,12 @@ fun SongAbout(trackId: String, modifier: Modifier = Modifier) {
     val vm: SongViewModel = viewModel(viewModelStoreOwner = owner) { SongViewModel(context.container, trackId) }
     val state by vm.state.collectAsStateWithLifecycle()
     if (state.track == null) return
+    val list = rememberLazyListState()
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().dpadScroll(list),
     ) {
         songBody(state)
     }
@@ -227,7 +236,9 @@ fun SongAbout(trackId: String, modifier: Modifier = Modifier) {
 private fun ThisEditionCard(state: SongState) {
     val year = state.latestYear ?: return
     val latest = state.latest
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
         Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.song_in_edition, year), style = MaterialTheme.typography.labelLarge)
@@ -286,13 +297,7 @@ private class ListenService(val name: String, @DrawableRes val icon: Int, val ti
 private fun ListenButtons(artist: String, title: String, details: TrackDetailsEntity?) {
     val context = LocalContext.current
     val query = Uri.encode("$artist $title")
-    fun open(url: String) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // No browser at all; nothing sensible to fall back to.
-        }
-    }
+    fun open(url: String) = context.startOrSay(Intent(Intent.ACTION_VIEW, url.toUri()))
     val youtubeId = details?.youtubeId
     val services = listOf(
         ListenService("YouTube Music", R.drawable.ic_logo_youtube_music, YOUTUBE_RED, youtubeId?.let { "https://music.youtube.com/watch?v=$it" }, "https://music.youtube.com/search?q=$query"),
@@ -346,6 +351,9 @@ private fun SummaryCard(summary: String) {
     Card(
         onClick = { expanded = !expanded },
         enabled = expanded || truncated,
+        // On a TV: the remote stops on it even when there's nothing more to read, and scrolls
+        // through it when it's open and taller than the screen.
+        modifier = Modifier.tvScrollThrough(),
         // Not tappable when it all fits, but it shouldn't look disabled.
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,

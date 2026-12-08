@@ -21,6 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.ui.components.isTv
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -78,8 +86,9 @@ import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
  * Living-room mode: the song on air big enough to read from the couch, on a tablet or a TV.
  * Always dark, coloured after the cover; keeps the screen on and hides the system bars.
  *
- * Works with a remote: the controls are the only things that take focus, play has it to start,
- * and the media keys play and pause. [onExit] is Back (and, without a TV, the exit control).
+ * Works with a remote: the controls (on a TV also the lyrics' timing buttons) are the only things
+ * that take focus, play has it to start, and the media keys play and pause. [onExit] is Back and the exit control: on a TV that goes to
+ * the rest of the app.
  */
 @Composable
 fun LivingRoom(
@@ -89,8 +98,6 @@ fun LivingRoom(
     video: VisualRadioPlayer,
     actions: PlayerActions,
     onExit: () -> Unit,
-    /** A TV leaves living-room mode with Back only; elsewhere there's an exit control too. */
-    showExit: Boolean,
 ) {
     val np = state.nowPlaying
     val settings = LocalAppSettings.current
@@ -101,6 +108,19 @@ fun LivingRoom(
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
     var lyricsOn by rememberSaveable { mutableStateOf(true) }
     val togglePlay = { if (video.on) video.toggle() else actions.toggle() }
+
+    // On a TV the lyrics' timing is set with buttons (elsewhere by tapping the line being sung).
+    val context = LocalContext.current
+    val lyrics: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
+    val lyricsState by lyrics.state.collectAsStateWithLifecycle()
+    val canTime = isTv() && lyricsOn && lyricsState.lyrics?.synced == true && lyricsState.anchorMillis != null
+    var timingOpen by rememberSaveable { mutableStateOf(false) }
+    val closeTiming = {
+        timingOpen = false
+        runCatching { playFocus.requestFocus() }
+    }
+    LaunchedEffect(canTime) { if (!canTime && timingOpen) closeTiming() }
+    BackHandler(enabled = timingOpen) { closeTiming() }
 
     Top2000Theme(settings.copy(colorSource = ColorSource.SONG, themeMode = ThemeMode.DARK), seedOverride = seed) {
         Surface(
@@ -128,7 +148,12 @@ fun LivingRoom(
                     actions = actions,
                     lyricsOn = lyricsOn,
                     onLyrics = { lyricsOn = !lyricsOn },
-                    onExit = onExit.takeIf { showExit },
+                    timing = if (canTime) {
+                        LyricsTiming(timingOpen, lyricsState, lyrics, onToggle = { if (timingOpen) closeTiming() else timingOpen = true })
+                    } else {
+                        null
+                    },
+                    onExit = onExit,
                     playFocus = playFocus,
                     s = scale.coerceIn(0.5f, 1.6f),
                     now = now,
@@ -161,12 +186,20 @@ private const val LINE_HEIGHT = 1.3f
 
 private enum class PlaylistRowKind { PLAYED, ON_AIR, NEXT }
 
+/** Setting the lyrics' timing with the remote: [open] shows the buttons under the lyrics. */
+private class LyricsTiming(val open: Boolean, val state: LyricsUiState, val vm: LyricsViewModel, val onToggle: () -> Unit)
+
+/** How far one press of Earlier or Later moves the lyrics. */
+private const val TIMING_STEP_MS = 250L
+
 private class LivingRoomUi(
     val state: PlayerState,
     val video: VisualRadioPlayer,
     val actions: PlayerActions,
     val lyricsOn: Boolean,
     val onLyrics: () -> Unit,
+    /** Null when the lyrics' timing can't be set here (see [LyricsTiming]). */
+    val timing: LyricsTiming?,
     val onExit: (() -> Unit)?,
     val playFocus: FocusRequester,
     /** Scale from the design size. */
@@ -241,7 +274,10 @@ private class LivingRoomUi(
     private fun Side(modifier: Modifier) {
         val newYear by rememberNewYearStage()
         if (lyricsOn || newYear != null) {
-            LyricsContent(modifier, livingRoom = true)
+            Column(modifier) {
+                LyricsContent(Modifier.weight(1f).fillMaxWidth(), livingRoom = true)
+                if (timing?.open == true && newYear == null) TimingBar(timing)
+            }
         } else {
             Playlist(modifier)
         }
@@ -351,6 +387,7 @@ private class LivingRoomUi(
             }
             PlayButton(state.playback, video, actions, (80 * s).toInt().coerceAtLeast(56), remote = true, focusRequester = playFocus)
             Toggle(R.drawable.ic_music_note, stringResource(R.string.lyrics_title), lyricsOn, onLyrics)
+            timing?.let { Toggle(R.drawable.ic_timer, stringResource(R.string.lyrics_timing), it.open, it.onToggle) }
             onExit?.let { exit -> Toggle(R.drawable.ic_fullscreen_exit, stringResource(R.string.living_room_exit), false, exit) }
         }
     }
@@ -364,6 +401,35 @@ private class LivingRoomUi(
             modifier = Modifier.remoteFocusRing(CircleShape).size(size),
         ) {
             AppIcon(icon, label, Modifier.size(size * 0.45f))
+        }
+    }
+
+    /** Earlier and Later move the lyrics a quarter second; the offset learned so far and its reset. */
+    @Composable
+    private fun TimingBar(timing: LyricsTiming) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        val offset = timing.state.offsetMs.takeIf { timing.state.sync == LyricsSync.NPO }
+        Row(Modifier.padding(top = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
+            TimingButton(stringResource(R.string.lyrics_earlier), Modifier.focusRequester(first)) { timing.vm.nudge(TIMING_STEP_MS) }
+            TimingButton(stringResource(R.string.lyrics_later)) { timing.vm.nudge(-TIMING_STEP_MS) }
+            if (offset != null) {
+                Text(
+                    String.format(LocalLocale.current.platformLocale, "%+.2f s", offset / 1000.0),
+                    fontSize = (20 * s).sp,
+                    lineHeight = lineHeight(20),
+                    style = MaterialTheme.typography.bodyLarge.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (offset != 0L) TimingButton(stringResource(R.string.lyrics_reset_offset)) { timing.vm.resetOffset() }
+            }
+        }
+    }
+
+    @Composable
+    private fun TimingButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        FilledTonalButton(onClick, modifier.remoteFocusRing(CircleShape)) {
+            Text(label, fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold)
         }
     }
 

@@ -303,11 +303,15 @@
     <string name="visual_radio_watch">Watch live</string>
     <string name="visual_radio_audio_only">Audio only</string>
     <string name="visual_radio_unavailable">Visual radio isn\'t available right now.</string>
+    <string name="no_app_to_open">No app on this device can open this.</string>
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_failed">Couldn\'t load lyrics. Check your connection.</string>
     <string name="lyrics_unsynced">These lyrics have no timing.</string>
     <string name="lyrics_reset_offset">Reset timing</string>
+    <string name="lyrics_timing">Lyrics timing</string>
+    <string name="lyrics_earlier">Earlier</string>
+    <string name="lyrics_later">Later</string>
     <string name="lyrics_follow">Follow along</string>
     <string name="lyrics_from">Lyrics from</string>
     <string name="song_released">Released in %1$d</string>

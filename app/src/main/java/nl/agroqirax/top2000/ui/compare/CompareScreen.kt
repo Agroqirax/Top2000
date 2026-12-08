@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.compare
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
+
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,10 +83,12 @@ fun CompareScreen(initial: List<String>, onOpenSong: (String) -> Unit, onBack: (
             )
         },
     ) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
         ) {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -118,7 +123,9 @@ fun CompareScreen(initial: List<String>, onOpenSong: (String) -> Unit, onBack: (
                 return@LazyColumn
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(8.dp))
@@ -153,6 +160,7 @@ private fun Dot(color: Color, size: Int = 12) {
 private fun CompareTable(state: CompareState, palette: List<Color>) {
     val numberStyle = MaterialTheme.typography.bodyLarge.tabular()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // On a TV the remote stops on it and scrolls through it a screen at a time.
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.compare_year), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.width(64.dp))

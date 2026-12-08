@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.favorites
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.layout.Box
@@ -133,7 +135,12 @@ fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit, onIm
             }
             return@Scaffold
         }
-        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)), modifier = Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
+        LazyColumn(
+            state = list,
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
+        ) {
             val year = state.year
             if (state.inList.isNotEmpty() && year != null) {
                 stickyHeader(key = "in") { Header(stringResource(R.string.favorites_in_list, state.inList.size, year)) }

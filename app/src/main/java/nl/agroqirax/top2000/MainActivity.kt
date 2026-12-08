@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import nl.agroqirax.top2000.ui.newyear.NewYearFireworks
+import nl.agroqirax.top2000.ui.components.RemoteFocusTheme
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -44,13 +45,15 @@ class MainActivity : ComponentActivity() {
                 val seed = if (s.colorSource == ColorSource.SONG) rememberCoverSeed(cover) else null
                 CompositionLocalProvider(LocalSongSeed provides seed) {
                     Top2000Theme(s) {
-                        Box(Modifier.fillMaxSize()) {
-                            AppNav(
-                                request,
-                                onLaunchHandled = { launchRequest.value = null },
-                                onLinkNotInApp = { handBack(it.url, it.startedApp) },
-                            )
-                            NewYearFireworks()
+                        RemoteFocusTheme {
+                            Box(Modifier.fillMaxSize()) {
+                                AppNav(
+                                    request,
+                                    onLaunchHandled = { launchRequest.value = null },
+                                    onLinkNotInApp = { handBack(it.url, it.startedApp) },
+                                )
+                                NewYearFireworks()
+                            }
                         }
                     }
                 }

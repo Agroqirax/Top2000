@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -254,12 +255,32 @@ private fun TimelineList(
         var header = 0
         IntArray(items.size) { i -> if (items[i] is ListItem.Header) header = i; header }
     }
+    val target = { i: Int -> if (byHour) sections[i] else i }
+    // The remote: holding Up or Down jumps (see remoteFastScroll), then lands on a row by its index.
+    val fast = remember { RemoteFastScroll() }
+    val rowFocus = remember { HashMap<Int, FocusRequester>() }
     Box(modifier.fillMaxSize()) {
-        LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
-            for (item in items) {
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            modifier = Modifier.fillMaxSize().remoteFastScroll(
+                listState,
+                items.size,
+                target,
+                fast,
+                onJump = onScrub,
+                focusRow = { i -> rowFocus[i]?.let { runCatching { it.requestFocus() }.isSuccess } == true },
+            ),
+        ) {
+            items.forEachIndexed { index, item ->
                 when (item) {
                     is ListItem.Header -> stickyHeader(key = item.key) { SectionHeader(item.title) }
                     is ListItem.Song -> item(key = item.key) {
+                        val focus = remember { FocusRequester() }
+                        DisposableEffect(index, focus) {
+                            rowFocus[index] = focus
+                            onDispose { if (rowFocus[index] === focus) rowFocus.remove(index) }
+                        }
                         val row = item.row
                         val live = state.livePosition
                         val played = live != null && state.broadcastOrder && row.position > live
@@ -270,7 +291,7 @@ private fun TimelineList(
                             showTime = state.hasSchedule,
                             played = played,
                             highlighted = row.position == live,
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem().focusRequester(focus),
                         )
                     }
                 }
@@ -287,9 +308,10 @@ private fun TimelineList(
                     (i until items.size).firstNotNullOfOrNull { items[it] as? ListItem.Song }?.let { "#${it.row.position}" }.orEmpty()
                 }
             },
-            target = { i -> if (byHour) sections[i] else i },
+            target = target,
             onScrub = onScrub,
             modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
+            remote = fast,
         )
     }
 }

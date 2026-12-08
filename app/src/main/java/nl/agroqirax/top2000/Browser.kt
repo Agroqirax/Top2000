@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.core.net.toUri
 
 /**
@@ -25,5 +26,17 @@ fun Context.openInBrowser(url: String) {
             .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
             .addFlags(newTask)
         runCatching { startActivity(others) }
+    }
+}
+
+/**
+ * Starts [intent], or says no app can open it: a TV in particular may lack a browser, a file
+ * picker or some of the system's settings pages.
+ */
+fun Context.startOrSay(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.no_app_to_open, Toast.LENGTH_SHORT).show()
     }
 }

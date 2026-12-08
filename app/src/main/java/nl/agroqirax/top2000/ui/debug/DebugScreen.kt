@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.debug
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -64,10 +66,12 @@ fun DebugScreen(onBack: () -> Unit) {
             )
         },
     ) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,7 +91,9 @@ fun DebugScreen(onBack: () -> Unit) {
                 }
             }
             items(sections, key = { it.title }) { section ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) {
                     SelectionContainer {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(section.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

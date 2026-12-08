@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -131,6 +135,23 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
             viewModelScope.launch { settings.setLyricsOffset(learned) }
         } else {
             tapped.value = Tap(TextNormalizer.nameKey(s.artist.orEmpty(), title), nowMillis - lineStartMs - TAP_REACTION_MS)
+        }
+    }
+
+    private val nudging = Mutex()
+
+    /**
+     * Shows the lyrics [deltaMs] further on (sooner; back when negative): for a remote, which
+     * can't tap the line being sung. With NPO's start it changes the learned offset.
+     */
+    fun nudge(deltaMs: Long) = viewModelScope.launch {
+        nudging.withLock {
+            when (state.value.sync) {
+                // Read from the setting itself: presses in a row come quicker than the state.
+                LyricsSync.NPO -> settings.setLyricsOffset(settings.lyricsOffset.first() + deltaMs)
+                LyricsSync.TAPPED -> tapped.update { it?.copy(anchorMillis = it.anchorMillis - deltaMs) }
+                LyricsSync.NONE -> Unit
+            }
         }
     }
 

@@ -4,6 +4,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
+import nl.agroqirax.top2000.ui.components.isTv
+import nl.agroqirax.top2000.startOrSay
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import android.content.pm.verify.domain.DomainVerificationManager
@@ -158,11 +161,13 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
             )
         },
     ) { padding ->
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .padding(top = padding.calculateTopPadding())
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .dpadScroll(scroll)
+                .verticalScroll(scroll)
                 .padding(bottom = padding.bottomWithOverlay(16.dp)),
         ) {
             SectionTitle(stringResource(R.string.settings_appearance))
@@ -205,7 +210,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ListItem(
                     onClick = {
-                        context.startActivity(
+                        context.startOrSay(
                             Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri()),
                         )
                     },
@@ -265,7 +270,8 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 },
                 leadingContent = { AppIcon(R.drawable.ic_refresh, null) },
             ) { Text(stringResource(R.string.action_check_now)) }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LinkSettings()
+            // Links open in a browser, which a TV rarely has.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isTv()) LinkSettings()
             if (state.editions.isNotEmpty()) {
                 ListItem(
                     supportingContent = { Text("${state.editions.min()}–${state.editions.max()}") },
@@ -369,7 +375,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     if (!canPost) {
         ListItem(
             onClick = {
-                context.startActivity(
+                context.startOrSay(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                 )
             },
@@ -380,7 +386,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         ListItem(
             onClick = {
-                context.startActivity(
+                context.startOrSay(
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()),
                 )
             },
@@ -410,7 +416,7 @@ private fun LinkSettings() {
     val enabled = total > 0 && on == total
     ListItem(
         onClick = {
-            context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri()))
+            context.startOrSay(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri()))
         },
         supportingContent = {
             Text(

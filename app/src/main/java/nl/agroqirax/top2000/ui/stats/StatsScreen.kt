@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.stats
 
+import nl.agroqirax.top2000.ui.components.dpadScroll
+
 import androidx.annotation.StringRes
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
@@ -41,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -102,7 +105,7 @@ fun StatsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().dpadScroll(grid),
         ) {
             items(
                 sections,
@@ -141,7 +144,7 @@ fun StatsScreen(
                         StatCard(stringResource(R.string.stats_top_artists)) {
                             state.topArtists.forEachIndexed { i, a ->
                                 Row(
-                                    Modifier.fillMaxWidth().clickable { onOpenArtist(a.artist) }.padding(vertical = 6.dp),
+                                    Modifier.cardRow().clickable { onOpenArtist(a.artist) }.padding(horizontal = CARD_PADDING, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp))
@@ -185,13 +188,27 @@ private fun StatsState.sections(): List<StatsSection> = buildList {
     if (everPresent.isNotEmpty()) add(StatsSection.EVER_PRESENT)
 }
 
+private val CARD_PADDING = 16.dp
+
+/**
+ * A row of a [StatCard] that can be tapped or focused: as wide as the card, past its padding, so
+ * the press and the remote's focus fill the card's width. Pad its content by [CARD_PADDING].
+ */
+private fun Modifier.cardRow(): Modifier = fillMaxWidth().layout { measurable, constraints ->
+    val extra = CARD_PADDING.roundToPx() * 2
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra),
+    )
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
 /** A number in the summary; [onClick] shows those songs. */
 private class SummaryTile(val value: Int, @StringRes val label: Int, val onClick: (() -> Unit)?)
 
 @Composable
 private fun StatCard(title: String, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(CARD_PADDING)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
             content()
         }
@@ -235,7 +252,7 @@ private fun SongListCard(title: String, rows: List<TimelineRow>, onOpenSong: (St
 @Composable
 private fun SongLine(row: TimelineRow, onOpenSong: (String) -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) }.padding(vertical = 6.dp),
+        Modifier.cardRow().clickable { onOpenSong(row.trackId) }.padding(horizontal = CARD_PADDING, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

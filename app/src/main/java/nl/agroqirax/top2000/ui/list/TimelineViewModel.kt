@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.core.schedule.Schedule
@@ -117,7 +119,11 @@ class TimelineViewModel(
             now = now,
             loading = ed.year == null && eds.isEmpty(),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
+    }
+        // Off the main thread: a change (a like) redoes the whole list, 2000 songs' search keys
+        // and all, which a TV box took a couple of seconds over.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
 
     fun selectYear(value: Int) {
         year.value = value

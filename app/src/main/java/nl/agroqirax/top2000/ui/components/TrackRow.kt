@@ -1,7 +1,7 @@
 package nl.agroqirax.top2000.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +13,10 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -36,9 +40,17 @@ fun TrackRow(
     highlighted: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    // The heart answers at once, and the list catches up: it takes a moment to come back with
+    // the change (on a TV box well after the remote's OK is let go). Reset when it does.
+    var favorite by remember(row.isFavorite) { mutableStateOf(row.isFavorite) }
+    val toggleFavorite = {
+        favorite = !favorite
+        onToggleFavorite()
+    }
     Row(
         modifier
-            .clickable(onClick = onClick)
+            // On a TV, holding OK likes the song: quicker than moving over to the heart.
+            .combinedClickable(onClick = onClick, onLongClick = if (isTv()) toggleFavorite else null)
             .background(if (highlighted) colors.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
             .alpha(if (played) 0.55f else 1f),
@@ -89,10 +101,10 @@ fun TrackRow(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        IconToggleButton(checked = row.isFavorite, onCheckedChange = { onToggleFavorite() }) {
+        IconToggleButton(checked = favorite, onCheckedChange = { toggleFavorite() }) {
             AppIcon(
-                if (row.isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
-                stringResource(if (row.isFavorite) R.string.action_unfavorite else R.string.action_favorite),
+                if (favorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+                stringResource(if (favorite) R.string.action_unfavorite else R.string.action_favorite),
             )
         }
     }

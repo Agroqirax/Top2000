@@ -1,5 +1,9 @@
 package nl.agroqirax.top2000.ui.importer
 
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.app.Application
@@ -126,10 +130,13 @@ fun ImportScreen(onBack: () -> Unit) {
 private fun Choose(state: ImportState, vm: ImportViewModel, bottom: Dp) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::loadFile) }
     var text by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val list = rememberLazyListState()
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().dpadScroll(list),
     ) {
         state.error?.let { error ->
             item { Text(stringResource(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
@@ -139,7 +146,16 @@ private fun Choose(state: ImportState, vm: ImportViewModel, bottom: Dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.import_file_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.import_file_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = { picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }) {
+                    FilledTonalButton(
+                        onClick = {
+                            // Many TVs have no file picker; pasting still works there.
+                            try {
+                                picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.no_app_to_open, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    ) {
                         AppIcon(R.drawable.ic_upload, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.import_file_pick))
@@ -173,8 +189,9 @@ private fun Choose(state: ImportState, vm: ImportViewModel, bottom: Dp) {
 private fun ColumnPicker(state: ImportState, vm: ImportViewModel, bottom: Dp) {
     val table = state.table ?: return
     val columns = state.columns ?: return
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
+        Modifier.fillMaxSize().dpadScroll(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(R.string.import_columns_title), style = MaterialTheme.typography.titleMedium)
@@ -225,7 +242,8 @@ private fun ColumnDropdown(label: String, table: PlaylistTable, selected: Int, h
 private fun Review(state: ImportState, vm: ImportViewModel, bottom: Dp) {
     var showMissing by rememberSaveable { mutableStateOf(false) }
     val indexed = state.items.withIndex().toList()
-    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottom + 88.dp), modifier = Modifier.fillMaxSize()) {
+    val list = rememberLazyListState()
+    LazyColumn(state = list, contentPadding = PaddingValues(top = 8.dp, bottom = bottom + 88.dp), modifier = Modifier.fillMaxSize().dpadScroll(list)) {
         item {
             Text(
                 stringResource(R.string.import_summary, state.sure.size, state.unsure.size, state.missing.size),

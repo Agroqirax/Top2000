@@ -1,5 +1,10 @@
 package nl.agroqirax.top2000.ui.live
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.clip
+import nl.agroqirax.top2000.ui.components.dpadScroll
+import nl.agroqirax.top2000.ui.components.isTv
+
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -84,6 +89,8 @@ fun LiveScreen(
             onRefresh = vm::refresh,
             modifier = Modifier.fillMaxSize(),
             state = pull,
+            // A remote can't pull; and moving its focus near the top would nudge the spinner on.
+            enabled = !isTv(),
             indicator = {
                 // Below the top bar: the list scrolls behind it.
                 PullToRefreshDefaults.LoadingIndicator(
@@ -93,10 +100,12 @@ fun LiveScreen(
                 )
             },
         ) {
+        val list = rememberLazyListState()
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
         ) {
             val edition = state.edition
             item {
@@ -169,7 +178,10 @@ private fun OnAirCard(np: NowPlaying, onOpenSong: (String) -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().then(if (row != null) Modifier.clickable { onOpenSong(row.trackId) } else Modifier),
+        // Clipped, so a press or the remote's focus shows in the card's own shape.
+        modifier = Modifier.fillMaxWidth().then(
+            if (row != null) Modifier.clip(MaterialTheme.shapes.extraLarge).clickable { onOpenSong(row.trackId) } else Modifier,
+        ),
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(nowLabel(np), style = MaterialTheme.typography.labelLarge)

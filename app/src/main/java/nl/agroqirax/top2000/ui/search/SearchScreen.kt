@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.search
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.dpadScroll
 import androidx.compose.foundation.layout.PaddingValues
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
@@ -126,7 +128,12 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit, initialQuery:
                 EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.search_all_empty))
             }
         }
-        LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay()), modifier = Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
+        LazyColumn(
+            state = list,
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay()),
+            modifier = Modifier.fillMaxSize().dpadScroll(list),
+        ) {
             items(state.results, key = { it.trackId }) { row ->
                 SearchResultRow(row, onClick = { onOpenSong(row.trackId) })
             }

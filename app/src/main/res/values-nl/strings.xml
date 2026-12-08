@@ -284,11 +284,15 @@
     <string name="visual_radio_watch">Kijk live</string>
     <string name="visual_radio_audio_only">Alleen audio</string>
     <string name="visual_radio_unavailable">Visual radio is nu niet beschikbaar.</string>
+    <string name="no_app_to_open">Geen app op dit apparaat kan dit openen.</string>
     <string name="lyrics_title">Songtekst</string>
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
     <string name="lyrics_unsynced">Deze songtekst heeft geen timing.</string>
     <string name="lyrics_reset_offset">Timing herstellen</string>
+    <string name="lyrics_timing">Timing songtekst</string>
+    <string name="lyrics_earlier">Eerder</string>
+    <string name="lyrics_later">Later</string>
     <string name="lyrics_follow">Meelezen</string>
     <string name="lyrics_from">Songtekst van</string>
     <string name="song_released">Uitgebracht in %1$d</string>
