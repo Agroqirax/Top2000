@@ -1,6 +1,7 @@
-• Oudejaarsavond: na #1 telt de app af naar middernacht waar de songtekst staat, met vuurwerk
+• Android TV: de hele app werkt nu met de afstandsbediening, met woonkamermodus als startscherm
+• Oudejaarsavond: na #1 een aftelling naar middernacht, met vuurwerk
 • Radio en visual radio lopen gelijk via NPO's eigen stream: naadloos wisselen, beter geluid, minder haperen
-• Toont wat er echt op is, tussen nummers het programma; de songtekst loopt door bij pauze
-• Songteksten voor meer nummers, zoals titels met "(Albumversie)"
-• Een greep om snel door lange lijsten te scrollen
+• Toont het programma tussen nummers; de songtekst loopt door bij pauze
+• Songteksten voor meer nummers
+• Snel scrollen door lange lijsten
 • Opgelost: losse HTML in verhalen, regelafstand in woonkamermodus

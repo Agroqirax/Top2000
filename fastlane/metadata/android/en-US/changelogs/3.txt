@@ -1,6 +1,7 @@
-• New Year's Eve: after #1, a countdown to midnight where the lyrics are, then fireworks
-• Radio and visual radio play in step from NPO's own stream: seamless switching, better audio, fewer dropouts
-• Shows what's really on, the programme between songs; lyrics carry on through a pause
-• Lyrics for more songs, such as titles with "(Albumversie)"
-• A handle for fast scrolling through long lists
-• Fixed: stray HTML in song stories, spacing in living-room mode
+• Android TV: the whole app now works with the remote, with living-room mode as the start screen
+• New Year's Eve: after #1, a countdown to midnight, then fireworks
+• Radio and visual radio play in step from NPO's own stream: seamless switching, better sound, fewer dropouts
+• Shows the programme between songs; lyrics carry on through a pause
+• Lyrics for more songs
+• Fast scrolling through long lists
+• Fixed: stray HTML in song stories, living-room spacing
