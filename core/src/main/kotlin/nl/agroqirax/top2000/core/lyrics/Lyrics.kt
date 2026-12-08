@@ -86,6 +86,17 @@ object LyricsPicker {
             .minByOrNull { abs(it.duration!! - durationS) }
     }
 
+    private val BRACKETS = Regex("""\s*[(\[][^)\]]*[)\]]""")
+
+    /**
+     * The title without bracketed parts, to retry with when the full title finds nothing: NPO adds
+     * "(Albumversie)" or "(Live)", which LRCLIB's quoted title search then never matches.
+     * Null when there is nothing to strip, or nothing would be left.
+     */
+    fun fallbackTitle(title: String): String? =
+        title.replace(BRACKETS, " ").replace(Regex("""\s+"""), " ").trim()
+            .takeIf { it.isNotEmpty() && it != title.trim() }
+
     fun fromLrclib(track: LrclibTrack): Lyrics? {
         track.syncedLyrics?.takeIf { it.isNotBlank() }?.let { lrc ->
             // Empty lines are kept: they mark instrumental parts.

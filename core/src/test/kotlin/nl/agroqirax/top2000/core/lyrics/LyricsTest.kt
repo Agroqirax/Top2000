@@ -49,4 +49,14 @@ class LyricsTest {
         assertNull(LyricsPicker.pickLrclib(results, 300.0))
         assertEquals(1L, LyricsPicker.pickLrclib(results, null)?.id)
     }
+
+    @Test
+    fun fallbackTitleDropsNpoVersionNotes() {
+        assertEquals("Child In Time", LyricsPicker.fallbackTitle("Child In Time (Albumversie)"))
+        assertEquals("Another Brick In The Wall", LyricsPicker.fallbackTitle("Another Brick In The Wall (Part 1 Albumversie)"))
+        assertEquals("Satisfaction", LyricsPicker.fallbackTitle("(I Can't Get No) Satisfaction"))
+        assertEquals("Wonderful Life", LyricsPicker.fallbackTitle("Wonderful Life [Live]"))
+        assertNull(LyricsPicker.fallbackTitle("Bohemian Rhapsody"))
+        assertNull(LyricsPicker.fallbackTitle("(Untitled)"))
+    }
 }
