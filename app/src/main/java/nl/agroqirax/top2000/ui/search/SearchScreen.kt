@@ -30,6 +30,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import nl.agroqirax.top2000.ui.components.isTv
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -142,14 +147,26 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit, initialQuery:
     }
 }
 
-/** A song in search results: cover, title, artist, editions/best and its current position. */
+/**
+ * A song in search results: cover, title, artist, editions/best and its current position, or with
+ * [onToggleFavorite] a heart in its place (for lists where the position would be out of date).
+ */
 @Composable
-fun SearchResultRow(row: SearchRow, onClick: () -> Unit) {
+fun SearchResultRow(row: SearchRow, onClick: () -> Unit, onToggleFavorite: (() -> Unit)? = null) {
+    // As in TrackRow: the heart answers at once, and the row catches up.
+    var favorite by remember(row.isFavorite) { mutableStateOf(row.isFavorite) }
+    val toggleFavorite = onToggleFavorite?.let { toggle ->
+        {
+            favorite = !favorite
+            toggle()
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            // On a TV, holding OK likes the song.
+            .combinedClickable(onClick = onClick, onLongClick = toggleFavorite?.takeIf { isTv() })
+            .padding(start = 16.dp, end = if (toggleFavorite != null) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(row.coverUrl, 48.dp, song = CoverSong(row.artist, row.title))
@@ -164,7 +181,14 @@ fun SearchResultRow(row: SearchRow, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (row.position != null) {
+        if (toggleFavorite != null) {
+            IconToggleButton(checked = favorite, onCheckedChange = { toggleFavorite() }) {
+                AppIcon(
+                    if (favorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+                    stringResource(if (favorite) R.string.action_unfavorite else R.string.action_favorite),
+                )
+            }
+        } else if (row.position != null) {
             PositionNumber(row.position, Modifier.padding(start = 8.dp))
         }
     }

@@ -1,4 +1,5 @@
 • Covers for songs NPO has none for, from Deezer: in lists, the player, the media notification and widgets
-• In the player, tap the title to open the song's page and the artist to open the artist's
+• Player: tap the title or artist to open their page
 • No more moment of silence when switching between the visual radio and the audio stream
-• The history chart zooms in on the song's positions, so songs low in the list no longer sit squeezed at the bottom
+• The history chart zooms in on the song's positions
+• Vote lists: a heart per song instead of last year's position

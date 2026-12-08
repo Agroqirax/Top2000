@@ -313,7 +313,6 @@
         <item quantity="one">%1$d van de %2$d nummers staat in de lijst van %3$d</item>
         <item quantity="other">%1$d van de %2$d nummers staan in de lijst van %3$d</item>
     </plurals>
-    <string name="votes_positions_from">Posities uit de lijst van %1$d, tot die van %2$d uit is</string>
     <string name="votes_in_list_title">In de lijst van %1$d</string>
     <string name="votes_not_in_list_title">Niet in de lijst</string>
     <string name="votes_never_in_list">nooit in de Top 2000</string>

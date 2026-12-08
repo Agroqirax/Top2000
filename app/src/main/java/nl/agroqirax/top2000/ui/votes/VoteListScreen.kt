@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import nl.agroqirax.top2000.data.db.SearchRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +51,8 @@ import nl.agroqirax.top2000.ui.search.SearchResultRow
 
 /**
  * A Top 2000 vote list someone shared from npo.nl: the songs they voted for, where those ended up
- * (or stood last year, until the new list is out), and a button to follow them all as favourites.
+ * once the new list is out, and a button to follow them all as favourites. Until then each song
+ * has a heart rather than last year's position, which says little about this year's.
  */
 @Composable
 fun VoteListScreen(link: DeepLink.Votes, onOpenSong: (String) -> Unit, onBack: () -> Unit) {
@@ -96,10 +98,10 @@ fun VoteListScreen(link: DeepLink.Votes, onOpenSong: (String) -> Unit, onBack: (
                     }
                     if (notInList.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.votes_not_in_list_title)) }
-                        items(notInList) { SongRow(it, onOpenSong) }
+                        items(notInList) { SongRow(it, onOpenSong, vm::toggleFavorite) }
                     }
                 } else {
-                    items(state.items) { SongRow(it, onOpenSong) }
+                    items(state.items) { SongRow(it, onOpenSong, vm::toggleFavorite) }
                 }
             }
         }
@@ -112,8 +114,6 @@ private fun Header(state: VoteListState, onAddAll: () -> Unit) {
         val summary = when {
             state.listOut && state.year != null ->
                 pluralStringResource(R.plurals.votes_in_list, state.inList.size, state.inList.size, state.items.size, state.year)
-            state.positionsYear != null && state.year != null ->
-                stringResource(R.string.votes_positions_from, state.positionsYear, state.year)
             else -> null
         }
         summary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
@@ -128,12 +128,12 @@ private fun Header(state: VoteListState, onAddAll: () -> Unit) {
     }
 }
 
-/** A song outside the list voted for: with its history if it was ever in the Top 2000. */
+/** A song voted for outside the list (or before it's out): with its history if it was ever in the Top 2000. */
 @Composable
-private fun SongRow(item: VotedItem, onOpenSong: (String) -> Unit) {
+private fun SongRow(item: VotedItem, onOpenSong: (String) -> Unit, onToggleFavorite: (SearchRow) -> Unit) {
     val known = item.known
     if (known != null) {
-        SearchResultRow(known, onClick = { onOpenSong(known.trackId) })
+        SearchResultRow(known, onClick = { onOpenSong(known.trackId) }, onToggleFavorite = { onToggleFavorite(known) })
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

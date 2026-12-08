@@ -43,7 +43,7 @@ data class VoteListState(
     val year: Int? = null,
     /** True once that edition's list is in the app. */
     val listOut: Boolean = false,
-    /** The edition the positions shown are from: [year] once its list is out, else the one before. */
+    /** The edition [VotedItem.known]'s positions are from: [year] once its list is out, else the one before. */
     val positionsYear: Int? = null,
     /** In the voter's order. */
     val items: List<VotedItem> = emptyList(),
@@ -117,6 +117,8 @@ class VoteListViewModel(container: AppContainer, private val link: DeepLink.Vote
     fun addAll() = viewModelScope.launch { favorites.addAll(state.value.toAdd, source = "votes") }
 
     fun toggleFavorite(row: TimelineRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
+
+    fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
 
     private suspend fun load(): Page {
         val list = VoteListPage.parse(npo.get(link.url)) ?: error("No vote list on the page")

@@ -331,7 +331,6 @@
         <item quantity="one">%1$d of the %2$d songs is in the %3$d list</item>
         <item quantity="other">%1$d of the %2$d songs are in the %3$d list</item>
     </plurals>
-    <string name="votes_positions_from" tools:ignore="PluralsCandidate">Positions from the %1$d list, until the %2$d list is out</string>
     <string name="votes_in_list_title" tools:ignore="PluralsCandidate">In the %1$d list</string>
     <string name="votes_not_in_list_title">Not in the list</string>
     <string name="votes_never_in_list">never in the Top 2000</string>
