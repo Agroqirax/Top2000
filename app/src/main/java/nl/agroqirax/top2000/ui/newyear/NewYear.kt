@@ -3,6 +3,8 @@ package nl.agroqirax.top2000.ui.newyear
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -133,7 +135,12 @@ fun NewYearPanel(stage: NewYear.Stage, livingRoom: Boolean, modifier: Modifier =
                     } else {
                         AnimatedContent(
                             targetState = stage.count,
-                            transitionSpec = { (scaleIn(initialScale = 1.6f) + fadeIn()) togetherWith fadeOut() },
+                            // Grows into place; the old one fades out a little bigger. At most 1.15 times
+                            // the size, which still fits: the number fills only 60% of the width.
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith
+                                    (scaleOut(targetScale = 1.15f) + fadeOut()) using SizeTransform(clip = false)
+                            },
                             label = "count",
                         ) { Big(it.toString(), fontSize) }
                     }
