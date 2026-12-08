@@ -5,9 +5,13 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -163,5 +167,23 @@ fun EmptyState(@DrawableRes icon: Int, title: String, body: String, modifier: Mo
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+}
+
+/**
+ * A pill that floats over a list to bring it back to what's on now ("Jump to now", "Follow
+ * along"). Solid with a shadow, so the text scrolling under it doesn't show through.
+ */
+@Composable
+fun FloatingPill(@DrawableRes icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalButton(
+        onClick = onClick,
+        elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        modifier = modifier,
+    ) {
+        AppIcon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(text)
     }
 }

@@ -1,14 +1,9 @@
 package nl.agroqirax.top2000.ui.player
 
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +54,9 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.ui.components.AppIcon
+import nl.agroqirax.top2000.ui.components.FloatingPill
+import nl.agroqirax.top2000.ui.components.OnUserScroll
+import nl.agroqirax.top2000.ui.components.SelfScroll
 import nl.agroqirax.top2000.ui.newyear.NewYearPanel
 import nl.agroqirax.top2000.ui.newyear.rememberNewYearStage
 import kotlin.math.abs
@@ -148,9 +146,8 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
 
     // Follow the current line unless the user is reading elsewhere; a chip brings it back.
     var autoScroll by remember { mutableStateOf(true) }
-    LaunchedEffect(listState) {
-        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) autoScroll = false }
-    }
+    val self = remember { SelfScroll() }
+    OnUserScroll(listState, self) { autoScroll = false }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The current line sits a third of the way down, with what's coming below it. Scrolling to
         // an item puts it just below the top padding, so the offset makes up the rest of the third.
@@ -159,7 +156,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
         val bottomPadding = maxHeight * 2 / 3
         val toThird = with(LocalDensity.current) { (maxHeight / 3 - topPadding).roundToPx() }
         LaunchedEffect(current, autoScroll, toThird) {
-            if (autoScroll && current >= 0) listState.animateScrollToItem(current, scrollOffset = -toThird)
+            if (autoScroll && current >= 0) self.run { listState.animateScrollToItem(current, scrollOffset = -toThird) }
         }
         LazyColumn(
             state = listState,
@@ -214,17 +211,12 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
             }
         }
         if (!autoScroll && following) {
-            // Solid with a shadow: it floats over the lyrics, so an outlined chip let the text show through.
-            FilledTonalButton(
-                onClick = { autoScroll = true },
-                elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            ) {
-                AppIcon(R.drawable.ic_my_location, null, Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.lyrics_follow))
-            }
+            FloatingPill(
+                R.drawable.ic_my_location,
+                stringResource(R.string.lyrics_follow),
+                { autoScroll = true },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            )
         }
     }
 }

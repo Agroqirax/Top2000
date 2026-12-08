@@ -2,13 +2,8 @@ package nl.agroqirax.top2000.ui.list
 
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Box
@@ -23,7 +18,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FabPosition
+import nl.agroqirax.top2000.ui.components.FloatingPill
+import nl.agroqirax.top2000.ui.components.OnUserScroll
+import nl.agroqirax.top2000.ui.components.SelfScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -122,14 +120,10 @@ fun TimelineScreen(
         },
         floatingActionButton = {
             if (liveIndex >= 0 && !(grouped && follow.following)) {
-                ExtendedFloatingActionButton(
-                    onClick = follow::jump,
-                    modifier = Modifier.aboveMiniPlayer(),
-                    icon = { AppIcon(R.drawable.ic_my_location, null) },
-                    text = { Text(stringResource(R.string.action_jump_to_now)) },
-                )
+                FloatingPill(R.drawable.ic_my_location, stringResource(R.string.action_jump_to_now), follow::jump, Modifier.aboveMiniPlayer())
             }
         },
+        floatingActionButtonPosition = FabPosition.Center,
     ) { padding ->
         Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
             FilterRow(state.filter, vm::setFilter)
@@ -180,17 +174,12 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
             onScrub = { follow.following = false },
         )
         if (liveIndex >= 0 && !follow.following) {
-            // Solid with a shadow, like the lyrics' "Follow along": it floats over the list.
-            FilledTonalButton(
-                onClick = follow::jump,
-                elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            ) {
-                AppIcon(R.drawable.ic_my_location, null, Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.action_jump_to_now))
-            }
+            FloatingPill(
+                R.drawable.ic_my_location,
+                stringResource(R.string.action_jump_to_now),
+                follow::jump,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            )
         }
     }
 }
@@ -205,11 +194,14 @@ private class LiveFollow(
     var following by state
     var liveIndex = -1
 
+    /** Scrolls made here, to follow along: any other scroll is the user's, and stops following. */
+    val self = SelfScroll()
+
     /** "Jump to now": scrolls to the song on air and follows it again. */
     fun jump() {
         if (liveIndex < 0) return
         scope.launch {
-            listState.animateScrollToItem(liveTarget(liveIndex))
+            self.run { listState.animateScrollToItem(liveTarget(liveIndex)) }
             following = true
         }
     }
@@ -231,14 +223,14 @@ private fun rememberLiveFollow(listState: LazyListState, liveIndex: Int, enabled
     val follow = remember(listState, following) { LiveFollow(listState, scope, following) }
     follow.liveIndex = liveIndex
     // Keyed on [follow] too: it's replaced when following starts over, and the old one is no longer read.
-    LaunchedEffect(listState, follow) {
-        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) follow.following = false }
-    }
+    OnUserScroll(listState, follow.self) { follow.following = false }
     LaunchedEffect(liveIndex, enabled, follow.following) {
         if (!enabled || !follow.following || liveIndex < 0) return@LaunchedEffect
         // Glide along from song to song; jump when it's further away (just opened, other order).
         val near = listState.layoutInfo.visibleItemsInfo.any { it.index == liveIndex }
-        if (near) listState.animateScrollToItem(liveTarget(liveIndex)) else listState.scrollToItem(liveTarget(liveIndex))
+        follow.self.run {
+            if (near) listState.animateScrollToItem(liveTarget(liveIndex)) else listState.scrollToItem(liveTarget(liveIndex))
+        }
     }
     return follow
 }
