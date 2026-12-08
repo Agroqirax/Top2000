@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -116,6 +117,8 @@ class PlayerActions(
     val toggleFavorite: () -> Unit,
     /** Opens a song's page (and closes the player). */
     val openSong: (String) -> Unit,
+    /** Opens an artist's page (and closes the player). */
+    val openArtist: (String) -> Unit,
     /** Starts the audio stream, e.g. when the visual radio stops. */
     val playAudio: () -> Unit,
 )
@@ -389,11 +392,11 @@ private fun PlayerPanel(
             if (short && !videoOn) {
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Artwork(np, video, Modifier.weight(1f).fillMaxHeight(), videoSurface, videoAnchor)
-                    StackedSongInfo(np, Modifier.weight(1f))
+                    StackedSongInfo(np, actions, Modifier.weight(1f))
                 }
             } else {
                 Artwork(np, video, Modifier.weight(1f).fillMaxWidth(), videoSurface, videoAnchor)
-                SongInfo(np)
+                SongInfo(np, actions)
             }
             if (progress != null) {
                 Column(Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
@@ -428,9 +431,23 @@ private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier
     }
 }
 
+/**
+ * Tapping the title opens the song's page and tapping the artist the artist's, when we know the
+ * song (not while a programme is on: then the artist line names its presenters).
+ */
+private class SongLinks(np: NowPlaying, actions: PlayerActions) {
+    val song: (() -> Unit)? = np.trackId?.takeIf { np.hasSong }?.let { id -> { actions.openSong(id) } }
+    val artist: (() -> Unit)? = np.artist?.takeIf { song != null }?.let { name -> { actions.openArtist(name) } }
+}
+
+@Composable
+private fun Modifier.link(onClick: (() -> Unit)?, label: String): Modifier =
+    if (onClick == null) this else clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+
 /** Position, title with its change since last year, and artist · release year, on few lines. */
 @Composable
-private fun SongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
+private fun SongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier = Modifier) {
+    val links = SongLinks(np, actions)
     val row = np.row
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (row != null) {
@@ -449,13 +466,20 @@ private fun SongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).link(links.song, stringResource(R.string.action_song_details)),
                 )
                 if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
             }
             val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
             if (artist.isNotEmpty()) {
-                Text(artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.link(links.artist, stringResource(R.string.action_artist_page)),
+                )
             }
         }
     }
@@ -463,7 +487,8 @@ private fun SongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
 
 /** [SongInfo] for a narrow column beside the cover: position and change, title, artist · year. */
 @Composable
-private fun StackedSongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
+private fun StackedSongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier = Modifier) {
+    val links = SongLinks(np, actions)
     val row = np.row
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (row != null) {
@@ -483,10 +508,18 @@ private fun StackedSongInfo(np: NowPlaying, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.link(links.song, stringResource(R.string.action_song_details)),
         )
         val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
         if (artist.isNotEmpty()) {
-            Text(artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.link(links.artist, stringResource(R.string.action_artist_page)),
+            )
         }
     }
 }

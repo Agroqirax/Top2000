@@ -144,6 +144,7 @@
     <string name="action_listen_live">Luister live</string>
     <string name="action_pause">Pauzeren</string>
     <string name="action_song_details">Nummerinfo</string>
+    <string name="action_artist_page">Artiestpagina</string>
     <string name="player_on_air">Nu op de radio</string>
     <string name="player_on_air_scheduled">Nu op de radio (volgens de planning)</string>
     <string name="player_coming_up">Zo meteen</string>

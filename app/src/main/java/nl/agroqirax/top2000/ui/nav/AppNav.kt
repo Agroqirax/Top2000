@@ -229,6 +229,9 @@ fun AppNav(
         if (backStack.lastOrNull() is SongRoute) backStack.removeAt(backStack.lastIndex)
         backStack.add(SongRoute(id))
     }
+    val openArtist: (String) -> Unit = { name ->
+        if (backStack.lastOrNull() != ArtistRoute(name)) backStack.add(ArtistRoute(name))
+    }
     val actions = remember(playerVm, backStack) {
         PlayerActions(
             toggle = playerVm::toggle,
@@ -236,6 +239,10 @@ fun AppNav(
             openSong = { id ->
                 playerView = PlayerView.CLOSED
                 openSong(id)
+            },
+            openArtist = { name ->
+                playerView = PlayerView.CLOSED
+                openArtist(name)
             },
             playAudio = playerVm::play,
         )
@@ -295,9 +302,6 @@ fun AppNav(
             return@NavigationSuiteScaffold
         }
         val openSearch: () -> Unit = { if (backStack.lastOrNull() !is SearchRoute) backStack.add(SearchRoute()) }
-        val openArtist: (String) -> Unit = { name ->
-            if (backStack.lastOrNull() != ArtistRoute(name)) backStack.add(ArtistRoute(name))
-        }
         val openCompare: (List<String>) -> Unit = { ids ->
             if (backStack.lastOrNull() is CompareRoute) backStack.removeAt(backStack.lastIndex)
             backStack.add(CompareRoute(ids))

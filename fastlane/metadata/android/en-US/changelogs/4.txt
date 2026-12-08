@@ -1,1 +1,2 @@
 • Covers for songs NPO has none for, from Deezer: in lists, the player, the media notification and widgets
+• In the player, tap the title to open the song's page and the artist to open the artist's

@@ -161,6 +161,7 @@
     <string name="action_listen_live">Listen live</string>
     <string name="action_pause">Pause</string>
     <string name="action_song_details">Song details</string>
+    <string name="action_artist_page">Artist page</string>
     <string name="player_on_air">On air now</string>
     <string name="player_on_air_scheduled">On air now (according to the schedule)</string>
     <string name="player_coming_up">Coming up</string>
