@@ -43,6 +43,7 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.data.live.AudioDelay
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.StreamQuality
@@ -90,7 +91,9 @@ class PlaybackService : MediaSessionService() {
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_radio) },
         )
 
-        radio = LiveRadioPlayer(exo, container.clock::nowMillis)
+        // Counting on from the last service's connections: what they timed doesn't apply here.
+        val delay = container.nowPlaying.audioDelay
+        radio = LiveRadioPlayer(exo, container.clock::nowMillis, delay.value.connection + 1) { delay.value = it }
         session = MediaSession.Builder(this, radio)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -157,6 +160,10 @@ class PlaybackService : MediaSessionService() {
                 if (q == quality) return@collect
                 quality = q
                 val wasPlaying = exo.playWhenReady
+                // Through idle, so it counts as a new connection: each quality's burst on connect is
+                // a different length (about 65 s of the AAC streams, 22 s of the MP3), so the new
+                // one is at another point in the broadcast.
+                exo.stop()
                 exo.setMediaItem(stationItem(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY))
                 if (wasPlaying) exo.prepare()
             }
@@ -199,6 +206,8 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_IDLE) lastIcyTitle = null
+            // A live stream doesn't end: the server closed the connection (a restart, say).
+            if (playbackState == Player.STATE_ENDED && exo.playWhenReady) retry()
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -212,12 +221,19 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "Playback error (retry $retries)", error)
-            // Network blips are common on mobile: reconnect a few times with a growing delay.
-            if (retries >= MAX_RETRIES) return
-            retryJob?.cancel()
-            retryJob = lifecycleScope.launch {
-                delay(2_000L shl retries++)
-                if (exo.playWhenReady) exo.prepare()
+            retry()
+        }
+    }
+
+    /** Network blips are common on mobile: reconnect a few times with a growing delay. */
+    private fun retry() {
+        if (retries >= MAX_RETRIES) return
+        retryJob?.cancel()
+        retryJob = lifecycleScope.launch {
+            delay(2_000L shl retries++)
+            if (exo.playWhenReady) {
+                exo.stop()
+                exo.prepare()
             }
         }
     }
@@ -278,15 +294,54 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Live radio can't really pause: after a pause, resuming reconnects to the live edge instead
-     * of continuing minutes behind. Seeking is disabled.
+     * Live radio can't really pause: once the stream has fallen [STALE_AFTER_MS] behind, playing
+     * again reconnects to live instead of going on where it stopped. That's whatever stopped it:
+     * the pause button, another app or the visual radio taking the audio focus (Media3 pauses the
+     * player itself then, past this class), a phone call, or a stall. Smaller delays are kept and
+     * reported to [onDelay], so the lyrics can follow. Seeking is disabled.
      *
      * While the song on air has known times, it poses as a song instead of a live stream: the
      * position is how far into the song the broadcast is, so the system media controls show its
      * progress (Media3 reports no position for live items). [nowMillis] is the app's clock.
      */
-    private class LiveRadioPlayer(private val exo: ExoPlayer, private val nowMillis: () -> Long) : ForwardingPlayer(exo) {
-        private var pausedAt = 0L
+    private class LiveRadioPlayer(
+        private val exo: ExoPlayer,
+        private val nowMillis: () -> Long,
+        /** Counts connections; a new one starts after every idle (a stop, an error). */
+        private var connection: Int,
+        private val onDelay: (AudioDelay) -> Unit,
+    ) : ForwardingPlayer(exo) {
+        /**
+         * elapsedRealtime at which this connection played position 0, moved on by every stop
+         * since: the stream is then `now - origin - position` behind. Unset until it first plays.
+         */
+        private var origin = C.TIME_UNSET
+
+        init {
+            onDelay(AudioDelay(connection, 0))
+            exo.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != Player.STATE_IDLE) return
+                    origin = C.TIME_UNSET
+                    onDelay(AudioDelay(++connection, 0))
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (!isPlaying) return
+                    if (origin == C.TIME_UNSET) {
+                        origin = SystemClock.elapsedRealtime() - exo.currentPosition
+                        return
+                    }
+                    // Playing again by itself: the audio focus came back (a call ended) or a stall
+                    // cleared. At most a moment of the old audio plays before this reconnects.
+                    val behind = behindMs()
+                    if (behind > STALE_AFTER_MS) reconnect() else onDelay(AudioDelay(connection, behind))
+                }
+            })
+        }
+
+        private fun behindMs(): Long =
+            if (origin == C.TIME_UNSET) 0 else SystemClock.elapsedRealtime() - origin - exo.currentPosition
 
         /** The listeners the session added through this player, to tell them the position jumped. */
         private val listeners = mutableListOf<Player.Listener>()
@@ -350,22 +405,19 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
-            if (playWhenReady) resumeLive() else pausedAt = SystemClock.elapsedRealtime()
+            if (playWhenReady) resumeLive()
             super.setPlayWhenReady(playWhenReady)
         }
 
-        override fun pause() {
-            pausedAt = SystemClock.elapsedRealtime()
-            super.pause()
+        /** Before playing: reconnects while there's no connection, or it's too far behind. */
+        private fun resumeLive() {
+            val state = exo.playbackState
+            if (state == Player.STATE_IDLE || state == Player.STATE_ENDED || behindMs() > STALE_AFTER_MS) reconnect()
         }
 
-        private fun resumeLive() {
-            val stale = pausedAt != 0L && SystemClock.elapsedRealtime() - pausedAt > STALE_AFTER_MS
-            if (stale || exo.playbackState == Player.STATE_IDLE) {
-                exo.stop()
-                exo.prepare()
-            }
-            pausedAt = 0L
+        private fun reconnect() {
+            exo.stop()
+            exo.prepare()
         }
 
         override fun getAvailableCommands(): Player.Commands =
@@ -387,6 +439,7 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val TAG = "PlaybackService"
         const val MAX_RETRIES = 5
+        /** Fallen further behind than this, playing again reconnects to live (the visual radio does the same). */
         const val STALE_AFTER_MS = 10_000L
         val CMD_FAVORITE = SessionCommand("nl.agroqirax.top2000.FAVORITE", Bundle.EMPTY)
     }

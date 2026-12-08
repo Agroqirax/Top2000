@@ -17,6 +17,7 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.core.live.IcyTitle
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.core.text.TextNormalizer
+import nl.agroqirax.top2000.data.live.AudioDelay
 import nl.agroqirax.top2000.data.live.IcyEvent
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -63,13 +64,26 @@ private data class SongRef(val artist: String, val title: String, val durationS:
     val key = TextNormalizer.nameKey(artist, title)
 }
 
-/** A tap-to-sync anchor for one song, heard on the audio stream or the visual radio. */
-private data class Tap(val songKey: String, val video: Boolean, val anchorMillis: Long)
+/**
+ * A tap-to-sync anchor for one song, heard on the audio stream or the visual radio. It moves with
+ * what plays: with the audio's [AudioDelay] (and is void after a reconnect), or with the video's
+ * latency.
+ */
+private sealed interface Tap {
+    val songKey: String
+    val anchorMillis: Long
+
+    data class Audio(override val songKey: String, override val anchorMillis: Long, val delay: AudioDelay) : Tap
+
+    data class Video(override val songKey: String, override val anchorMillis: Long, val latency: Long) : Tap
+}
 
 /** What's playing, and what can tell where in the song it is. */
 private data class Clock(
     val audio: Boolean,
     val icy: IcyEvent?,
+    /** See [nl.agroqirax.top2000.data.live.NowPlayingRepository.audioDelay]. */
+    val audioDelay: AudioDelay,
     /** See [nl.agroqirax.top2000.data.live.NowPlayingRepository.videoLatency]. */
     val videoLatency: Long?,
     /** The song's start as NPO lists it (wall-clock millis), with its title. */
@@ -102,9 +116,10 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
     private val clock = combine(
         np.playback,
         np.icy,
+        np.audioDelay,
         np.videoLatency,
         np.state.map { it.onAir?.play?.let { play -> play.title to play.start * 1000 } }.distinctUntilChanged(),
-    ) { playback, icy, latency, start -> Clock(playback == PlaybackStatus.PLAYING, icy, latency, start) }
+    ) { playback, icy, delay, latency, start -> Clock(playback == PlaybackStatus.PLAYING, icy, delay, latency, start) }
 
     private val offsets = combine(settings.lyricsOffset, settings.lyricsVideoOffset) { audio, video -> audio to video }
 
@@ -114,11 +129,17 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
         val playing = clock.audio || video
         val streamAnchor = clock.icy
             ?.takeIf { clock.audio && it.boundary && ref != null && IcyTitle.matches(it.title, ref.title) }
-            ?.atMillis
+            ?.heardAt(clock.audioDelay)
         val videoAnchor = clock.playStart
             ?.takeIf { (title, _) -> video && ref != null && TextNormalizer.title(title) == TextNormalizer.title(ref.title) }
             ?.let { (_, start) -> start + clock.videoLatency!! }
-        val tapAnchor = tap?.takeIf { playing && it.songKey == ref?.key && it.video == video }?.anchorMillis
+        val tapAnchor = tap?.takeIf { playing && it.songKey == ref?.key }?.let { t ->
+            when {
+                t is Tap.Video && video -> t.anchorMillis + clock.videoLatency!! - t.latency
+                t is Tap.Audio && !video -> clock.audioDelay.shift(t.anchorMillis, t.delay)
+                else -> null
+            }
+        }
         val sync = when {
             streamAnchor != null -> LyricsSync.STREAM
             videoAnchor != null -> LyricsSync.VIDEO
@@ -154,11 +175,13 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
         when (s.sync) {
             LyricsSync.STREAM -> viewModelScope.launch { settings.setLyricsOffset(learned()) }
             LyricsSync.VIDEO -> viewModelScope.launch { settings.setLyricsVideoOffset(learned()) }
-            else -> tapped.value = Tap(
-                TextNormalizer.nameKey(s.artist.orEmpty(), title),
-                video = np.videoLatency.value != null,
-                anchorMillis = nowMillis - lineStartMs - TAP_REACTION_MS,
-            )
+            else -> {
+                val key = TextNormalizer.nameKey(s.artist.orEmpty(), title)
+                val anchor = nowMillis - lineStartMs - TAP_REACTION_MS
+                tapped.value = np.videoLatency.value
+                    ?.let { Tap.Video(key, anchor, it) }
+                    ?: Tap.Audio(key, anchor, np.audioDelay.value)
+            }
         }
     }
 

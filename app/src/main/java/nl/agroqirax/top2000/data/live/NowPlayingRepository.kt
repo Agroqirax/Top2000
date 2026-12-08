@@ -108,6 +108,9 @@ class NowPlayingRepository(
      */
     val videoLatency = MutableStateFlow<Long?>(null)
 
+    /** Set by the playback service: see [AudioDelay]. */
+    val audioDelay = MutableStateFlow(AudioDelay(connection = 0, ms = 0))
+
     private val _plays = MutableStateFlow<List<Play>>(emptyList())
 
     /** NPO's recent plays as last fetched, newest first. */
@@ -163,7 +166,7 @@ class NowPlayingRepository(
      * title after connecting just names whatever is already playing.
      */
     fun onIcyTitle(title: String, boundary: Boolean) {
-        _icy.value = IcyEvent(title, System.currentTimeMillis(), boundary)
+        _icy.value = IcyEvent(title, System.currentTimeMillis(), boundary, audioDelay.value)
         scope.launch {
             delay(ICY_SETTLE_MS) // give NPO a moment to register the new song
             wake.trySend(Unit)
@@ -240,8 +243,32 @@ class NowPlayingRepository(
     }
 }
 
-/** An ICY title as the listener heard it; [atMillis] is wall-clock time of playout. */
-data class IcyEvent(val title: String, val atMillis: Long, val boundary: Boolean)
+/**
+ * An ICY title as the listener heard it; [atMillis] is wall-clock time of playout, when the
+ * stream had fallen [delay] behind.
+ */
+data class IcyEvent(val title: String, val atMillis: Long, val boundary: Boolean, val delay: AudioDelay) {
+    /**
+     * When the audio passes this point now, or would without its stops since: null after a
+     * reconnect, which comes in at a different point in the stream.
+     */
+    fun heardAt(now: AudioDelay): Long? = now.shift(atMillis, delay)
+}
+
+/**
+ * How far (ms) the audio stream's [connection] has fallen behind since it connected.
+ *
+ * Icecast sends a burst of recent audio on connect and then keeps pace, so a connection only falls
+ * behind while it's stopped and the broadcast goes on: paused, a stall, or another app holding the
+ * audio focus. Anything timed by the audio moves along: a moment heard at wall-clock `t` when the
+ * delay was `d` now plays at `t + (ms - d)`. Small delays are kept (resuming is instant); larger
+ * ones reconnect to live, and [connection] counts those.
+ */
+data class AudioDelay(val connection: Int, val ms: Long) {
+    /** [atMillis], timed when the delay was [then], moved along to this delay; null for another connection. */
+    fun shift(atMillis: Long, then: AudioDelay): Long? =
+        if (then.connection == connection) atMillis + ms - then.ms else null
+}
 
 /** A miniplayer request: when (wall-clock millis) and the error, or null when it worked. */
 data class FetchInfo(val atMillis: Long, val error: String?)

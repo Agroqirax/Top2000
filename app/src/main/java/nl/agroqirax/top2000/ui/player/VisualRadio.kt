@@ -77,7 +77,8 @@ import kotlin.math.abs
  * time), so the lyrics can follow along.
  *
  * Play/pause pauses the video rather than closing it, so playing again goes on with the video. Like
- * the audio stream, resuming after a while jumps back to live.
+ * the audio stream, once it has fallen [STALE_AFTER_MS] behind (paused, a stall, a phone call) it
+ * jumps back to live when it plays again.
  */
 @Stable
 @OptIn(UnstableApi::class)
@@ -104,6 +105,12 @@ class VisualRadioPlayer(
     private var quality = VideoQuality.AUTO
     private var pausedAt = 0L
 
+    /**
+     * The live offset (how far the picture is behind the broadcast) just after joining live; how
+     * much it has grown since is how far the video fell behind. Unset until it first plays.
+     */
+    private var joinedOffset = C.TIME_UNSET
+
     init {
         scope.launch {
             container.settings.settings.map { it.videoQuality }.distinctUntilChanged().collect {
@@ -126,7 +133,10 @@ class VisualRadioPlayer(
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             latencyJob?.cancel()
             latencyJob = null
-            if (isPlaying) {
+            val p = player
+            if (isPlaying && p != null) {
+                // Playing again by itself: a call ended, or a stall cleared.
+                if ((behindMs(p) ?: 0) > STALE_AFTER_MS) rejoin(p)
                 // Re-measured now and then: the player drifts a little to keep its distance to live.
                 latencyJob = scope.launch {
                     while (true) {
@@ -146,6 +156,13 @@ class VisualRadioPlayer(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            val p = player
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && p != null) {
+                // Paused (or stalled) for so long that NPO no longer has that part of the stream.
+                rejoin(p)
+                p.prepare()
+                return
+            }
             release()
             status = Status.FAILED
             scope.launch { container.visualRadio.invalidate() }
@@ -195,9 +212,23 @@ class VisualRadioPlayer(
 
     private fun resume() {
         val p = player ?: return start()
-        if (SystemClock.elapsedRealtime() - pausedAt > STALE_AFTER_MS) p.seekToDefaultPosition()
+        val behind = behindMs(p) ?: (SystemClock.elapsedRealtime() - pausedAt)
+        if (behind > STALE_AFTER_MS) rejoin(p)
         status = Status.PLAYING
         p.play()
+    }
+
+    /** How far the video fell behind since joining live; null when the stream gives no live offset. */
+    private fun behindMs(p: Player): Long? {
+        val offset = p.currentLiveOffset
+        if (offset == C.TIME_UNSET || joinedOffset == C.TIME_UNSET) return null
+        return offset - joinedOffset
+    }
+
+    /** Back to live; the offset there is measured again with the latency. */
+    private fun rejoin(p: Player) {
+        joinedOffset = C.TIME_UNSET
+        p.seekToDefaultPosition()
     }
 
     fun stop() {
@@ -234,6 +265,7 @@ class VisualRadioPlayer(
     /** Wall-clock time minus the broadcast time on screen; skipped when the stream has no timestamps. */
     private fun measureLatency() {
         val p = player ?: return
+        if (joinedOffset == C.TIME_UNSET) joinedOffset = p.currentLiveOffset
         val timeline = p.currentTimeline
         if (timeline.isEmpty) return
         timeline.getWindow(p.currentMediaItemIndex, window)
@@ -252,6 +284,7 @@ class VisualRadioPlayer(
         player?.release()
         player = null
         tracks = null
+        joinedOffset = C.TIME_UNSET
     }
 
     private fun build(): ExoPlayer {
@@ -277,7 +310,7 @@ class VisualRadioPlayer(
     private companion object {
         const val LATENCY_INTERVAL_MS = 5_000L
 
-        /** Paused longer than this, playing again jumps back to live (as the audio stream does). */
+        /** Fallen further behind than this, playing again jumps back to live (as the audio stream does). */
         const val STALE_AFTER_MS = 10_000L
 
         /** Smaller changes are measuring noise: not worth moving the lyrics for. */
