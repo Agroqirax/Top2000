@@ -24,13 +24,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.core.npo.CoverUrls
+import nl.agroqirax.top2000.data.covers.CoverRepository
 import nl.agroqirax.top2000.data.AppClock
 import nl.agroqirax.top2000.data.db.AlertRow
 import java.text.DateFormat
 import java.util.Date
 
 /** Notification channels and the notifications the app posts. */
-class Notifications(private val context: Context, private val clock: AppClock) {
+class Notifications(private val context: Context, private val clock: AppClock, private val covers: CoverRepository) {
     private val manager = NotificationManagerCompat.from(context)
 
     fun createChannels() {
@@ -73,7 +74,7 @@ class Notifications(private val context: Context, private val clock: AppClock) {
             .setSmallIcon(R.drawable.ic_music_note)
             .setContentTitle("#${alert.position} ${alert.title}")
             .setContentText(text)
-            .setLargeIcon(alert.coverUrl?.let { cover(it) })
+            .setLargeIcon((alert.coverUrl ?: withTimeoutOrNull(COVER_TIMEOUT_MS) { covers.cover(alert.artist, alert.title) })?.let { cover(it) })
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setWhen(startMillis)

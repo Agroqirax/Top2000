@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import nl.agroqirax.top2000.container
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -49,9 +52,25 @@ fun AppIcon(@DrawableRes icon: Int, contentDescription: String?, modifier: Modif
     Icon(painterResource(icon), contentDescription, modifier)
 }
 
-/** Album cover with a music-note placeholder. */
+/** The song a [CoverImage] is of, so a cover can be looked up when NPO has none (see CoverRepository). */
+data class CoverSong(val artist: String, val title: String)
+
+/** The cover of [song], looked up while this is on screen. */
 @Composable
-fun CoverImage(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 5) {
+private fun lookedUpCover(song: CoverSong): String? {
+    val covers = LocalContext.current.container.covers
+    val url by produceState(covers.cached(song.artist, song.title), song) { value = covers.cover(song.artist, song.title) }
+    return url
+}
+
+/**
+ * Album cover with a music-note placeholder. [song]: when [url] is null (NPO has no cover), one
+ * is looked up elsewhere while this is on screen.
+ */
+@Composable
+fun CoverImage(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 5, song: CoverSong? = null) {
+    @Suppress("NAME_SHADOWING")
+    val url = url ?: song?.let { lookedUpCover(it) }
     val shape = RoundedCornerShape(corner)
     Box(
         modifier

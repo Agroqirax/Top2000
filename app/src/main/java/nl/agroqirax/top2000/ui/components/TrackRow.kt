@@ -62,7 +62,7 @@ fun TrackRow(
             Spacer(Modifier.width(52.dp))
         }
         Spacer(Modifier.width(12.dp))
-        CoverImage(row.coverUrl, 48.dp)
+        CoverImage(row.coverUrl, 48.dp, song = CoverSong(row.artist, row.title))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

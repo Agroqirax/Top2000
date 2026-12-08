@@ -60,6 +60,7 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.YearPicker
 import nl.agroqirax.top2000.ui.list.ListFilter
@@ -263,7 +264,7 @@ private fun SongLine(row: TimelineRow, onOpenSong: (String) -> Unit, trailing: @
             modifier = Modifier.widthIn(min = 44.dp),
         )
         Spacer(Modifier.width(12.dp))
-        CoverImage(row.coverUrl, 40.dp)
+        CoverImage(row.coverUrl, 40.dp, song = CoverSong(row.artist, row.title))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

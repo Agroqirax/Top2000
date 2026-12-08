@@ -58,6 +58,7 @@ import nl.agroqirax.top2000.core.text.TextNormalizer
 import nl.agroqirax.top2000.data.db.SearchRow
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.EmptyState
 import nl.agroqirax.top2000.ui.components.PositionNumber
 
@@ -151,7 +152,7 @@ fun SearchResultRow(row: SearchRow, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(row.coverUrl, 48.dp)
+        CoverImage(row.coverUrl, 48.dp, song = CoverSong(row.artist, row.title))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

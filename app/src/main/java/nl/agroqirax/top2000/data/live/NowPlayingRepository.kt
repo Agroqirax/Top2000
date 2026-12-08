@@ -29,6 +29,8 @@ import nl.agroqirax.top2000.core.live.OnAir
 import nl.agroqirax.top2000.core.live.Play
 import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.data.AppClock
+import kotlinx.coroutines.flow.transformLatest
+import nl.agroqirax.top2000.data.covers.CoverRepository
 import nl.agroqirax.top2000.data.db.AppDatabase
 import nl.agroqirax.top2000.data.db.EditionEntity
 import nl.agroqirax.top2000.data.db.TimelineRow
@@ -108,6 +110,7 @@ data class NowPlaying(
 class NowPlayingRepository(
     private val db: AppDatabase,
     private val npo: NpoClient,
+    private val covers: CoverRepository,
     private val clock: AppClock,
     private val scope: CoroutineScope,
 ) {
@@ -166,6 +169,14 @@ class NowPlayingRepository(
     // Every second: a song listed ahead of the listener takes over the moment they hear it start.
     val state: StateFlow<NowPlaying> = combine(liveEdition, _plays, _programmes, clock.ticks(1_000)) { le, ps, pr, _ -> Triple(le, ps, pr) }
         .mapLatest { (le, ps, pr) -> compute(le, ps, pr, clock.heard()) }
+        // Only changes go on: each one cancels a cover lookup still under way.
+        .distinctUntilChanged()
+        // A song NPO has no cover for: shown at once, then again with the one looked up (after
+        // that, compute has it from the cache).
+        .transformLatest { np ->
+            emit(np)
+            withCover(np)?.let { emit(it) }
+        }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), NowPlaying())
 
@@ -178,7 +189,14 @@ class NowPlayingRepository(
     }
 
     /** A one-off answer for widgets and the tile, without keeping flows alive. */
-    suspend fun snapshot(): NowPlaying = compute(edition(), _plays.value, _programmes.value, clock.heard())
+    suspend fun snapshot(): NowPlaying = compute(edition(), _plays.value, _programmes.value, clock.heard()).let { withCover(it) ?: it }
+
+    /** [np] with a cover looked up (see [CoverRepository]) when it's a song NPO has none for; null otherwise. */
+    private suspend fun withCover(np: NowPlaying): NowPlaying? {
+        if (!np.hasSong || np.coverUrl != null) return null
+        val url = covers.cover(np.artist ?: return null, np.title ?: return null) ?: return null
+        return np.copy(coverUrl = url)
+    }
 
     /** The newest edition, loading it if nothing is observing it right now. */
     suspend fun edition(): LiveEdition? =
@@ -254,7 +272,9 @@ class NowPlayingRepository(
             trackId = trackId,
             artist = row?.artist ?: play?.artist ?: programme?.presenters?.joinToString(", ")?.ifEmpty { null }?.takeIf { isProgramme },
             title = row?.title ?: play?.title ?: programme?.name?.takeIf { isProgramme },
-            coverUrl = row?.coverUrl ?: play?.coverUrl ?: programme?.imageUrl?.takeIf { isProgramme },
+            coverUrl = row?.coverUrl ?: play?.coverUrl
+                ?: (row?.artist ?: play?.artist)?.let { a -> (row?.title ?: play?.title)?.let { t -> covers.cached(a, t) } }
+                ?: programme?.imageUrl?.takeIf { isProgramme },
             isProgramme = isProgramme,
             programme = programme,
             // Enough to fill living-room mode's up-next list on a big screen; most places show 2–3.

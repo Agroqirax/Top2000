@@ -1,6 +1,7 @@
 package nl.agroqirax.top2000.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -210,6 +211,16 @@ interface FavoriteDao {
     fun favoritesIn(year: Int): Flow<List<TimelineRow>>
 }
 
+/** Covers looked up for songs NPO has none for (see CoverRepository). */
+@Dao
+interface CoverDao {
+    @Query("SELECT * FROM cover_lookup WHERE `key` = :key")
+    suspend fun get(key: String): CoverLookupEntity?
+
+    @Upsert
+    suspend fun upsert(lookup: CoverLookupEntity)
+}
+
 @Database(
     entities = [
         TrackEntity::class,
@@ -218,12 +229,15 @@ interface FavoriteDao {
         ChartEntryEntity::class,
         FavoriteEntity::class,
         TrackDetailsEntity::class,
+        CoverLookupEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tracks(): TrackDao
+    abstract fun covers(): CoverDao
     abstract fun editions(): EditionDao
     abstract fun charts(): ChartDao
     abstract fun favorites(): FavoriteDao

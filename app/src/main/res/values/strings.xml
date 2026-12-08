@@ -154,7 +154,7 @@
     <string name="settings_time_travel_on">The app thinks it is %1$s</string>
     <string name="settings_time_travel_reset">Real time</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2. Release years from Wikipedia (CC BY-SA 4.0).</string>
+    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2. Release years from Wikipedia (CC BY-SA 4.0). Covers NPO has none for from Deezer.</string>
 
     <!-- Player -->
     <string name="station_name" translatable="false">NPO Radio 2</string>

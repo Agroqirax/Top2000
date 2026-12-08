@@ -68,6 +68,7 @@ import nl.agroqirax.top2000.core.importer.MatchQuality
 import nl.agroqirax.top2000.core.importer.PlaylistTable
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.EmptyState
 
 /** Turns a playlist export or a pasted list into favourites, with a review step in between. */
@@ -283,7 +284,7 @@ private fun Review(state: ImportState, vm: ImportViewModel, bottom: Dp) {
                 ) {
                     Checkbox(checked = item.chosen != null, onCheckedChange = null, enabled = !item.alreadyFavorite)
                     Spacer(Modifier.width(12.dp))
-                    CoverImage(match.coverUrl, 40.dp)
+                    CoverImage(match.coverUrl, 40.dp, song = CoverSong(match.artist, match.title))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(match.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

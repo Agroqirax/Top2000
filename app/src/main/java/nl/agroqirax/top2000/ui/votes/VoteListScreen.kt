@@ -43,6 +43,7 @@ import nl.agroqirax.top2000.core.links.DeepLink
 import nl.agroqirax.top2000.openInBrowser
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import nl.agroqirax.top2000.ui.search.SearchResultRow
@@ -136,7 +137,7 @@ private fun SongRow(item: VotedItem, onOpenSong: (String) -> Unit) {
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        CoverImage(item.song.coverUrl, 48.dp)
+        CoverImage(item.song.coverUrl, 48.dp, song = CoverSong(item.song.artist, item.song.title))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

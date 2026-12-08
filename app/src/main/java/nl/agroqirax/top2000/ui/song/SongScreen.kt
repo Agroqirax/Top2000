@@ -70,6 +70,7 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.prefs.ColorSource
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.PositionNumber
 import nl.agroqirax.top2000.ui.components.StatTile
@@ -128,7 +129,7 @@ fun SongScreen(
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box {
-                            CoverImage(track.coverUrl, 200.dp, corner = 40.dp)
+                            CoverImage(track.coverUrl, 200.dp, corner = 40.dp, song = CoverSong(track.artist, track.title))
                             track.previewUrl?.let { url ->
                                 PreviewButton(preview, url, Modifier.align(Alignment.BottomEnd).padding(6.dp))
                             }

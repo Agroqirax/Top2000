@@ -74,6 +74,7 @@ import nl.agroqirax.top2000.data.prefs.ColorSource
 import nl.agroqirax.top2000.data.prefs.ThemeMode
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.remoteFocusRing
@@ -323,7 +324,7 @@ private class LivingRoomUi(
                 horizontalArrangement = Arrangement.spacedBy(d(16)),
             ) {
                 Text(row.position.toString(), fontSize = (24 * s).sp, lineHeight = lineHeight(24), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.bodyLarge.tabular(), modifier = Modifier.width(d(64)))
-                CoverImage(row.coverUrl, d(44), corner = d(10), modifier = Modifier.alpha(if (kind == PlaylistRowKind.PLAYED) 0.5f else 1f))
+                CoverImage(row.coverUrl, d(44), corner = d(10), modifier = Modifier.alpha(if (kind == PlaylistRowKind.PLAYED) 0.5f else 1f), song = CoverSong(row.artist, row.title))
                 Text(
                     "${row.title} · ${row.artist}",
                     fontSize = (22 * s).sp,
@@ -449,7 +450,7 @@ private class LivingRoomUi(
             next.forEach { row ->
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(d(20)), modifier = Modifier.weight(1f)) {
                     Row(Modifier.padding(horizontal = d(16), vertical = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(14))) {
-                        CoverImage(row.coverUrl, d(44), corner = d(12))
+                        CoverImage(row.coverUrl, d(44), corner = d(12), song = CoverSong(row.artist, row.title))
                         Column(Modifier.weight(1f)) {
                             Text("${row.position} · ${row.title}", fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val time = row.plannedTime?.let { " · " + TimeFormat.time(it) }.orEmpty()

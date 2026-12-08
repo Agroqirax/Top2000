@@ -46,6 +46,7 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.StatTile
 import nl.agroqirax.top2000.ui.components.TileGrid
 import nl.agroqirax.top2000.ui.search.SearchResultRow
@@ -121,7 +122,7 @@ fun ArtistScreen(
 private fun Header(state: ArtistState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (state.best != null) {
-            CoverImage(state.best.coverUrl, 128.dp, corner = 64.dp)
+            CoverImage(state.best.coverUrl, 128.dp, corner = 64.dp, song = CoverSong(state.best.artist, state.best.title))
             Spacer(Modifier.height(16.dp))
         }
         Text(state.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

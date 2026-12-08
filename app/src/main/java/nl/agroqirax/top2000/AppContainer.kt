@@ -25,6 +25,7 @@ import nl.agroqirax.top2000.notify.FavoriteAlarms
 import nl.agroqirax.top2000.notify.Notifications
 import nl.agroqirax.top2000.widget.WidgetUpdater
 import nl.agroqirax.top2000.playback.PlayerConnection
+import nl.agroqirax.top2000.data.covers.CoverRepository
 import nl.agroqirax.top2000.data.db.AppDatabase
 import nl.agroqirax.top2000.data.net.NpoClient
 import nl.agroqirax.top2000.data.prefs.SettingsRepository
@@ -47,18 +48,21 @@ class AppContainer(private val app: Application) {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+            val request = chain.request()
+            val agent = if (request.url.host in CONTACT_HOSTS) CONTACT_USER_AGENT else USER_AGENT
+            chain.proceed(request.newBuilder().header("User-Agent", agent).build())
         }
         .build()
 
     val npo = NpoClient(http)
+    val covers = CoverRepository(db, http, clock)
     private val seedImporter = SeedImporter(app, db, settings)
-    val notifications = Notifications(app, clock)
+    val notifications = Notifications(app, clock, covers)
     val editions = EditionRepository(app, db, npo, settings, clock) { year ->
         notifications.newList(year, db.favorites().countIn(year))
     }
     val alarms = FavoriteAlarms(app, db, settings, clock, notifications)
-    val nowPlaying = NowPlayingRepository(db, npo, clock, scope)
+    val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope)
     val trackDetails = TrackDetailsRepository(db, npo, clock)
     val lyrics = LyricsRepository(http)
     val liveStreams = LiveStreams(npo, clock)
@@ -120,5 +124,9 @@ class AppContainer(private val app: Application) {
 
         /** Generic on purpose: no device or user details. */
         const val USER_AGENT = "Top2000-Android/${BuildConfig.VERSION_NAME}"
+
+        /** For open services that ask apps to say where to reach their makers (LRCLIB): the project page. */
+        const val CONTACT_USER_AGENT = "$USER_AGENT ( https://github.com/Agroqirax/Top2000 )"
+        private val CONTACT_HOSTS = setOf("lrclib.net")
     }
 }

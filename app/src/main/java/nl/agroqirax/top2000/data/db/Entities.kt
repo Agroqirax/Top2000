@@ -134,3 +134,16 @@ data class AlertRow(
     val title: String,
     val coverUrl: String?,
 )
+
+/**
+ * A cover looked up (on Deezer) for a song NPO has none for, by the song's normalized
+ * "artist|title" (songs outside the Top 2000 have no track id). [coverUrl] null: nothing found as
+ * of [checkedAt].
+ */
+@Entity(tableName = "cover_lookup")
+data class CoverLookupEntity(
+    @PrimaryKey val key: String,
+    val coverUrl: String?,
+    /** Epoch seconds. */
+    val checkedAt: Long,
+)

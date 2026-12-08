@@ -87,7 +87,9 @@ class CountdownWidget : GlanceAppWidget() {
         val target = resolve(context, trackId, now)
         // The chronometer runs on the device clock; translate from the (possibly time-travelling) app clock.
         val elapsedBase = target.planned?.let { SystemClock.elapsedRealtime() + (it - now) * 1000 }
-        return Data(target, widgetCover(context, target.coverUrl), widgetColors(context, target.coverUrl), now, elapsedBase)
+        // NPO's cover, or else one looked up (see CoverRepository).
+        val cover = target.coverUrl ?: target.artist?.let { a -> target.title?.let { t -> context.container.covers.cover(a, t) } }
+        return Data(target, widgetCover(context, cover), widgetColors(context, cover), now, elapsedBase)
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
