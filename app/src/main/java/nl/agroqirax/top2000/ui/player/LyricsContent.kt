@@ -59,6 +59,8 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.ui.components.AppIcon
+import nl.agroqirax.top2000.ui.newyear.NewYearPanel
+import nl.agroqirax.top2000.ui.newyear.rememberNewYearStage
 import kotlin.math.abs
 
 /**
@@ -68,6 +70,8 @@ import kotlin.math.abs
  *
  * [livingRoom]: large type, read from across the room. It can't be scrolled, and its lines can be
  * tapped but never take focus (the remote stays on the controls).
+ *
+ * Once #1 is over on New Year's Eve, the countdown to midnight takes its place (see [NewYearPanel]).
  */
 @Composable
 fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
@@ -75,6 +79,11 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
     val vm: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val lyrics = state.lyrics
+    val newYear by rememberNewYearStage()
+    newYear?.let {
+        NewYearPanel(it, livingRoom, modifier)
+        return
+    }
 
     Column(modifier) {
         if (!livingRoom && lyrics != null) SyncStatus(state, lyrics, vm)

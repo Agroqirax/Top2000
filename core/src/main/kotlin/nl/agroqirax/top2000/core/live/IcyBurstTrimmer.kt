@@ -54,6 +54,13 @@ class IcyBurstTrimmer(
     var skippedMs: Long = 0
         private set
 
+    /**
+     * How far behind the server's live edge playback starts, in ms of audio: what was kept of the
+     * burst. Null until the stream starts.
+     */
+    var behindMs: Long? = null
+        private set
+
     private var trimmed = false
     private var pending = ByteArray(0)
     private var pendingPos = 0
@@ -150,6 +157,8 @@ class IcyBurstTrimmer(
             }
         }
         current.writeTo(out)
+        val partialAudio = if (audioLeft > 0) metaint - audioLeft else metaint
+        behindMs = blocks.size * blockMs + (partialAudio / bytesPerMs).toLong()
         return out.toByteArray()
     }
 

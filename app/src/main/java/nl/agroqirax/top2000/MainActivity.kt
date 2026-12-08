@@ -5,6 +5,10 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import nl.agroqirax.top2000.ui.newyear.NewYearFireworks
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -40,11 +44,14 @@ class MainActivity : ComponentActivity() {
                 val seed = if (s.colorSource == ColorSource.SONG) rememberCoverSeed(cover) else null
                 CompositionLocalProvider(LocalSongSeed provides seed) {
                     Top2000Theme(s) {
-                        AppNav(
-                            request,
-                            onLaunchHandled = { launchRequest.value = null },
-                            onLinkNotInApp = { handBack(it.url, it.startedApp) },
-                        )
+                        Box(Modifier.fillMaxSize()) {
+                            AppNav(
+                                request,
+                                onLaunchHandled = { launchRequest.value = null },
+                                onLinkNotInApp = { handBack(it.url, it.startedApp) },
+                            )
+                            NewYearFireworks()
+                        }
                     }
                 }
             }

@@ -341,5 +341,8 @@
     <string name="time_travel_set">Reizen</string>
     <string name="time_travel_preset_before">Voor 2025</string>
     <string name="time_travel_preset_live">Tijdens 2025</string>
+    <string name="time_travel_preset_new_year">Jaarwisseling 2026</string>
+    <string name="new_year_countdown">Aftellen naar %1$d</string>
+    <string name="new_year_happy">Gelukkig nieuwjaar!</string>
     <string name="action_cancel">Annuleren</string>
 </resources>

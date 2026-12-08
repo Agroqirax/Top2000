@@ -1,0 +1,7 @@
+• Oudejaarsavond: na #1 telt de app af naar middernacht waar de songtekst staat, met vuurwerk
+• De radiostream loopt nu zo'n 10 s achter op de uitzending in plaats van een minuut
+• Na een pauze of telefoontje speelt de radio weer live verder
+• Songteksten voor meer nummers, zoals titels met "(Albumversie)"
+• Lange lijsten hebben rechts een greep om snel te scrollen
+• Verhalen bij nummers tonen geen losse HTML-tags meer
+• Woonkamermodus: nettere regelafstand in de lijst "Hierna"

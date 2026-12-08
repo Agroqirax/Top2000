@@ -18,7 +18,11 @@ import nl.agroqirax.top2000.core.live.IcyBurstTrimmer
  * metadata from what this returns, and finds it where it expects: only whole blocks are dropped.
  */
 @OptIn(UnstableApi::class)
-class LiveEdgeDataSource(private val upstream: DataSource) : DataSource {
+class LiveEdgeDataSource(
+    private val upstream: DataSource,
+    /** How far behind the server's live edge a connection starts (ms), or null when unknown. */
+    private val onStart: (behindMs: Long?) -> Unit,
+) : DataSource {
     private var trimmer: IcyBurstTrimmer? = null
 
     override fun open(dataSpec: DataSpec): Long {
@@ -29,6 +33,7 @@ class LiveEdgeDataSource(private val upstream: DataSource) : DataSource {
         trimmer = if (metaint != null && metaint > 0 && kbps != null && kbps > 0) {
             IcyBurstTrimmer({ buffer, offset, len -> upstream.read(buffer, offset, len) }, metaint, kbps)
         } else {
+            onStart(null)
             null
         }
         return length
@@ -36,9 +41,12 @@ class LiveEdgeDataSource(private val upstream: DataSource) : DataSource {
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         val t = trimmer ?: return upstream.read(buffer, offset, length)
-        val first = t.skippedMs == 0L
+        val first = t.behindMs == null
         return t.read(buffer, offset, length).also {
-            if (first && t.skippedMs > 0) Log.d(TAG, "Skipped ${t.skippedMs} ms of the connect burst")
+            if (first) {
+                Log.d(TAG, "Skipped ${t.skippedMs} ms of the connect burst, ${t.behindMs} ms behind live")
+                onStart(t.behindMs)
+            }
         }
     }
 
@@ -56,8 +64,11 @@ class LiveEdgeDataSource(private val upstream: DataSource) : DataSource {
         upstream.close()
     }
 
-    class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
-        override fun createDataSource(): DataSource = LiveEdgeDataSource(upstream.createDataSource())
+    class Factory(
+        private val upstream: DataSource.Factory,
+        private val onStart: (behindMs: Long?) -> Unit,
+    ) : DataSource.Factory {
+        override fun createDataSource(): DataSource = LiveEdgeDataSource(upstream.createDataSource(), onStart)
     }
 
     private companion object {

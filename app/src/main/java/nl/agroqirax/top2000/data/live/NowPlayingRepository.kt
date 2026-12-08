@@ -111,6 +111,26 @@ class NowPlayingRepository(
     /** Set by the playback service: see [AudioDelay]. */
     val audioDelay = MutableStateFlow(AudioDelay(connection = 0, ms = 0))
 
+    /**
+     * Set by the playback service: how far (ms) behind the stream server's live edge the audio
+     * connection started; null when unknown. See [nl.agroqirax.top2000.playback.LiveEdgeDataSource].
+     */
+    val streamBehindMs = MutableStateFlow<Long?>(null)
+
+    /** Debug builds: a pretend midnight (epoch ms, as heard) to try the New Year countdown with. */
+    val newYearTest = MutableStateFlow<Long?>(null)
+
+    /**
+     * How far (ms) what the listener hears is behind the broadcast: the visual radio's latency, or
+     * the audio stream's delay (where it connected, the server's own delay, and its stops since);
+     * 0 when neither plays, on the assumption that they listen to a radio then.
+     */
+    fun listenerDelayMs(): Long {
+        videoLatency.value?.let { return it }
+        if (playback.value != PlaybackStatus.PLAYING) return 0
+        return (streamBehindMs.value ?: 0) + STREAM_LATENCY_MS + audioDelay.value.ms
+    }
+
     private val _plays = MutableStateFlow<List<Play>>(emptyList())
 
     /** NPO's recent plays as last fetched, newest first. */
@@ -240,6 +260,9 @@ class NowPlayingRepository(
         const val TAG = "NowPlaying"
         const val MIN_INTERVAL_MS = 10_000L
         const val ICY_SETTLE_MS = 4_000L
+
+        /** From the studio to the stream server's live edge (encoding and distribution). */
+        const val STREAM_LATENCY_MS = 0L
     }
 }
 

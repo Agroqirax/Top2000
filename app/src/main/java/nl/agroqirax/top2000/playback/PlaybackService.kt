@@ -76,7 +76,9 @@ class PlaybackService : MediaSessionService() {
             .setAllowCrossProtocolRedirects(true)
         exo = ExoPlayer.Builder(this)
             // Close to live rather than a minute behind: see LiveEdgeDataSource.
-            .setMediaSourceFactory(DefaultMediaSourceFactory(LiveEdgeDataSource.Factory(http)))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(LiveEdgeDataSource.Factory(http) { container.nowPlaying.streamBehindMs.value = it }),
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,

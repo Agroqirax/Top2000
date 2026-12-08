@@ -58,6 +58,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
+import nl.agroqirax.top2000.ui.newyear.rememberNewYearStage
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -235,10 +236,11 @@ private class LivingRoomUi(
         }
     }
 
-    /** Lyrics, or what's coming up. */
+    /** Lyrics, or what's coming up; the New Year countdown either way (nothing's coming up after #1). */
     @Composable
     private fun Side(modifier: Modifier) {
-        if (lyricsOn) {
+        val newYear by rememberNewYearStage()
+        if (lyricsOn || newYear != null) {
             LyricsContent(modifier, livingRoom = true)
         } else {
             Playlist(modifier)

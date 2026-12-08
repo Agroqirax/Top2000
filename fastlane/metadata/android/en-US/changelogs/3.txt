@@ -1,0 +1,7 @@
+• New Year's Eve: after #1, a countdown to midnight where the lyrics are, then fireworks
+• The radio stream now runs about 10 s behind the broadcast instead of a minute
+• After a pause or a call the radio picks up live again
+• Lyrics for more songs, such as titles with "(Albumversie)"
+• Long lists have a handle on the right edge for fast scrolling
+• Song stories no longer show stray HTML tags
+• Living-room mode: tidier spacing in the "Next" list

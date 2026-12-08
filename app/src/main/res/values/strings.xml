@@ -359,5 +359,8 @@
     <string name="time_travel_set">Travel</string>
     <string name="time_travel_preset_before">Before 2025</string>
     <string name="time_travel_preset_live">During 2025</string>
+    <string name="time_travel_preset_new_year">New Year 2026</string>
+    <string name="new_year_countdown">Countdown to %1$d</string>
+    <string name="new_year_happy">Happy New Year!</string>
     <string name="action_cancel">Cancel</string>
 </resources>

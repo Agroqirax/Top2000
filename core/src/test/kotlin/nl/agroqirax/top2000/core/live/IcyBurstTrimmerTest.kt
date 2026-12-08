@@ -70,6 +70,8 @@ class IcyBurstTrimmerTest {
         // The burst's 12 blocks, then 0.75 s of live audio to tell its end (block 12, under way):
         // the 2 newest whole blocks are kept, so blocks 0..9 went.
         assertEquals(10_000, trimmer.skippedMs)
+        // Blocks 10 and 11, and 750 bytes of block 12 (its audio is 1000 bytes).
+        assertEquals(2_750, trimmer.behindMs)
         // The first block kept carries the title that was in block 0.
         val expected = stream(block(10, "Queen - Bohemian Rhapsody"), *blocks.drop(11).toTypedArray())
         assertContentEquals(expected, played)

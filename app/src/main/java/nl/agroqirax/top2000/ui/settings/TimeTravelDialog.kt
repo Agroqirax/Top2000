@@ -63,10 +63,11 @@ private fun timeColors(): TimeInputColors {
     )
 }
 
-/** Moments worth replaying: just before and during the 2025 broadcast. */
+/** Moments worth replaying: just before, during and at the end of the 2025 broadcast. */
 private val Presets = listOf(
     R.string.time_travel_preset_before to LocalDateTime.of(2025, 12, 24, 20, 0),
     R.string.time_travel_preset_live to LocalDateTime.of(2025, 12, 27, 13, 55),
+    R.string.time_travel_preset_new_year to LocalDateTime.of(2025, 12, 31, 23, 56),
 )
 
 /**

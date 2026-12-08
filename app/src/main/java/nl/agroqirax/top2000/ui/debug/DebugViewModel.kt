@@ -75,6 +75,18 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
 
     fun updateWidgets() = viewModelScope.launch { container.widgets.updateAll() }
 
+    /** Set while a New Year try-out runs. */
+    val newYearTest = np.newYearTest
+
+    /** Midnight in 70 s, as heard: a minute of countdown, the last ten seconds, then the celebration. */
+    fun testNewYear() {
+        np.newYearTest.value = container.clock.nowMillis() - np.listenerDelayMs() + 70_000
+    }
+
+    fun stopNewYearTest() {
+        np.newYearTest.value = null
+    }
+
     /** The same as on screen, as plain text to paste into a bug report. */
     fun asText(): String = sections.value.joinToString("\n\n") { section ->
         "## ${section.title}\n" + section.rows.joinToString("\n") { (k, v) -> "$k: $v" }
@@ -157,6 +169,9 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
                 "Stream",
                 listOf(
                     "Playback" to l.playback.name,
+                    "Audio started behind live" to (np.streamBehindMs.value?.let { "$it ms" } ?: "—"),
+                    "Audio behind from stops" to "${np.audioDelay.value.ms} ms",
+                    "Listener hears" to "${np.listenerDelayMs()} ms behind",
                     "Last ICY title" to (l.icy?.title ?: "—"),
                     "Heard at" to (l.icy?.let { time(it.atMillis / 1000) + if (it.boundary) " (song change)" else " (on connect)" } ?: "—"),
                     "Lyrics offset" to "${s.lyricsOffsetMs} ms",

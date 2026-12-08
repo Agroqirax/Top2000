@@ -43,6 +43,7 @@ fun DebugScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val vm: DebugViewModel = viewModel { DebugViewModel(context.container) }
     val sections by vm.sections.collectAsStateWithLifecycle()
+    val newYearTest by vm.newYearTest.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -73,6 +74,16 @@ fun DebugScreen(onBack: () -> Unit) {
                     FilledTonalButton(onClick = vm::checkNow) { Text("Ask NPO now") }
                     OutlinedButton(onClick = { vm.postNextAlert() }) { Text("Post alert") }
                     OutlinedButton(onClick = { vm.updateWidgets() }) { Text("Widgets") }
+                }
+            }
+            item {
+                // Shows in the Lyrics tab and living-room mode; the fireworks over any screen.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (newYearTest == null) {
+                        OutlinedButton(onClick = vm::testNewYear) { Text("New Year in 70 s") }
+                    } else {
+                        FilledTonalButton(onClick = vm::stopNewYearTest) { Text("Stop New Year test") }
+                    }
                 }
             }
             items(sections, key = { it.title }) { section ->

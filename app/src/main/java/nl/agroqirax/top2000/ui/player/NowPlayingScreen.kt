@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import nl.agroqirax.top2000.ui.newyear.rememberNewYearStage
 import nl.agroqirax.top2000.R
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -663,13 +664,15 @@ private fun TabCard(
                 }
             }
             if (pager != null) {
+                val newYear by rememberNewYearStage()
                 // Swipe left for the next tab, right for the previous one; the content follows the
                 // finger. Only the tab on screen (and, mid-swipe, the next one) is composed.
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
                     Box(Modifier.fillMaxSize()) {
                         when (PlayerTab.entries[page]) {
                             PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
-                            PlayerTab.LYRICS -> if (np.hasSong) {
+                            // After #1 no song is on air: that's when the New Year countdown shows there.
+                            PlayerTab.LYRICS -> if (np.hasSong || newYear != null) {
                                 LyricsContent(Modifier.fillMaxSize())
                             } else {
                                 Empty(R.drawable.ic_music_note, R.string.lyrics_title, R.string.lyrics_none)
