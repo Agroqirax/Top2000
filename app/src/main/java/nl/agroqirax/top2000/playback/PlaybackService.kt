@@ -75,7 +75,8 @@ class PlaybackService : MediaSessionService() {
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            // Close to live rather than a minute behind: see LiveEdgeDataSource.
+            .setMediaSourceFactory(DefaultMediaSourceFactory(LiveEdgeDataSource.Factory(http)))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -160,9 +161,8 @@ class PlaybackService : MediaSessionService() {
                 if (q == quality) return@collect
                 quality = q
                 val wasPlaying = exo.playWhenReady
-                // Through idle, so it counts as a new connection: each quality's burst on connect is
-                // a different length (about 65 s of the AAC streams, 22 s of the MP3), so the new
-                // one is at another point in the broadcast.
+                // Through idle, so it counts as a new connection: the new one comes in at another
+                // point in the broadcast (each keeps its own few seconds of the connect burst).
                 exo.stop()
                 exo.setMediaItem(stationItem(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY))
                 if (wasPlaying) exo.prepare()

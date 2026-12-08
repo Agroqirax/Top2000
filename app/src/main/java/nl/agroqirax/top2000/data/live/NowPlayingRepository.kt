@@ -258,11 +258,12 @@ data class IcyEvent(val title: String, val atMillis: Long, val boundary: Boolean
 /**
  * How far (ms) the audio stream's [connection] has fallen behind since it connected.
  *
- * Icecast sends a burst of recent audio on connect and then keeps pace, so a connection only falls
- * behind while it's stopped and the broadcast goes on: paused, a stall, or another app holding the
- * audio focus. Anything timed by the audio moves along: a moment heard at wall-clock `t` when the
- * delay was `d` now plays at `t + (ms - d)`. Small delays are kept (resuming is instant); larger
- * ones reconnect to live, and [connection] counts those.
+ * Icecast sends a burst of recent audio on connect and then keeps pace; the player keeps only the
+ * last few seconds of the burst (see [nl.agroqirax.top2000.playback.LiveEdgeDataSource]). So a
+ * connection only falls further behind while it's stopped and the broadcast goes on: paused, a
+ * stall, or another app holding the audio focus. Anything timed by the audio moves along: a moment
+ * heard at wall-clock `t` when the delay was `d` now plays at `t + (ms - d)`. Small delays are kept
+ * (resuming is instant); larger ones reconnect to live, and [connection] counts those.
  */
 data class AudioDelay(val connection: Int, val ms: Long) {
     /** [atMillis], timed when the delay was [then], moved along to this delay; null for another connection. */
