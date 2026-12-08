@@ -2,7 +2,6 @@ package nl.agroqirax.top2000.playback
 
 import androidx.media3.session.DefaultMediaNotificationProvider
 import android.app.PendingIntent
-import android.os.SystemClock
 import android.os.Bundle
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
@@ -22,20 +21,25 @@ import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.MimeTypes
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -43,14 +47,17 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
-import nl.agroqirax.top2000.data.live.AudioDelay
+import nl.agroqirax.top2000.core.npo.CoverUrls
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.StreamQuality
+import java.io.IOException
 
 /**
- * Plays the NPO Radio 2 live stream. The media session's metadata follows [NowPlaying], so the
- * notification, lock screen and Bluetooth show the Top 2000 position, song and cover.
+ * Plays NPO Radio 2's live audio: NPO's own HLS stream, from the same encoder as the visual radio,
+ * [nl.agroqirax.top2000.core.live.LiveDelay.PLAYER_MS] behind its timestamps (see [LiveJoin]). The
+ * media session's metadata follows [NowPlaying], so the notification, lock screen and Bluetooth
+ * show the Top 2000 position, song and cover.
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalCoroutinesApi::class)
@@ -58,6 +65,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var container: AppContainer
     private lateinit var exo: ExoPlayer
     private lateinit var radio: LiveRadioPlayer
+    private lateinit var join: LiveJoin
     private var session: MediaSession? = null
     private var quality = StreamQuality.NORMAL
     private var retryJob: Job? = null
@@ -74,11 +82,10 @@ class PlaybackService : MediaSessionService() {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
+        // The station's URI stands for NPO's stream URL of the moment, fetched as the player loads it.
+        val streams = ResolvingDataSource.Factory(http, ::resolveStation)
         exo = ExoPlayer.Builder(this)
-            // Close to live rather than a minute behind: see LiveEdgeDataSource.
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(LiveEdgeDataSource.Factory(http) { container.nowPlaying.streamBehindMs.value = it }),
-            )
+            .setMediaSourceFactory(DefaultMediaSourceFactory(streams))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -94,9 +101,8 @@ class PlaybackService : MediaSessionService() {
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_radio) },
         )
 
-        // Counting on from the last service's connections: what they timed doesn't apply here.
-        val delay = container.nowPlaying.audioDelay
-        radio = LiveRadioPlayer(exo, container.clock::nowMillis, delay.value.connection + 1) { delay.value = it }
+        join = LiveJoin(exo)
+        radio = LiveRadioPlayer(exo, join, container.clock::heardMillis)
         session = MediaSession.Builder(this, radio)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -171,6 +177,16 @@ class PlaybackService : MediaSessionService() {
             }
         }
         lifecycleScope.launch {
+            // For the debug screen: where the audio really is.
+            container.nowPlaying.playback.collectLatest { status ->
+                if (status != PlaybackStatus.PLAYING) return@collectLatest
+                while (isActive) {
+                    exo.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.let { container.nowPlaying.playerOffsetMs.value = it }
+                    delay(5_000)
+                }
+            }
+        }
+        lifecycleScope.launch {
             container.nowPlaying.state.map { now -> songTimes(now).let { it to metadataFor(now, it) } }
                 .distinctUntilChanged()
                 .collect { (song, metadata) ->
@@ -186,6 +202,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         container.nowPlaying.playback.value = PlaybackStatus.STOPPED
+        container.nowPlaying.playerOffsetMs.value = null
         session?.release()
         session = null
         exo.release()
@@ -193,21 +210,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val listener = object : Player.Listener {
-        /** Last ICY title of the current connection; null right after (re)connecting. */
-        private var lastIcyTitle: String? = null
-
-        override fun onMetadata(metadata: Metadata) {
-            // Called as the player reaches this point in the audio, so a change marks a song start.
-            for (i in 0 until metadata.length()) {
-                val title = (metadata[i] as? IcyInfo)?.title?.takeIf { it.isNotBlank() } ?: continue
-                if (title == lastIcyTitle) continue
-                container.nowPlaying.onIcyTitle(title, boundary = lastIcyTitle != null)
-                lastIcyTitle = title
-            }
-        }
-
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_IDLE) lastIcyTitle = null
             // A live stream doesn't end: the server closed the connection (a restart, say).
             if (playbackState == Player.STATE_ENDED && exo.playWhenReady) retry()
         }
@@ -218,20 +221,29 @@ class PlaybackService : MediaSessionService() {
                 player.playWhenReady && player.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.BUFFERING
                 else -> PlaybackStatus.STOPPED
             }
+            if (!player.isPlaying && !player.playWhenReady) container.nowPlaying.playerOffsetMs.value = null
             if (player.isPlaying) retries = 0
         }
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "Playback error (retry $retries)", error)
-            retry()
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                // Paused for hours: NPO no longer has that part. Joins live again (see LiveJoin).
+                exo.prepare()
+                return
+            }
+            // Refused (401/403/410): NPO's URL has expired, so fetch a new one.
+            val refused = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode in 400..499
+            retry(newUrl = refused)
         }
     }
 
     /** Network blips are common on mobile: reconnect a few times with a growing delay. */
-    private fun retry() {
+    private fun retry(newUrl: Boolean = false) {
         if (retries >= MAX_RETRIES) return
         retryJob?.cancel()
         retryJob = lifecycleScope.launch {
+            if (newUrl) container.liveStreams.invalidate()
             delay(2_000L shl retries++)
             if (exo.playWhenReady) {
                 exo.stop()
@@ -262,11 +274,30 @@ class PlaybackService : MediaSessionService() {
     private fun stationItem(quality: StreamQuality, metadata: MediaMetadata): MediaItem =
         MediaItem.Builder()
             .setMediaId("npo-radio-2-${quality.name.lowercase()}")
-            .setUri(quality.url)
+            .setUri("$STATION_SCHEME://radio-2/audio?kbps=${quality.kbps}")
+            .setMimeType(MimeTypes.APPLICATION_M3U8)
+            .setLiveConfiguration(LiveJoin.configuration)
             .setMediaMetadata(metadata)
             .build()
 
-    /** When the song on air started and should end, in epoch ms; null when that isn't known. */
+    /**
+     * The station's URI to NPO's stream URL. Runs on the player's loading thread, so it may wait
+     * for the network; the URL is fetched once a day or so (see [nl.agroqirax.top2000.data.live.LiveStreams]).
+     */
+    private fun resolveStation(spec: DataSpec): DataSpec {
+        if (spec.uri.scheme != STATION_SCHEME) return spec
+        val kbps = spec.uri.getQueryParameter("kbps")?.toIntOrNull() ?: StreamQuality.NORMAL.kbps
+        val url = try {
+            runBlocking { container.liveStreams.audioUrl(kbps) }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException("NPO's stream link failed", e)
+        } ?: throw IOException("NPO lists no audio stream")
+        return spec.withUri(url.toUri())
+    }
+
+    /** When the song on air started and should end, in epoch ms on NPO's clock; null when that isn't known. */
     private fun songTimes(now: NowPlaying): LongRange? {
         val onAir = now.onAir?.takeUnless { it.pending } ?: return null
         val start = onAir.start ?: return null
@@ -287,7 +318,7 @@ class PlaybackService : MediaSessionService() {
                 },
             )
             .setStation(station)
-            .setArtworkUri(now.coverUrl?.toUri())
+            .setArtworkUri(now.coverUrl?.let { CoverUrls.forSize(it, CoilBitmapLoader.ARTWORK_PX) }?.toUri())
             .setDurationMs(song?.let { it.last - it.first })
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
             .setIsPlayable(true)
@@ -296,59 +327,37 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Live radio can't really pause: once the stream has fallen [STALE_AFTER_MS] behind, playing
-     * again reconnects to live instead of going on where it stopped. That's whatever stopped it:
-     * the pause button, another app or the visual radio taking the audio focus (Media3 pauses the
-     * player itself then, past this class), a phone call, or a stall. Smaller delays are kept and
-     * reported to [onDelay], so the lyrics can follow. Seeking is disabled.
+     * Live radio can't really pause: the broadcast goes on, and so do the song, the lyrics and the
+     * progress shown. So once the audio has fallen behind where it should be (see [LiveJoin]),
+     * playing again jumps to where the broadcast is now instead of going on where it stopped.
+     * That's whatever stopped it: the pause button, another app or the visual radio taking the
+     * audio focus (Media3 pauses the player itself then, past this class), a call, or a stall.
+     * Seeking is disabled.
      *
      * While the song on air has known times, it poses as a song instead of a live stream: the
-     * position is how far into the song the broadcast is, so the system media controls show its
-     * progress (Media3 reports no position for live items). [nowMillis] is the app's clock.
+     * position is how far into the song the listener is, so the system media controls show its
+     * progress (Media3 reports no position for live items). [heardMillis] is the moment of the
+     * broadcast the listener hears.
      */
     private class LiveRadioPlayer(
         private val exo: ExoPlayer,
-        private val nowMillis: () -> Long,
-        /** Counts connections; a new one starts after every idle (a stop, an error). */
-        private var connection: Int,
-        private val onDelay: (AudioDelay) -> Unit,
+        private val join: LiveJoin,
+        private val heardMillis: () -> Long,
     ) : ForwardingPlayer(exo) {
-        /**
-         * elapsedRealtime at which this connection played position 0, moved on by every stop
-         * since: the stream is then `now - origin - position` behind. Unset until it first plays.
-         */
-        private var origin = C.TIME_UNSET
-
         init {
-            onDelay(AudioDelay(connection, 0))
             exo.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState != Player.STATE_IDLE) return
-                    origin = C.TIME_UNSET
-                    onDelay(AudioDelay(++connection, 0))
-                }
-
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (!isPlaying) return
-                    if (origin == C.TIME_UNSET) {
-                        origin = SystemClock.elapsedRealtime() - exo.currentPosition
-                        return
-                    }
                     // Playing again by itself: the audio focus came back (a call ended) or a stall
-                    // cleared. At most a moment of the old audio plays before this reconnects.
-                    val behind = behindMs()
-                    if (behind > STALE_AFTER_MS) reconnect() else onDelay(AudioDelay(connection, behind))
+                    // cleared. At most a moment of the old audio plays before this jumps.
+                    if (isPlaying && join.stale) join.rejoin()
                 }
             })
         }
 
-        private fun behindMs(): Long =
-            if (origin == C.TIME_UNSET) 0 else SystemClock.elapsedRealtime() - origin - exo.currentPosition
-
         /** The listeners the session added through this player, to tell them the position jumped. */
         private val listeners = mutableListOf<Player.Listener>()
 
-        /** The song on air as epoch ms start..end; null when unknown, and then it's a live stream. */
+        /** The song on air as epoch ms start..end on NPO's clock; null when unknown, and then it's a live stream. */
         var song: LongRange? = null
             set(value) {
                 if (field == value) return
@@ -386,7 +395,7 @@ class PlaybackService : MediaSessionService() {
         override fun isCurrentMediaItemLive(): Boolean = song == null && super.isCurrentMediaItemLive()
 
         override fun getCurrentPosition(): Long =
-            song?.let { (nowMillis() - it.first).coerceIn(0, it.last - it.first) } ?: super.getCurrentPosition()
+            song?.let { (heardMillis() - it.first).coerceIn(0, it.last - it.first) } ?: super.getCurrentPosition()
 
         override fun getDuration(): Long = song?.let { it.last - it.first } ?: super.getDuration()
 
@@ -411,15 +420,16 @@ class PlaybackService : MediaSessionService() {
             super.setPlayWhenReady(playWhenReady)
         }
 
-        /** Before playing: reconnects while there's no connection, or it's too far behind. */
+        /** Before playing: connects while there's no connection, or jumps to now when it's behind. */
         private fun resumeLive() {
-            val state = exo.playbackState
-            if (state == Player.STATE_IDLE || state == Player.STATE_ENDED || behindMs() > STALE_AFTER_MS) reconnect()
-        }
-
-        private fun reconnect() {
-            exo.stop()
-            exo.prepare()
+            when (exo.playbackState) {
+                Player.STATE_IDLE -> exo.prepare()
+                Player.STATE_ENDED -> {
+                    exo.stop()
+                    exo.prepare()
+                }
+                else -> if (join.stale) join.rejoin()
+            }
         }
 
         override fun getAvailableCommands(): Player.Commands =
@@ -441,8 +451,9 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val TAG = "PlaybackService"
         const val MAX_RETRIES = 5
-        /** Fallen further behind than this, playing again reconnects to live (the visual radio does the same). */
-        const val STALE_AFTER_MS = 10_000L
+
+        /** Stands for NPO's audio stream in the media item: see [resolveStation]. */
+        const val STATION_SCHEME = "npo-live"
         val CMD_FAVORITE = SessionCommand("nl.agroqirax.top2000.FAVORITE", Bundle.EMPTY)
     }
 }

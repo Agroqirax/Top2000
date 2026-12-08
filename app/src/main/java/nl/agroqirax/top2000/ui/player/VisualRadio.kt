@@ -3,7 +3,6 @@ package nl.agroqirax.top2000.ui.player
 import androidx.annotation.OptIn
 import androidx.compose.runtime.rememberUpdatedState
 import android.content.Context
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -41,7 +40,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -61,7 +59,7 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.VideoQuality
-import kotlin.math.abs
+import nl.agroqirax.top2000.playback.LiveJoin
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
@@ -72,13 +70,12 @@ import kotlin.math.abs
  * (so a phone gets 720p, a TV 1080p), then steps down if the connection can't keep up; the
  * data saver setting caps it at 480p.
  *
- * While it plays it tells [nl.agroqirax.top2000.data.live.NowPlayingRepository.videoLatency] how
- * far behind the broadcast the picture is (NPO's playlist stamps each segment with the broadcast
- * time), so the lyrics can follow along.
+ * It plays the same moment of the broadcast as the audio stream (see [LiveJoin]), so switching
+ * between them carries on where the other was, and the lyrics don't skip.
  *
  * Play/pause pauses the video rather than closing it, so playing again goes on with the video. Like
- * the audio stream, once it has fallen [STALE_AFTER_MS] behind (paused, a stall, a phone call) it
- * jumps back to live when it plays again.
+ * the audio stream, once it has fallen behind (paused, a stall, a phone call) it jumps to where the
+ * broadcast is now when it plays again.
  */
 @Stable
 @OptIn(UnstableApi::class)
@@ -96,20 +93,13 @@ class VisualRadioPlayer(
         private set
 
     private var job: Job? = null
-    private var latencyJob: Job? = null
-    private val window = Timeline.Window()
+    private var offsetJob: Job? = null
+    private var join: LiveJoin? = null
     private var tracks: DefaultTrackSelector? = null
 
     /** The frame's size in pixels, once laid out. */
     private var viewport: Pair<Int, Int>? = null
     private var quality = VideoQuality.AUTO
-    private var pausedAt = 0L
-
-    /**
-     * The live offset (how far the picture is behind the broadcast) just after joining live; how
-     * much it has grown since is how far the video fell behind. Unset until it first plays.
-     */
-    private var joinedOffset = C.TIME_UNSET
 
     init {
         scope.launch {
@@ -131,21 +121,20 @@ class VisualRadioPlayer(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            latencyJob?.cancel()
-            latencyJob = null
+            offsetJob?.cancel()
+            offsetJob = null
+            container.nowPlaying.videoPlaying.value = isPlaying
             val p = player
             if (isPlaying && p != null) {
                 // Playing again by itself: a call ended, or a stall cleared.
-                if ((behindMs(p) ?: 0) > STALE_AFTER_MS) rejoin(p)
-                // Re-measured now and then: the player drifts a little to keep its distance to live.
-                latencyJob = scope.launch {
+                join?.takeIf { it.stale }?.rejoin()
+                // For the debug screen: where the video really is.
+                offsetJob = scope.launch {
                     while (true) {
-                        measureLatency()
-                        delay(LATENCY_INTERVAL_MS)
+                        p.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.let { container.nowPlaying.playerOffsetMs.value = it }
+                        delay(OFFSET_INTERVAL_MS)
                     }
                 }
-            } else {
-                container.nowPlaying.videoLatency.value = null
             }
         }
 
@@ -158,14 +147,14 @@ class VisualRadioPlayer(
         override fun onPlayerError(error: PlaybackException) {
             val p = player
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && p != null) {
-                // Paused (or stalled) for so long that NPO no longer has that part of the stream.
-                rejoin(p)
+                // Paused (or stalled) for so long that NPO no longer has that part of the stream:
+                // joins where the broadcast is now (see LiveJoin).
                 p.prepare()
                 return
             }
             release()
             status = Status.FAILED
-            scope.launch { container.visualRadio.invalidate() }
+            scope.launch { container.liveStreams.invalidate() }
         }
     }
 
@@ -180,7 +169,7 @@ class VisualRadioPlayer(
         if (active) return
         status = Status.LOADING
         job = scope.launch {
-            val url = runCatching { container.visualRadio.streamUrl() }.getOrNull()
+            val url = runCatching { container.liveStreams.videoUrl() }.getOrNull()
             if (url == null) {
                 status = Status.FAILED
                 return@launch
@@ -188,7 +177,9 @@ class VisualRadioPlayer(
             quality = container.settings.settings.first().videoQuality
             val p = build()
             player = p
-            p.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
+            p.setMediaItem(
+                MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration).build(),
+            )
             p.prepare()
             p.play()
         }
@@ -207,28 +198,13 @@ class VisualRadioPlayer(
 
     private fun markPaused() {
         status = Status.PAUSED
-        pausedAt = SystemClock.elapsedRealtime()
     }
 
     private fun resume() {
         val p = player ?: return start()
-        val behind = behindMs(p) ?: (SystemClock.elapsedRealtime() - pausedAt)
-        if (behind > STALE_AFTER_MS) rejoin(p)
+        join?.takeIf { it.stale }?.rejoin()
         status = Status.PLAYING
         p.play()
-    }
-
-    /** How far the video fell behind since joining live; null when the stream gives no live offset. */
-    private fun behindMs(p: Player): Long? {
-        val offset = p.currentLiveOffset
-        if (offset == C.TIME_UNSET || joinedOffset == C.TIME_UNSET) return null
-        return offset - joinedOffset
-    }
-
-    /** Back to live; the offset there is measured again with the latency. */
-    private fun rejoin(p: Player) {
-        joinedOffset = C.TIME_UNSET
-        p.seekToDefaultPosition()
     }
 
     fun stop() {
@@ -262,29 +238,19 @@ class VisualRadioPlayer(
         )
     }
 
-    /** Wall-clock time minus the broadcast time on screen; skipped when the stream has no timestamps. */
-    private fun measureLatency() {
-        val p = player ?: return
-        if (joinedOffset == C.TIME_UNSET) joinedOffset = p.currentLiveOffset
-        val timeline = p.currentTimeline
-        if (timeline.isEmpty) return
-        timeline.getWindow(p.currentMediaItemIndex, window)
-        if (window.windowStartTimeMs == C.TIME_UNSET) return
-        val latency = System.currentTimeMillis() - (window.windowStartTimeMs + p.currentPosition)
-        val last = container.nowPlaying.videoLatency.value
-        if (last == null || abs(last - latency) >= LATENCY_JITTER_MS) container.nowPlaying.videoLatency.value = latency
-    }
-
     private fun release() {
         job?.cancel()
         job = null
-        latencyJob?.cancel()
-        latencyJob = null
-        container.nowPlaying.videoLatency.value = null
+        offsetJob?.cancel()
+        offsetJob = null
+        if (player != null) {
+            container.nowPlaying.videoPlaying.value = false
+            container.nowPlaying.playerOffsetMs.value = null
+        }
         player?.release()
         player = null
+        join = null
         tracks = null
-        joinedOffset = C.TIME_UNSET
     }
 
     private fun build(): ExoPlayer {
@@ -304,17 +270,14 @@ class VisualRadioPlayer(
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
-            .also { it.addListener(listener) }
+            .also {
+                it.addListener(listener)
+                join = LiveJoin(it)
+            }
     }
 
     private companion object {
-        const val LATENCY_INTERVAL_MS = 5_000L
-
-        /** Fallen further behind than this, playing again jumps back to live (as the audio stream does). */
-        const val STALE_AFTER_MS = 10_000L
-
-        /** Smaller changes are measuring noise: not worth moving the lyrics for. */
-        const val LATENCY_JITTER_MS = 200L
+        const val OFFSET_INTERVAL_MS = 5_000L
     }
 }
 

@@ -22,7 +22,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.live.LiveResolver
+import nl.agroqirax.top2000.core.live.Programme
 import nl.agroqirax.top2000.core.live.OnAir
 import nl.agroqirax.top2000.core.live.Play
 import nl.agroqirax.top2000.core.schedule.Schedule
@@ -61,7 +63,10 @@ class LiveEdition(
 
 enum class PlaybackStatus { STOPPED, BUFFERING, PLAYING }
 
-/** What NPO Radio 2 is playing, for the UI, the media notification, the tile and widgets. */
+/**
+ * What NPO Radio 2 is playing as the listener hears it (see [LiveDelay]), for the UI, the media
+ * notification, the tile and widgets.
+ */
 data class NowPlaying(
     val edition: EditionEntity? = null,
     val phase: Schedule.Phase = Schedule.Phase.UNSCHEDULED,
@@ -70,24 +75,34 @@ data class NowPlaying(
     val row: TimelineRow? = null,
     /** Our track id, also for radio songs outside the Top 2000 that we know. */
     val trackId: String? = null,
+    /** What to show: the song's, or with [isProgramme] the programme's (its presenters as the artist). */
     val artist: String? = null,
     val title: String? = null,
     val coverUrl: String? = null,
+    /** No song is on, and [title] names the programme. */
+    val isProgramme: Boolean = false,
+    /** The programme on air, when NPO said. */
+    val programme: Programme? = null,
+    /** Coming up in the Top 2000; between songs it starts with the next one. */
     val upNext: List<TimelineRow> = emptyList(),
-    /** The songs before [row], oldest first. */
+    /** The songs before [row] (or before the next one), oldest first. */
     val justPlayed: List<TimelineRow> = emptyList(),
 ) {
     val position: Int? get() = onAir?.position
-    val hasSong: Boolean get() = title != null
+    val hasSong: Boolean get() = title != null && !isProgramme
 }
 
 /**
- * Merges the local plan, NPO's miniplayer API and the ICY title of the stream.
+ * What's on, from NPO's miniplayer API (and the local plan when NPO can't be reached during the
+ * Top 2000; see [LiveResolver]), at the moment of the broadcast the listener hears:
+ * [LiveDelay.LISTENER_MS] ago, whether they listen, watch or neither. Between songs it shows the
+ * programme NPO lists.
  *
- * The miniplayer is only polled while the app is visible or the stream plays, and then roughly
- * once per song: the next request is timed for just after the current song's expected end. A new
- * ICY stream title (a song change heard in the stream) triggers an early check. Everything else
- * (widgets, notifications) runs on the plan alone.
+ * The miniplayer lists a song once it starts, up to ~35 s late (NPO's CDN caches it for 30 s), so
+ * it's asked once per song, timed for just after the current one's expected end, and then every
+ * [MIN_INTERVAL_MS] until the next one is listed or it's clearly talk. As the listener is 30 s
+ * behind, the next song is usually listed by the time they hear it start. Only while the app is
+ * visible or something plays; everything else (widgets, notifications) runs on the plan alone.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingRepository(
@@ -102,48 +117,36 @@ class NowPlayingRepository(
     /** Set by the playback service. */
     val playback = MutableStateFlow(PlaybackStatus.STOPPED)
 
-    /**
-     * While the visual radio plays: how far (ms) the picture on screen is behind the broadcast,
-     * i.e. wall-clock time minus the broadcast time being shown. Null when it isn't playing.
-     */
-    val videoLatency = MutableStateFlow<Long?>(null)
-
-    /** Set by the playback service: see [AudioDelay]. */
-    val audioDelay = MutableStateFlow(AudioDelay(connection = 0, ms = 0))
+    /** Set by the visual radio while it plays (the audio stream is paused then). */
+    val videoPlaying = MutableStateFlow(false)
 
     /**
-     * Set by the playback service: how far (ms) behind the stream server's live edge the audio
-     * connection started; null when unknown. See [nl.agroqirax.top2000.playback.LiveEdgeDataSource].
+     * For diagnostics, set by whichever player plays: how far (ms) behind the stream's timestamps
+     * it plays, which should be [LiveDelay.PLAYER_MS]. Null while neither plays.
      */
-    val streamBehindMs = MutableStateFlow<Long?>(null)
+    val playerOffsetMs = MutableStateFlow<Long?>(null)
 
     /** Debug builds: a pretend midnight (epoch ms, as heard) to try the New Year countdown with. */
     val newYearTest = MutableStateFlow<Long?>(null)
-
-    /**
-     * How far (ms) what the listener hears is behind the broadcast: the visual radio's latency, or
-     * the audio stream's delay (where it connected, the server's own delay, and its stops since);
-     * 0 when neither plays, on the assumption that they listen to a radio then.
-     */
-    fun listenerDelayMs(): Long {
-        videoLatency.value?.let { return it }
-        if (playback.value != PlaybackStatus.PLAYING) return 0
-        return (streamBehindMs.value ?: 0) + STREAM_LATENCY_MS + audioDelay.value.ms
-    }
 
     private val _plays = MutableStateFlow<List<Play>>(emptyList())
 
     /** NPO's recent plays as last fetched, newest first. */
     val plays: StateFlow<List<Play>> = _plays.asStateFlow()
 
+    private val _programmes = MutableStateFlow<List<Programme>>(emptyList())
+
+    /** The current and upcoming programmes as last fetched. */
+    val programmes: StateFlow<List<Programme>> = _programmes.asStateFlow()
+
     /** When the miniplayer was last asked and what went wrong, if anything (for diagnostics). */
     val lastFetch = MutableStateFlow<FetchInfo?>(null)
-    private val _icy = MutableStateFlow<IcyEvent?>(null)
-
-    /** The last stream title change heard in the audio, with when it was rendered. */
-    val icy: StateFlow<IcyEvent?> = _icy.asStateFlow()
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var lastFetchElapsed = 0L
+
+    /** When NPO last answered (elapsedRealtime), 0 never: without a recent answer the plan fills in. */
+    @Volatile
+    private var lastSuccessElapsed = 0L
     private val trackIds = HashMap<String, String?>()
 
     val liveEdition: StateFlow<LiveEdition?> = db.editions().observeLatest().flatMapLatest { edition ->
@@ -160,8 +163,9 @@ class NowPlayingRepository(
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(10_000), null)
 
-    val state: StateFlow<NowPlaying> = combine(liveEdition, _plays, clock.ticks(5_000)) { le, ps, now -> Triple(le, ps, now) }
-        .mapLatest { (le, ps, now) -> compute(le, ps, now) }
+    // Every second: a song listed ahead of the listener takes over the moment they hear it start.
+    val state: StateFlow<NowPlaying> = combine(liveEdition, _plays, _programmes, clock.ticks(1_000)) { le, ps, pr, _ -> Triple(le, ps, pr) }
+        .mapLatest { (le, ps, pr) -> compute(le, ps, pr, clock.heard()) }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.WhileSubscribed(10_000), NowPlaying())
 
@@ -174,24 +178,11 @@ class NowPlayingRepository(
     }
 
     /** A one-off answer for widgets and the tile, without keeping flows alive. */
-    suspend fun snapshot(): NowPlaying = compute(edition(), _plays.value, clock.now())
+    suspend fun snapshot(): NowPlaying = compute(edition(), _plays.value, _programmes.value, clock.heard())
 
     /** The newest edition, loading it if nothing is observing it right now. */
     suspend fun edition(): LiveEdition? =
         liveEdition.value ?: withTimeoutOrNull(5_000) { liveEdition.filterNotNull().first() }
-
-    /**
-     * Called by the player when it plays an ICY title. [boundary] is true when the title changed
-     * during continuous playback, i.e. a new song started at this moment in the audio; the first
-     * title after connecting just names whatever is already playing.
-     */
-    fun onIcyTitle(title: String, boundary: Boolean) {
-        _icy.value = IcyEvent(title, System.currentTimeMillis(), boundary, audioDelay.value)
-        scope.launch {
-            delay(ICY_SETTLE_MS) // give NPO a moment to register the new song
-            wake.trySend(Unit)
-        }
-    }
 
     /** Asks NPO again now (still no more often than every [MIN_INTERVAL_MS]); only while polling is active. */
     fun checkNow() {
@@ -208,6 +199,8 @@ class NowPlayingRepository(
                 lastFetchElapsed = SystemClock.elapsedRealtime()
                 runCatching { npo.miniplayer() }
                     .onSuccess {
+                        lastSuccessElapsed = SystemClock.elapsedRealtime()
+                        _programmes.value = Programme.from(it)
                         _plays.value = Play.from(it)
                         failures = 0
                         lastFetch.value = FetchInfo(System.currentTimeMillis(), null)
@@ -222,76 +215,72 @@ class NowPlayingRepository(
         }
     }
 
+    /** Timed by NPO's clock (the real one), not the listener's: NPO lists songs as they start. */
     private fun nextDelayMs(failures: Int): Long {
         if (failures > 0) return (30_000L shl (failures - 1).coerceAtMost(4)).coerceAtMost(300_000L)
         val now = System.currentTimeMillis() / 1000
         val end = _plays.value.firstOrNull()?.end
-        val live = liveEdition.value?.schedule?.phaseAt(clock.now()) == Schedule.Phase.LIVE
         return when {
-            end != null && end > now -> ((end - now + 8) * 1000).coerceIn(15_000, 120_000)
-            live -> 20_000
-            else -> 60_000
+            // Just after the newest song's expected end, when the next one may be listed.
+            end != null && end > now -> ((end - now + LISTED_AFTER_END_SECONDS) * 1000).coerceIn(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
+            // Ended, and nothing newer listed yet: NPO lists the next song late, or it's talk.
+            end != null && now - end < CATCH_UP_SECONDS -> MIN_INTERVAL_MS
+            // Talk, news, or nothing known: as often as NPO's cache refreshes.
+            else -> TALK_INTERVAL_MS
         }
     }
 
-    private suspend fun compute(le: LiveEdition?, ps: List<Play>, now: Long): NowPlaying {
-        val plays = if (clock.offsetSeconds == 0L) ps else emptyList()
+    /** What's on at [at], the broadcast moment the listener hears (epoch seconds, NPO's clock). */
+    private suspend fun compute(le: LiveEdition?, ps: List<Play>, programmes: List<Programme>, at: Long): NowPlaying {
+        // Time travel replays an old broadcast: today's plays and programmes don't belong in it.
+        val realTime = clock.offsetSeconds == 0L
+        val plays = if (realTime) ps else emptyList()
+        val npoAvailable = realTime && lastSuccessElapsed > 0 && SystemClock.elapsedRealtime() - lastSuccessElapsed < NPO_FRESH_MS
         val resolver = le?.resolver ?: LiveResolver(Schedule(LongArray(0)), null, emptyMap())
-        val onAir = resolver.resolve(plays, now)
-        val row = onAir.position?.let { le?.byPosition?.get(it) }
-        val play = onAir.play
+        val resolved = resolver.resolve(plays, at, npoAvailable)
+        val row = resolved.position?.let { le?.byPosition?.get(it) }
+        val play = resolved.play
+        val programme = programmes.firstOrNull { it.isOnAt(at) }.takeIf { realTime }
+        val isProgramme = !resolved.hasSong && programme != null
+        // The programme poses as a song: its times fill the progress bar.
+        val onAir = if (isProgramme) resolved.copy(start = programme!!.start, end = programme.end) else resolved
         val trackId = row?.trackId ?: play?.npoId?.let { id -> trackIds.getOrPut(id) { db.tracks().trackIdForNpoId(id) } }
+        val next = resolved.upcoming
         return NowPlaying(
             edition = le?.edition,
-            phase = le?.schedule?.phaseAt(now) ?: Schedule.Phase.UNSCHEDULED,
+            phase = le?.schedule?.phaseAt(at) ?: Schedule.Phase.UNSCHEDULED,
             onAir = onAir,
             row = row,
             trackId = trackId,
-            artist = row?.artist ?: play?.artist,
-            title = row?.title ?: play?.title,
-            coverUrl = row?.coverUrl ?: play?.coverUrl,
+            artist = row?.artist ?: play?.artist ?: programme?.presenters?.joinToString(", ")?.ifEmpty { null }?.takeIf { isProgramme },
+            title = row?.title ?: play?.title ?: programme?.name?.takeIf { isProgramme },
+            coverUrl = row?.coverUrl ?: play?.coverUrl ?: programme?.imageUrl?.takeIf { isProgramme },
+            isProgramme = isProgramme,
+            programme = programme,
             // Enough to fill living-room mode's up-next list on a big screen; most places show 2–3.
-            upNext = onAir.position?.let { le?.upNext(it, 12) }.orEmpty(),
-            justPlayed = onAir.position?.let { le?.justPlayed(it, 3) }.orEmpty(),
+            upNext = resolved.position?.let { le?.upNext(it, 12) }
+                ?: next?.let { listOfNotNull(le?.byPosition?.get(it)) + le?.upNext(it, 11).orEmpty() }.orEmpty(),
+            justPlayed = (resolved.position ?: next)?.let { le?.justPlayed(it, 3) }.orEmpty(),
         )
     }
 
     private companion object {
         const val TAG = "NowPlaying"
         const val MIN_INTERVAL_MS = 10_000L
-        const val ICY_SETTLE_MS = 4_000L
+        const val MAX_INTERVAL_MS = 120_000L
 
-        /** From the studio to the stream server's live edge (encoding and distribution). */
-        const val STREAM_LATENCY_MS = 0L
+        /** NPO's CDN keeps an answer for 30 s: asking more often between songs gains little. */
+        const val TALK_INTERVAL_MS = 30_000L
+
+        /** The first ask after a song's expected end (NPO registers the next one a few seconds in). */
+        const val LISTED_AFTER_END_SECONDS = 5L
+
+        /** How long after a song's end to keep asking every [MIN_INTERVAL_MS] for the next one. */
+        const val CATCH_UP_SECONDS = 90L
+
+        /** Without an answer from NPO for this long (offline), the Top 2000 plan fills in. */
+        const val NPO_FRESH_MS = 3 * 60_000L
     }
-}
-
-/**
- * An ICY title as the listener heard it; [atMillis] is wall-clock time of playout, when the
- * stream had fallen [delay] behind.
- */
-data class IcyEvent(val title: String, val atMillis: Long, val boundary: Boolean, val delay: AudioDelay) {
-    /**
-     * When the audio passes this point now, or would without its stops since: null after a
-     * reconnect, which comes in at a different point in the stream.
-     */
-    fun heardAt(now: AudioDelay): Long? = now.shift(atMillis, delay)
-}
-
-/**
- * How far (ms) the audio stream's [connection] has fallen behind since it connected.
- *
- * Icecast sends a burst of recent audio on connect and then keeps pace; the player keeps only the
- * last few seconds of the burst (see [nl.agroqirax.top2000.playback.LiveEdgeDataSource]). So a
- * connection only falls further behind while it's stopped and the broadcast goes on: paused, a
- * stall, or another app holding the audio focus. Anything timed by the audio moves along: a moment
- * heard at wall-clock `t` when the delay was `d` now plays at `t + (ms - d)`. Small delays are kept
- * (resuming is instant); larger ones reconnect to live, and [connection] counts those.
- */
-data class AudioDelay(val connection: Int, val ms: Long) {
-    /** [atMillis], timed when the delay was [then], moved along to this delay; null for another connection. */
-    fun shift(atMillis: Long, then: AudioDelay): Long? =
-        if (then.connection == connection) atMillis + ms - then.ms else null
 }
 
 /** A miniplayer request: when (wall-clock millis) and the error, or null when it worked. */

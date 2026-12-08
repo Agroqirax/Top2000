@@ -15,9 +15,9 @@ import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.data.db.AlertRow
 import nl.agroqirax.top2000.data.db.EditionEntity
 import nl.agroqirax.top2000.data.live.FetchInfo
-import nl.agroqirax.top2000.data.live.IcyEvent
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
+import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.live.Play
 import nl.agroqirax.top2000.data.prefs.AppSettings
 import java.time.Instant
@@ -33,8 +33,6 @@ private class Stored(
     val lastSync: Long,
     val notifiedUntil: Long,
     val lyricsOffsetMs: Long,
-    val lyricsVideoOffsetMs: Long,
-    val videoLatencyMs: Long?,
     val nextAlert: AlertRow?,
     val canPost: Boolean,
     val canScheduleExact: Boolean,
@@ -43,7 +41,7 @@ private class Stored(
 private class Live(
     val np: NowPlaying,
     val plays: List<Play>,
-    val icy: IcyEvent?,
+    val videoPlaying: Boolean,
     val playback: PlaybackStatus,
     val fetch: FetchInfo?,
 )
@@ -62,8 +60,8 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private val live = combine(np.state, np.plays, np.icy, np.playback, np.lastFetch) { state, plays, icy, playback, fetch ->
-        Live(state, plays, icy, playback, fetch)
+    private val live = combine(np.state, np.plays, np.videoPlaying, np.playback, np.lastFetch) { state, plays, video, playback, fetch ->
+        Live(state, plays, video, playback, fetch)
     }
 
     val sections: StateFlow<List<DebugSection>> = combine(live, stored, container.clock.ticks(1_000)) { l, s, now -> build(l, s, now) }
@@ -80,7 +78,7 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Midnight in 70 s, as heard: a minute of countdown, the last ten seconds, then the celebration. */
     fun testNewYear() {
-        np.newYearTest.value = container.clock.nowMillis() - np.listenerDelayMs() + 70_000
+        np.newYearTest.value = container.clock.heardMillis() + 70_000
     }
 
     fun stopNewYearTest() {
@@ -102,8 +100,6 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             lastSync = prefs.lastSync(),
             notifiedUntil = prefs.notifiedUntil(),
             lyricsOffsetMs = prefs.lyricsOffset.first(),
-            lyricsVideoOffsetMs = prefs.lyricsVideoOffset.first(),
-            videoLatencyMs = container.nowPlaying.videoLatency.value,
             nextAlert = edition?.let { container.db.favorites().upcomingAlerts(it.year, now).firstOrNull() },
             canPost = container.notifications.canPost(),
             canScheduleExact = container.alarms.canScheduleExact(),
@@ -123,6 +119,7 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
                 listOf(
                     "Real time" to time(realNow),
                     "App time" to time(now),
+                    "Heard (app time − ${LiveDelay.LISTENER_MS / 1000} s)" to time(container.clock.heard()),
                     "Time travel" to if (s.settings.timeTravelOffset == 0L) "off" else seconds(s.settings.timeTravelOffset),
                 ),
             ),
@@ -142,8 +139,11 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             DebugSection(
                 "On air (resolved)",
                 listOf(
+                    "Source" to (onAir?.source?.name ?: "—"),
                     "Position" to (onAir?.position?.let { "#$it" } ?: "—"),
-                    "Song" to (l.np.title?.let { "${l.np.artist} – $it" } ?: "—"),
+                    "Next (between songs)" to (onAir?.upcoming?.let { "#$it" } ?: "—"),
+                    "Shown" to (l.np.title?.let { "${l.np.artist} – $it" + if (l.np.isProgramme) " (programme)" else "" } ?: "—"),
+                    "Programme" to (l.np.programme?.let { "${it.name} ${time(it.start)}–${time(it.end)}" } ?: "—"),
                     "Confirmed by NPO" to (onAir?.confirmed?.toString() ?: "—"),
                     "Pending (about to start)" to (onAir?.pending?.toString() ?: "—"),
                     "Expected" to "${time(onAir?.start)} → ${time(onAir?.end)}",
@@ -168,15 +168,11 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
             DebugSection(
                 "Stream",
                 listOf(
-                    "Playback" to l.playback.name,
-                    "Audio started behind live" to (np.streamBehindMs.value?.let { "$it ms" } ?: "—"),
-                    "Audio behind from stops" to "${np.audioDelay.value.ms} ms",
-                    "Listener hears" to "${np.listenerDelayMs()} ms behind",
-                    "Last ICY title" to (l.icy?.title ?: "—"),
-                    "Heard at" to (l.icy?.let { time(it.atMillis / 1000) + if (it.boundary) " (song change)" else " (on connect)" } ?: "—"),
+                    "Audio" to l.playback.name,
+                    "Visual radio" to if (l.videoPlaying) "PLAYING" else "—",
+                    "Player behind timestamps" to (np.playerOffsetMs.value?.let { "$it ms (target ${LiveDelay.PLAYER_MS})" } ?: "—"),
+                    "Listener behind NPO" to "${LiveDelay.LISTENER_MS} ms (timestamps ${LiveDelay.STAMPS_BEHIND_NPO_MS} ms behind NPO)",
                     "Lyrics offset" to "${s.lyricsOffsetMs} ms",
-                    "Visual radio behind" to (s.videoLatencyMs?.let { "$it ms" } ?: "—"),
-                    "Lyrics video offset" to "${s.lyricsVideoOffsetMs} ms",
                 ),
             ),
             DebugSection(

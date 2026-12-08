@@ -20,6 +20,18 @@ class CoverUrlsTest {
     }
 
     @Test
+    fun programmePhotosAreSizedByHeightForASquareCrop() {
+        val photo = "https://radioimages.npox.nl/s3-nporadio2/4vf3us2ey9lx-morad-el-ouakili-2024.jpg?width=1200"
+        val bare = "https://radioimages.npox.nl/s3-nporadio2/4vf3us2ey9lx-morad-el-ouakili-2024.jpg"
+        assertEquals("$bare?height=160", CoverUrls.forSize(photo, 132))
+        assertEquals("$bare?height=600", CoverUrls.forSize(photo, 512))
+        // The big player: ~1000 px of cover gets all of 1200 px of height (1800×1200, cropped).
+        assertEquals("$bare?height=1200", CoverUrls.forSize(photo, 1000))
+        assertEquals("$bare?height=1200", CoverUrls.forSize(photo, 2400))
+        assertEquals("$bare?a=1&height=600", CoverUrls.forSize("$bare?width=600&a=1", 512))
+    }
+
+    @Test
     fun spotifyAndDeezerUseTheirSmallerVariants() {
         assertEquals(
             "https://i.scdn.co/image/ab67616d00001e024a96f1991f80e2f1e68d9fbf",

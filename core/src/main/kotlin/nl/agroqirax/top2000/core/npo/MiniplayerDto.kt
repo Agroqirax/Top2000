@@ -34,7 +34,17 @@ data class RadioBroadcast(
     val from: String? = null,
     val until: String? = null,
     val radioPresenters: List<Named> = emptyList(),
+    /** This broadcast's picture; often the same as its programme's. */
+    val radioPhotoAssets: PhotoAssets? = null,
+    val radioProgrammes: RadioProgramme? = null,
 )
+
+@Serializable
+data class RadioProgramme(val name: String? = null, val radioPhotoAssets: PhotoAssets? = null)
+
+/** One picture in a few widths. */
+@Serializable
+data class PhotoAssets(val url360: String? = null, val url600: String? = null, val url1200: String? = null)
 
 @Serializable
 data class Named(val name: String? = null)

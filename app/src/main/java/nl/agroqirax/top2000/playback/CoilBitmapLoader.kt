@@ -42,7 +42,8 @@ class CoilBitmapLoader(private val context: Context, private val scope: Coroutin
         return future
     }
 
-    private companion object {
+    companion object {
+        /** The artwork's size: what the notification and lock screen show at most. */
         const val ARTWORK_PX = 512
     }
 }

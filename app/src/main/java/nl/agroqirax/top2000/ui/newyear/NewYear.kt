@@ -61,7 +61,7 @@ private const val FIREWORKS_TAIL_MS = 3_000L
 
 /**
  * The New Year moment at the end of the Top 2000 (see [NewYear]), or null the rest of the year. It
- * follows the broadcast as the listener hears it: the stream or visual radio's delay is taken off.
+ * follows the broadcast as the listener hears it (see [nl.agroqirax.top2000.core.live.LiveDelay]).
  */
 @Composable
 fun rememberNewYearStage(): State<NewYear.Stage?> {
@@ -83,7 +83,7 @@ fun rememberNewYearStage(): State<NewYear.Stage?> {
         val year = Instant.ofEpochMilli(midnight).atZone(AMSTERDAM).year.let { if (test != null) it + 1 else it }
         val songEnd = numberOneEnd.takeIf { test == null }
         while (true) {
-            val heard = container.clock.nowMillis() - container.nowPlaying.listenerDelayMs()
+            val heard = container.clock.heardMillis()
             value = NewYear.stageAt(heard, midnight, year, songEnd)
             delay(NewYear.nextChangeMs(heard, midnight))
         }

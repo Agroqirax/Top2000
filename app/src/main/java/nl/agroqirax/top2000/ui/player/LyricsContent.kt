@@ -108,7 +108,7 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
 @Composable
 private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel) {
     val unsynced = !lyrics.synced
-    val offset = (state.sync == LyricsSync.STREAM || state.sync == LyricsSync.VIDEO) && abs(state.offsetMs) >= 100
+    val offset = state.sync == LyricsSync.NPO && abs(state.offsetMs) >= 100
     if (!unsynced && !offset) return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),

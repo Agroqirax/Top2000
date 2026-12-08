@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.live.OnAir
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -53,14 +54,15 @@ import nl.agroqirax.top2000.ui.components.remoteFocusRing
 
 /**
  * Song progress 0..1 from the expected start/end, as a progress indicator's lambda, or null while
- * unknown. [nowMillis] is the app's time in epoch milliseconds. The time is taken every frame but
- * only read while the indicator draws, so the bar moves smoothly without recomposing anything.
+ * unknown. [nowMillis] is the app's time in epoch milliseconds; the progress is the listener's,
+ * [LiveDelay.LISTENER_MS] behind. The time is taken every frame but only read while the indicator
+ * draws, so the bar moves smoothly without recomposing anything.
  */
 @Composable
 internal fun rememberProgress(onAir: OnAir?, nowMillis: () -> Long): (() -> Float)? {
-    val clock by rememberUpdatedState(nowMillis)
+    val clock by rememberUpdatedState { nowMillis() - LiveDelay.LISTENER_MS }
     val current by rememberUpdatedState(onAir)
-    val time = remember { mutableLongStateOf(nowMillis()) }
+    val time = remember { mutableLongStateOf(clock()) }
     val known = onAir?.progressMillis(time.longValue) != null
     LaunchedEffect(known) {
         while (known) withFrameMillis { time.longValue = clock() }
@@ -106,7 +108,7 @@ internal fun nowLabel(np: NowPlaying): String = when {
     np.onAir?.pending == true -> stringResource(R.string.player_coming_up)
     np.position != null && np.onAir?.confirmed == true -> stringResource(R.string.player_on_air)
     np.position != null -> stringResource(R.string.player_on_air_scheduled)
-    np.hasSong -> stringResource(R.string.player_on_radio2)
+    np.hasSong || np.isProgramme -> stringResource(R.string.player_on_radio2)
     else -> stringResource(R.string.station_name)
 }
 

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.LaunchedEffect
+import nl.agroqirax.top2000.ui.player.nowLabel
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ fun LiveScreen(
             item {
                 val np = state.nowPlaying
                 when {
-                    state.phase == Schedule.Phase.LIVE && np.row != null -> OnAirCard(np, onOpenSong)
+                    state.phase == Schedule.Phase.LIVE && np.title != null -> OnAirCard(np, onOpenSong)
                     state.phase == Schedule.Phase.BEFORE && edition?.plannedStart != null -> CountdownCard(
                         title = stringResource(R.string.live_starts_in, edition.year),
                         target = edition.plannedStart,
@@ -158,38 +159,32 @@ private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
 }
 
+/** The Top 2000 song on air, or between songs the programme (or a song NPO doesn't place in the list). */
 @Composable
 private fun OnAirCard(np: NowPlaying, onOpenSong: (String) -> Unit) {
-    val row = np.row ?: return
+    val row = np.row
     val onAir = np.onAir
     val clock = LocalContext.current.applicationContext.container.clock
     val progress = rememberProgress(onAir, clock::nowMillis)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().clickable { onOpenSong(row.trackId) },
+        modifier = Modifier.fillMaxWidth().then(if (row != null) Modifier.clickable { onOpenSong(row.trackId) } else Modifier),
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(
-                stringResource(
-                    when {
-                        onAir?.pending == true -> R.string.player_coming_up
-                        onAir?.confirmed == true -> R.string.player_on_air
-                        else -> R.string.player_on_air_scheduled
-                    },
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Text(nowLabel(np), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CoverImage(row.coverUrl, 112.dp, corner = 28.dp)
+                CoverImage(np.coverUrl, 112.dp, corner = 28.dp)
                 Spacer(Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
-                    PositionNumber(row.position, large = true)
-                    Text(row.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(row.artist, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
-                    DeltaChip(row.position, row.previousPosition, row.isReentry)
+                    if (row != null) PositionNumber(row.position, large = true)
+                    Text(np.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    np.artist?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (row != null) {
+                        Spacer(Modifier.height(4.dp))
+                        DeltaChip(row.position, row.previousPosition, row.isReentry)
+                    }
                 }
             }
             if (progress != null) {

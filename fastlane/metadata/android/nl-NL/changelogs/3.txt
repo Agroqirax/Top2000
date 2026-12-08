@@ -1,7 +1,6 @@
 • Oudejaarsavond: na #1 telt de app af naar middernacht waar de songtekst staat, met vuurwerk
-• De radiostream loopt nu zo'n 10 s achter op de uitzending in plaats van een minuut
-• Na een pauze of telefoontje speelt de radio weer live verder
+• Radio en visual radio lopen gelijk via NPO's eigen stream: naadloos wisselen, beter geluid, minder haperen
+• Toont wat er echt op is, tussen nummers het programma; de songtekst loopt door bij pauze
 • Songteksten voor meer nummers, zoals titels met "(Albumversie)"
-• Lange lijsten hebben rechts een greep om snel te scrollen
-• Verhalen bij nummers tonen geen losse HTML-tags meer
-• Woonkamermodus: nettere regelafstand in de lijst "Hierna"
+• Een greep om snel door lange lijsten te scrollen
+• Opgelost: losse HTML in verhalen, regelafstand in woonkamermodus

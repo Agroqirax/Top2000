@@ -62,7 +62,7 @@ class NowPlayingWidget : GlanceAppWidget() {
     private suspend fun load(context: Context): Data {
         val c = context.container
         val np = c.nowPlaying.snapshot()
-        return Data(np, c.nowPlaying.playback.value, widgetCover(context, np.coverUrl), widgetColors(context, np.coverUrl), c.clock.now())
+        return Data(np, c.nowPlaying.playback.value, widgetCover(context, np.coverUrl), widgetColors(context, np.coverUrl), c.clock.heard())
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {

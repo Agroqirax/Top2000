@@ -1,0 +1,19 @@
+#EXTM3U
+#EXT-X-VERSION:4
+## Created with Unified Streaming Platform  (version=1.15.5-31515)
+
+# AUDIO groups
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aacl-64",LANGUAGE="nl",NAME="Dutch; Flemish",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="2",URI="hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=64000.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aacl-128",LANGUAGE="nl",NAME="Dutch; Flemish",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="2",URI="hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=128000.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aacl-160",LANGUAGE="nl",NAME="Dutch; Flemish",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="2",URI="hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=160000.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aacl-256",LANGUAGE="nl",NAME="Dutch; Flemish",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="2",URI="hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=256000.m3u8"
+
+# variants
+#EXT-X-STREAM-INF:BANDWIDTH=72000,AVERAGE-BANDWIDTH=65000,CODECS="mp4a.40.2",AUDIO="audio-aacl-64"
+hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=64000.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=143000,AVERAGE-BANDWIDTH=130000,CODECS="mp4a.40.2",AUDIO="audio-aacl-128"
+hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=128000.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=178000,AVERAGE-BANDWIDTH=162000,CODECS="mp4a.40.2",AUDIO="audio-aacl-160"
+hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=160000.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=285000,AVERAGE-BANDWIDTH=259000,CODECS="mp4a.40.2",AUDIO="audio-aacl-256"
+hdntl=exp=1796843968~acl=%2fL1%2fcb60cbaa%2fbd370791.isml%2f*~id=test~data=hdntl~hmac=00/bd370791-audio_dut=256000.m3u8

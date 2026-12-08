@@ -28,11 +28,11 @@ enum class ColorSource {
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** NPO's Icecast streams for Radio 2. */
-enum class StreamQuality(val url: String, val kbps: Int) {
-    NORMAL("https://icecast.omroep.nl/radio2-bb-aac", 64),
-    HIGH("https://icecast.omroep.nl/radio2-bb-mp3", 192),
-    DATA_SAVER("https://icecast.omroep.nl/radio2-sb-aac", 32),
+/** The bitrates of NPO's live audio (AAC over HLS, the same as NPO's own player). */
+enum class StreamQuality(val kbps: Int) {
+    NORMAL(128),
+    HIGH(256),
+    DATA_SAVER(64),
 }
 
 /** How much of NPO's visual radio stream (480p to 1080p) to allow. */
@@ -75,8 +75,9 @@ class SettingsRepository(private val context: Context) {
         val seedVersion = intPreferencesKey("seed_version")
         val lastSync = longPreferencesKey("last_sync")
         val lastScrape = longPreferencesKey("last_scrape")
-        val lyricsOffset = longPreferencesKey("lyrics_offset_ms")
-        val lyricsVideoOffset = longPreferencesKey("lyrics_video_offset_ms")
+        // Learned against NPO's start times; the older keys (lyrics_offset_ms, against the
+        // Icecast titles, and lyrics_video_offset_ms) measured something else.
+        val lyricsOffset = longPreferencesKey("lyrics_npo_offset_ms")
         val debugUnlocked = booleanPreferencesKey("debug_unlocked")
     }
 
@@ -120,15 +121,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDebugUnlocked(value: Boolean) = edit { it[Keys.debugUnlocked] = value }
 
     /**
-     * Milliseconds between NPO's ICY title change and the song really starting, as learned from
+     * Milliseconds between a song's start as NPO lists it and its lyrics' time 0, as learned from
      * tap-to-sync. Kept out of [settings] so adjusting it doesn't redraw the whole theme.
      */
     val lyricsOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsOffset] ?: 0L }.distinctUntilChanged()
     suspend fun setLyricsOffset(value: Long) = edit { it[Keys.lyricsOffset] = value }
-
-    /** The same for the visual radio: between the song's start as NPO lists it and the song really starting. */
-    val lyricsVideoOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsVideoOffset] ?: 0L }.distinctUntilChanged()
-    suspend fun setLyricsVideoOffset(value: Long) = edit { it[Keys.lyricsVideoOffset] = value }
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }

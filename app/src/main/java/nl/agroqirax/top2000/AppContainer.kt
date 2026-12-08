@@ -1,6 +1,6 @@
 package nl.agroqirax.top2000
 
-import nl.agroqirax.top2000.data.live.VisualRadioRepository
+import nl.agroqirax.top2000.data.live.LiveStreams
 import android.app.Application
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +61,7 @@ class AppContainer(private val app: Application) {
     val nowPlaying = NowPlayingRepository(db, npo, clock, scope)
     val trackDetails = TrackDetailsRepository(db, npo, clock)
     val lyrics = LyricsRepository(http)
-    val visualRadio = VisualRadioRepository(npo, clock)
+    val liveStreams = LiveStreams(npo, clock)
 
     val player = PlayerConnection(app)
     val widgets = WidgetUpdater(app, db, settings, nowPlaying, clock)

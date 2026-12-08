@@ -3,6 +3,7 @@ package nl.agroqirax.top2000.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.delay
+import nl.agroqirax.top2000.core.live.LiveDelay
 
 /**
  * The app's notion of "now" in epoch seconds. In debug builds a time-travel offset can be set
@@ -16,6 +17,15 @@ class AppClock {
 
     /** [now] in epoch milliseconds, for what moves smoothly (progress bars). */
     fun nowMillis(): Long = System.currentTimeMillis() + offsetSeconds * 1000
+
+    /**
+     * The moment of the broadcast the listener hears now (epoch ms, on NPO's clock): [nowMillis]
+     * less [LiveDelay.LISTENER_MS]. The same whether they listen, watch, or neither: see [LiveDelay].
+     */
+    fun heardMillis(): Long = nowMillis() - LiveDelay.LISTENER_MS
+
+    /** [heardMillis] in epoch seconds. */
+    fun heard(): Long = heardMillis() / 1000
 
     /** Wall-clock time, ignoring time travel: for cache ages and network politeness. */
     fun realNow(): Long = System.currentTimeMillis() / 1000
