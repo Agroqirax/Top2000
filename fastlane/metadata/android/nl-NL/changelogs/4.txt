@@ -1,3 +1,4 @@
 • Hoezen voor nummers waar NPO er geen van heeft, via Deezer: in lijsten, de speler, de mediamelding en widgets
 • Tik in de speler op de titel voor de pagina van het nummer en op de artiest voor die van de artiest
 • Geen moment stilte meer bij het wisselen tussen Visual Radio en de audiostream
+• De grafiek met de geschiedenis zoomt in op de posities van het nummer, dus nummers laag in de lijst zitten niet meer platgedrukt onderin
