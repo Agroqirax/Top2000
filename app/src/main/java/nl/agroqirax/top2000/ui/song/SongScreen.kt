@@ -246,11 +246,12 @@ private fun ThisEditionCard(state: SongState) {
                 if (latest == null) {
                     Text(stringResource(R.string.song_not_in_edition), style = MaterialTheme.typography.titleMedium)
                 } else {
-                    latest.plannedTime?.let {
-                        Text(stringResource(R.string.song_planned_at, TimeFormat.dayTime(it)), style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        latest.plannedTime?.let {
+                            Text(stringResource(R.string.song_planned_at, TimeFormat.dayTime(it)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
+                        }
+                        DeltaChip(latest.position, state.previousOfLatest, state.previousOfLatest == null && state.history.size > 1)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    DeltaChip(latest.position, state.previousOfLatest, state.previousOfLatest == null && state.history.size > 1)
                 }
             }
             if (latest != null) PositionNumber(latest.position, large = true)

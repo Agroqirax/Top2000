@@ -438,7 +438,7 @@ private class SongLinks(np: NowPlaying, actions: PlayerActions) {
 private fun Modifier.link(onClick: (() -> Unit)?, label: String): Modifier =
     if (onClick == null) this else clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
 
-/** Position, title with its change since last year, and artist · release year, on few lines. */
+/** Position, title, and artist · release year with the change since last year, on few lines. */
 @Composable
 private fun SongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier = Modifier) {
     val links = SongLinks(np, actions)
@@ -453,27 +453,29 @@ private fun SongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier 
             )
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    np.title ?: stringResource(R.string.station_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).link(links.song, stringResource(R.string.action_song_details)),
-                )
-                if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
-            }
+            Text(
+                np.title ?: stringResource(R.string.station_name),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.link(links.song, stringResource(R.string.action_song_details)),
+            )
             val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
-            if (artist.isNotEmpty()) {
-                Text(
-                    artist,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.link(links.artist, stringResource(R.string.action_artist_page)),
-                )
+            if (artist.isNotEmpty() || row != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (artist.isNotEmpty()) {
+                        Text(
+                            artist,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).link(links.artist, stringResource(R.string.action_artist_page)),
+                        )
+                    }
+                    if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
+                }
             }
         }
     }

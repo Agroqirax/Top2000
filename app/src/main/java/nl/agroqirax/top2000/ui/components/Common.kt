@@ -112,9 +112,13 @@ fun PositionNumber(position: Int, modifier: Modifier = Modifier, large: Boolean 
     )
 }
 
-/** Movement compared to the previous edition: ▲ risen, ▼ fallen, = stale, NEW, RE(-entry). */
+/**
+ * Movement compared to the previous edition: ▲ risen, ▼ fallen, = stale, NEW, RE(-entry). Where a
+ * song is shown big it ends the artist · year line; in lists it starts it, so the pills line up.
+ * [scale]: larger, as in living-room mode.
+ */
 @Composable
-fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifier: Modifier = Modifier) {
+fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifier: Modifier = Modifier, scale: Float = 1f) {
     val colors = MaterialTheme.colorScheme
     val movement = LocalMovementColors.current
     val (text, container, content) = when {
@@ -125,11 +129,12 @@ fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifie
         else -> Triple("=", colors.surfaceContainerHighest, colors.onSurfaceVariant)
     }
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
+        val style = MaterialTheme.typography.labelMedium
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp * scale, vertical = 2.dp * scale),
         )
     }
 }

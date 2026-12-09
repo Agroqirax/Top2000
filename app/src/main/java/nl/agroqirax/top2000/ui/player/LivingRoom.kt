@@ -375,7 +375,8 @@ private class LivingRoomUi(
                 val row = np.row
                 val line = listOfNotNull(np.artist ?: nowLabel(np), row?.releaseYear?.toString()).joinToString(" · ")
                 Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
+                // Sized to go with the line it ends.
+                if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry, scale = 1.4f * s)
             }
         }
     }
