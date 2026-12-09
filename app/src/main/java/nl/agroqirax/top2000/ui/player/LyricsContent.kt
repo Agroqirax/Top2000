@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -52,7 +53,9 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,7 +109,7 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
                 else -> Lines(lyrics, state, livingRoom, onTap = { vm.syncTo(it) })
             }
         }
-        if (lyrics != null) Credit(if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp))
+        if (lyrics != null) Credit(if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp), livingRoom)
     }
 }
 
@@ -258,19 +261,48 @@ private fun Modifier.fadingEdges(edge: Dp): Modifier = this
         )
     }
 
-/** Credit with a link to the source. */
+/**
+ * Credit with a link to the source. In [livingRoom] it can be tapped but never takes focus, like
+ * the lines: the remote stays on the controls (and a TV may have no browser to open it in).
+ */
 @Composable
-private fun Credit(padding: PaddingValues) {
-    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
+private fun Credit(padding: PaddingValues, livingRoom: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val uriHandler = LocalUriHandler.current
+    // Focused (by a keyboard) it's filled in, so it can be seen where focus went.
+    val link = TextLinkStyles(
+        style = SpanStyle(color = scheme.primary),
+        focusedStyle = SpanStyle(color = scheme.onPrimary, background = scheme.primary, textDecoration = TextDecoration.Underline),
+    )
     val from = stringResource(R.string.lyrics_from)
     val text = buildAnnotatedString {
         append("$from ")
-        withLink(LinkAnnotation.Url("https://lrclib.net", link)) { append("LRCLIB") }
+        // A link in the text takes focus by itself, so in living-room mode the whole credit is the link.
+        if (livingRoom) {
+            withStyle(link.style!!) { append("LRCLIB") }
+        } else {
+            withLink(LinkAnnotation.Url(LRCLIB_URL, link)) { append("LRCLIB") }
+        }
     }
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(padding),
+        color = scheme.onSurfaceVariant,
+        modifier = if (livingRoom) {
+            Modifier
+                .padding(padding)
+                .focusProperties { canFocus = false }
+                .clickable {
+                    // Nothing to open it in (no browser): then the tap does nothing.
+                    try {
+                        uriHandler.openUri(LRCLIB_URL)
+                    } catch (_: IllegalArgumentException) {
+                    }
+                }
+        } else {
+            Modifier.fillMaxWidth().padding(padding)
+        },
     )
 }
+
+private const val LRCLIB_URL = "https://lrclib.net"
