@@ -375,7 +375,7 @@ fun SearchChips(state: SearchState, vm: SearchViewModel, modifier: Modifier = Mo
                 selected = state.favorites,
                 onClick = vm::toggleFavorites,
                 label = { Text(stringResource(R.string.filter_favorites)) },
-                leadingIcon = { AppIcon(R.drawable.ic_favorite, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                leadingIcon = { ChipIcon(ListFilter.FAVORITES) },
             )
         }
         // Favourites is about you, the rest about an edition's list.
@@ -390,6 +390,7 @@ fun SearchChips(state: SearchState, vm: SearchViewModel, modifier: Modifier = Mo
                 selected = state.movement == f,
                 onClick = { vm.toggleMovement(f) },
                 label = { Text(stringResource(filterLabel(f))) },
+                leadingIcon = { ChipIcon(f) },
             )
         }
     }
@@ -405,6 +406,7 @@ private fun EditionChip(state: SearchState, vm: SearchViewModel) {
             selected = state.inEdition,
             onClick = { open = true },
             label = { Text(stringResource(R.string.search_in_edition, year)) },
+            leadingIcon = { AppIcon(R.drawable.ic_calendar, null, Modifier.size(FilterChipDefaults.IconSize)) },
             trailingIcon = { AppIcon(R.drawable.ic_expand_more, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -425,6 +427,20 @@ private fun EditionChip(state: SearchState, vm: SearchViewModel) {
         }
     }
 }
+
+fun filterIcon(f: ListFilter): Int = when (f) {
+    ListFilter.ALL -> R.drawable.ic_list
+    ListFilter.FAVORITES -> R.drawable.ic_favorite
+    ListFilter.NEW -> R.drawable.ic_new
+    ListFilter.REENTRIES -> R.drawable.ic_replay
+    ListFilter.RISERS -> R.drawable.ic_trending_up
+    ListFilter.FALLERS -> R.drawable.ic_trending_down
+    ListFilter.UNCHANGED -> R.drawable.ic_trending_flat
+}
+
+/** [f]'s icon, sized for a chip. */
+@Composable
+fun ChipIcon(f: ListFilter) = AppIcon(filterIcon(f), null, Modifier.size(FilterChipDefaults.IconSize))
 
 fun filterLabel(f: ListFilter): Int = when (f) {
     ListFilter.ALL -> R.string.filter_all

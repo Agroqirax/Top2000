@@ -1,6 +1,7 @@
 package nl.agroqirax.top2000.ui.list
 
 import nl.agroqirax.top2000.ui.components.SortMenu
+import nl.agroqirax.top2000.ui.search.ChipIcon
 import nl.agroqirax.top2000.ui.search.filterLabel
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
@@ -362,6 +363,7 @@ private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
                 selected = f == selected,
                 onClick = { onSelect(if (f == selected) ListFilter.ALL else f) },
                 label = { Text(stringResource(filterLabel(f))) },
+                leadingIcon = { ChipIcon(f) },
             )
         }
     }
