@@ -51,6 +51,12 @@
     <string name="search_all_empty">No song in any edition matches.</string>
     <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
     <string name="search_all_songs">All songs</string>
+    <string name="sort_order">Order</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+    <string name="sort_group">Group</string>
+    <string name="sort_group_position">Per 100</string>
+    <string name="sort_group_time">Per hour</string>
 
     <!-- Live -->
     <string name="live_up_next">Up next</string>

@@ -1,10 +1,10 @@
-• Hoezen via Deezer voor nummers zonder hoes van NPO
+• Hoezen via Deezer als NPO er geen heeft
 • Speler: tik titel of artiest voor hun pagina; lange titels schuiven
 • Geen stilte bij wisselen tussen Visual Radio en audio
 • Songteksten vervagen aan de randen
 • Geschiedenisgrafiek zoomt in op de posities
 • Overal dezelfde nummerrij met hartje
-• Eén zoekfunctie voor alle nummers, met filters
+• Zoek in alle nummers met filters; kies volgorde en groepen
 • Import en stemlijsten: los of alles tegelijk als favoriet
 • Zichtbaar in muziekwidgets van launchers
 • TV: jaarkeuze opent bij het gekozen jaar

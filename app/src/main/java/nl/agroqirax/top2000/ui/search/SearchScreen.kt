@@ -1,5 +1,11 @@
 package nl.agroqirax.top2000.ui.search
 
+import nl.agroqirax.top2000.ui.list.FastScroller
+import nl.agroqirax.top2000.ui.components.SortMenu
+import nl.agroqirax.top2000.data.prefs.ListSort
+import nl.agroqirax.top2000.ui.components.TimeFormat
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.VerticalDivider
@@ -92,6 +98,30 @@ private val MOVEMENT = listOf(ListFilter.NEW, ListFilter.REENTRIES, ListFilter.R
 
 private data class Chips(val favorites: Boolean, val inEdition: Boolean, val movement: ListFilter?)
 
+/** A line of the results: a song, or the header of a group. */
+sealed interface SearchItem {
+    val key: Any
+
+    data class Song(val row: SearchRow) : SearchItem {
+        override val key: Any get() = row.trackId
+    }
+
+    /** Positions [start] to [start] + 99. */
+    data class Hundred(val start: Int) : SearchItem {
+        override val key: Any get() = "c$start"
+    }
+
+    /** The hour starting at [time] (epoch seconds) of the broadcast. */
+    data class Hour(val time: Long) : SearchItem {
+        override val key: Any get() = "h$time"
+    }
+
+    /** The [count] songs after it aren't in the edition's list. */
+    data class NotInList(val count: Int) : SearchItem {
+        override val key: Any get() = "out"
+    }
+}
+
 data class SearchState(
     val query: String = "",
     val years: List<Int> = emptyList(),
@@ -101,23 +131,26 @@ data class SearchState(
     val inEdition: Boolean = false,
     /** One of [MOVEMENT], or null. */
     val movement: ListFilter? = null,
-    /** False while there's nothing to search for: no words and no chips. */
-    val active: Boolean = false,
-    /** The results the other way round: the list from 2000 to 1, the biggest movers last. */
-    val reversed: Boolean = false,
+    val sort: ListSort = ListSort(),
+    /** The songs found, in order. */
     val results: List<SearchRow> = emptyList(),
+    /** [results] with their group headers. */
+    val items: List<SearchItem> = emptyList(),
 )
 
 /**
  * Searches every song that was ever in the Top 2000, in memory (≈5k rows), by words or position,
- * narrowed by the chips: favourites, in an edition's list, and that list's movers.
+ * narrowed by the chips: favourites, in an edition's list, and that list's movers. With nothing
+ * typed it lists all the chips let through. Songs in the edition's list come first, by position
+ * and grouped ([ListSort]); the rest after them, best-placed ever first. Risers and fallers go
+ * by how far they moved instead, without groups.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPreset()) : ViewModel() {
     private val favorites = FavoritesRepository(container.db, container.clock)
+    private val settings = container.settings
     private val query = MutableStateFlow(preset.query)
     private val chosenYear = MutableStateFlow(preset.year)
-    private val reversed = MutableStateFlow(false)
     private val chips = MutableStateFlow(
         preset.filter.takeIf { it in MOVEMENT }.let { movement ->
             Chips(favorites = preset.filter == ListFilter.FAVORITES, inEdition = preset.inEdition || movement != null, movement = movement)
@@ -127,30 +160,24 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
     private val year = combine(chosenYear, years) { y, all -> y?.takeIf { it in all } ?: all.firstOrNull() }.distinctUntilChanged()
     private val rows = year.flatMapLatest { y -> if (y == null) flowOf(emptyList()) else container.db.tracks().searchRows(y) }
 
-    private val options = combine(chips, reversed) { c, r -> c to r }
+    // Remembered: the order and groups last chosen, in any search.
+    private val options = combine(chips, settings.listSort) { c, o -> c to o }
 
-    val state: StateFlow<SearchState> = combine(query, options, years, year, rows) { q, (c, reverse), all, y, rs ->
+    val state: StateFlow<SearchState> = combine(query, options, years, year, rows) { q, (c, o), all, y, rs ->
         val words = TextNormalizer.tokens(TextNormalizer.title(q))
         val number = q.trim().toIntOrNull()
-        val active = words.isNotEmpty() || c.favorites || c.inEdition
-        val results = if (!active) {
-            emptyList()
-        } else {
-            rs.filter { r ->
-                (words.isEmpty() || (number != null && r.position == number) || words.all { r.searchText.contains(it) }) &&
-                    (!c.favorites || r.isFavorite) &&
-                    (!c.inEdition || r.position != null) &&
-                    (c.movement == null || r.moved(c.movement))
-            }.let { list ->
-                when {
-                    c.movement == ListFilter.RISERS -> list.sortedByDescending { it.previousPosition!! - it.position!! }
-                    c.movement == ListFilter.FALLERS -> list.sortedByDescending { it.position!! - it.previousPosition!! }
-                    c.inEdition -> list.sortedBy { it.position }
-                    else -> list
-                }
-            }
+        val found = rs.filter { r ->
+            (words.isEmpty() || (number != null && r.position == number) || words.all { r.searchText.contains(it) }) &&
+                (!c.favorites || r.isFavorite) &&
+                (!c.inEdition || r.position != null) &&
+                (c.movement == null || r.moved(c.movement))
         }
-        SearchState(q, all, y, c.favorites, c.inEdition, c.movement, active, reverse, if (reverse) results.asReversed() else results)
+        val items = when (c.movement) {
+            ListFilter.RISERS -> found.sortedByDescending { it.previousPosition!! - it.position!! }.ordered(o).map(SearchItem::Song)
+            ListFilter.FALLERS -> found.sortedByDescending { it.position!! - it.previousPosition!! }.ordered(o).map(SearchItem::Song)
+            else -> grouped(found, o)
+        }
+        SearchState(q, all, y, c.favorites, c.inEdition, c.movement, o, items.mapNotNull { (it as? SearchItem.Song)?.row }, items)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchState())
@@ -161,7 +188,9 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
 
     fun toggleFavorites() = chips.update { it.copy(favorites = !it.favorites) }
 
-    fun toggleOrder() = reversed.update { !it }
+    fun setSort(value: ListSort) {
+        viewModelScope.launch { settings.setListSort(value) }
+    }
 
     /** Only songs in [value]'s list; null: every song (positions still shown for the edition chosen last). */
     fun setEdition(value: Int?) {
@@ -174,6 +203,27 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
     }
 
     fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
+}
+
+private fun <T> List<T>.ordered(sort: ListSort) = if (sort.descending) asReversed() else this
+
+/** Songs in the list by position under a header per 100 or per hour (when planned), then the rest. */
+private fun grouped(found: List<SearchRow>, sort: ListSort): List<SearchItem> {
+    val (inList, rest) = found.partition { it.position != null }
+    return buildList(found.size + 40) {
+        var last: SearchItem? = null
+        inList.sortedBy { it.position }.ordered(sort).forEach { row ->
+            val time = row.plannedTime
+            val header = if (sort.byTime && time != null) SearchItem.Hour(time - time % 3600) else SearchItem.Hundred((row.position!! - 1) / 100 * 100 + 1)
+            if (header != last) add(header)
+            last = header
+            add(SearchItem.Song(row))
+        }
+        if (rest.isNotEmpty()) {
+            if (inList.isNotEmpty()) add(SearchItem.NotInList(rest.size))
+            rest.forEach { add(SearchItem.Song(it)) }
+        }
+    }
 }
 
 private fun SearchRow.moved(filter: ListFilter): Boolean {
@@ -201,30 +251,77 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit, preset: Searc
                 navigationIcon = {
                     IconButton(onClick = onBack) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
                 },
-                actions = {
-                    IconButton(onClick = vm::toggleOrder) { AppIcon(R.drawable.ic_sort, stringResource(R.string.action_sort)) }
-                },
+                actions = { SortMenu(state.sort, vm::setSort) },
             )
         },
     ) { padding ->
         Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
             SearchChips(state, vm)
-            if (state.active && state.results.isEmpty()) {
+            if (state.items.isEmpty() && state.years.isNotEmpty()) {
                 Box(Modifier.aboveMiniPlayer().fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.search_all_empty))
                 }
             }
-            val list = rememberLazyListState()
-            LazyColumn(
-                state = list,
-                contentPadding = PaddingValues(top = 4.dp, bottom = padding.bottomWithOverlay()),
-                modifier = Modifier.fillMaxSize().dpadScroll(list),
-            ) {
-                items(state.results, key = { it.trackId }) { row ->
-                    TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
+            SearchResults(state, onOpenSong, vm::toggleFavorite, PaddingValues(top = 4.dp, bottom = padding.bottomWithOverlay()))
+        }
+    }
+}
+
+/** The results under their group headers, with a scrubber that shows the group it's at. */
+@Composable
+private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onToggleFavorite: (SearchRow) -> Unit, contentPadding: PaddingValues) {
+    val items = state.items
+    val notInList = items.firstNotNullOfOrNull { it as? SearchItem.NotInList }?.let { stringResource(R.string.favorites_not_in_list, it.count, state.year ?: 0) }
+    fun title(item: SearchItem): String? = when (item) {
+        is SearchItem.Hundred -> "${item.start}–${item.start + 99}"
+        is SearchItem.Hour -> "${TimeFormat.day(item.time)} · ${TimeFormat.time(item.time)}"
+        is SearchItem.NotInList -> notInList
+        is SearchItem.Song -> null
+    }
+    // For each item, the index of the header of its group; -1 before any (risers and fallers have none).
+    val sections = remember(items) {
+        var header = -1
+        IntArray(items.size) { i -> if (items[i] !is SearchItem.Song) header = i; header }
+    }
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().dpadScroll(list)) {
+            items.forEach { item ->
+                when (item) {
+                    is SearchItem.Song -> item(key = item.key) {
+                        val row = item.row
+                        TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { onToggleFavorite(row) }, modifier = Modifier.animateItem())
+                    }
+                    else -> stickyHeader(key = item.key) { GroupHeader(title(item).orEmpty()) }
                 }
             }
         }
+        FastScroller(
+            listState = list,
+            itemCount = items.size,
+            // The group it's at; without groups, the position of the song there.
+            label = { i ->
+                sections.getOrNull(i)?.takeIf { it >= 0 }?.let { title(items[it]) }
+                    ?: (items.getOrNull(i) as? SearchItem.Song)?.row?.position?.let { "#$it" }.orEmpty()
+            },
+            // By the hour it goes from hour to hour, as in the List tab.
+            target = { i -> if (state.sort.byTime) sections[i].coerceAtLeast(0) else i },
+            onScrub = {},
+            modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
+        )
+    }
+}
+
+@Composable
+private fun GroupHeader(title: String) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
     }
 }
 

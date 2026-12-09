@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.list
 
+import nl.agroqirax.top2000.data.prefs.ListSort
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,8 +29,8 @@ data class TimelineState(
     val year: Int? = null,
     val rows: List<TimelineRow> = emptyList(),
     val filter: ListFilter = ListFilter.ALL,
-    /** true: broadcast order (2000 → 1), false: chart order (1 → 2000). */
-    val broadcastOrder: Boolean = false,
+    /** The order (descending: as broadcast, 2000 → 1) and groups, shared by all lists. */
+    val sort: ListSort = ListSort(),
     val hasSchedule: Boolean = false,
     val phase: Schedule.Phase = Schedule.Phase.UNSCHEDULED,
     /** Position on air according to the plan, while this edition is being broadcast. */
@@ -52,7 +53,6 @@ class TimelineViewModel(
 
     private val year = MutableStateFlow(initialYear)
     private val filter = MutableStateFlow(initialFilter)
-    private val orderOverride = MutableStateFlow<Boolean?>(null)
 
     private val editions = db.editions().observeAll()
     private val selectedYear = combine(year, editions) { y, eds -> y ?: eds.firstOrNull()?.year }.distinctUntilChanged()
@@ -69,7 +69,8 @@ class TimelineViewModel(
         }
     }
 
-    private val options = combine(filter, orderOverride) { f, o -> f to o }
+    private val settings = container.settings
+    private val options = combine(filter, settings.listSort) { f, o -> f to o }
 
     private val livePosition = container.nowPlaying.state
         .map { np -> np.edition?.year?.let { year -> np.position?.let { year to it } } }
@@ -82,7 +83,6 @@ class TimelineViewModel(
         } else {
             null
         }
-        val broadcastOrder = o ?: (phase == Schedule.Phase.BEFORE || phase == Schedule.Phase.LIVE)
         val rows = ed.rows.filter { r ->
             when (f) {
                 ListFilter.ALL -> true
@@ -97,7 +97,7 @@ class TimelineViewModel(
             when (f) {
                 ListFilter.RISERS -> list.sortedByDescending { it.previousPosition!! - it.position }
                 ListFilter.FALLERS -> list.sortedByDescending { it.position - it.previousPosition!! }
-                else -> if (broadcastOrder) list.asReversed() else list
+                else -> if (o.descending) list.asReversed() else list
             }
         }
         TimelineState(
@@ -105,7 +105,7 @@ class TimelineViewModel(
             year = ed.year,
             rows = rows,
             filter = f,
-            broadcastOrder = broadcastOrder,
+            sort = o,
             hasSchedule = !ed.schedule.isEmpty,
             phase = phase,
             livePosition = live,
@@ -120,15 +120,14 @@ class TimelineViewModel(
 
     fun selectYear(value: Int) {
         year.value = value
-        orderOverride.value = null
     }
 
     fun setFilter(value: ListFilter) {
         filter.value = value
     }
 
-    fun toggleOrder() {
-        orderOverride.value = !state.value.broadcastOrder
+    fun setSort(value: ListSort) {
+        viewModelScope.launch { settings.setListSort(value) }
     }
 
     fun toggleFavorite(row: TimelineRow) {

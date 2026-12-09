@@ -44,6 +44,12 @@ enum class VideoQuality(val maxHeight: Int) {
     DATA_SAVER(480),
 }
 
+/**
+ * How lists of an edition's songs are put in order, the same in all of them (the List tabs, the
+ * search): [descending] from 2000 to 1 (as broadcast), and a header per 100 or per broadcast hour.
+ */
+data class ListSort(val descending: Boolean = false, val byTime: Boolean = false)
+
 data class AppSettings(
     val colorSource: ColorSource,
     val themeMode: ThemeMode,
@@ -79,6 +85,8 @@ class SettingsRepository(private val context: Context) {
         // Icecast titles, and lyrics_video_offset_ms) measured something else.
         val lyricsOffset = longPreferencesKey("lyrics_npo_offset_ms")
         val debugUnlocked = booleanPreferencesKey("debug_unlocked")
+        val listDescending = booleanPreferencesKey("list_descending")
+        val listByTime = booleanPreferencesKey("list_by_time")
     }
 
     private val defaultColorSource =
@@ -126,6 +134,15 @@ class SettingsRepository(private val context: Context) {
      */
     val lyricsOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsOffset] ?: 0L }.distinctUntilChanged()
     suspend fun setLyricsOffset(value: Long) = edit { it[Keys.lyricsOffset] = value }
+
+    /** The lists' order and groups, as last set. Kept out of [settings], like [lyricsOffset]. */
+    val listSort: Flow<ListSort> = context.dataStore.data
+        .map { ListSort(it[Keys.listDescending] ?: false, it[Keys.listByTime] ?: false) }
+        .distinctUntilChanged()
+    suspend fun setListSort(value: ListSort) = edit {
+        it[Keys.listDescending] = value.descending
+        it[Keys.listByTime] = value.byTime
+    }
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }

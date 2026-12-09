@@ -3,8 +3,8 @@
 • No silence switching between visual radio and audio
 • Lyrics fade out at the edges
 • The history chart zooms in on the positions
-• The same song row everywhere, each with a heart
-• One search for all songs, with filters
-• Import and vote lists: like songs one by one or all at once
-• Shows up in launchers' widgets for music apps
+• One song row everywhere, with a heart
+• Search all songs with filters; pick list order and grouping
+• Import, vote lists: like songs one by one or all at once
+• Shows in launchers' music app widgets
 • TV: the year menu opens at the chosen year

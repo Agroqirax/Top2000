@@ -42,6 +42,12 @@
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
     <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
     <string name="search_all_songs">Alle nummers</string>
+    <string name="sort_order">Volgorde</string>
+    <string name="sort_ascending">Oplopend</string>
+    <string name="sort_descending">Aflopend</string>
+    <string name="sort_group">Groeperen</string>
+    <string name="sort_group_position">Per 100</string>
+    <string name="sort_group_time">Per uur</string>
 
     <string name="live_up_next">Hierna</string>
     <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>

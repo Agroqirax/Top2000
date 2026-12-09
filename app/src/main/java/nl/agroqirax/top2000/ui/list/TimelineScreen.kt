@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.list
 
+import nl.agroqirax.top2000.ui.components.SortMenu
 import nl.agroqirax.top2000.ui.search.filterLabel
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
@@ -88,9 +89,8 @@ fun TimelineScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val grouped = state.filter == ListFilter.ALL
-    val items = remember(state.rows, grouped, state.broadcastOrder, state.hasSchedule) {
-        buildItems(state.rows, grouped, state.broadcastOrder && state.hasSchedule)
-    }
+    val byHour = state.sort.byTime && state.hasSchedule
+    val items = remember(state.rows, grouped, byHour) { buildItems(state.rows, grouped, byHour) }
     val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
 
     // Follows the song on air in the whole list; a search or filter result stays where it is
@@ -110,9 +110,7 @@ fun TimelineScreen(
                     IconButton(onClick = { onOpenSearch(state.year, state.filter) }) {
                         AppIcon(R.drawable.ic_search, stringResource(R.string.action_search))
                     }
-                    IconButton(onClick = vm::toggleOrder) {
-                        AppIcon(R.drawable.ic_sort, stringResource(R.string.action_sort))
-                    }
+                    SortMenu(state.sort, vm::setSort)
                 },
             )
         },
@@ -137,7 +135,7 @@ fun TimelineScreen(
                 onOpenSong = onOpenSong,
                 onToggleFavorite = vm::toggleFavorite,
                 contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(80.dp)),
-                byHour = grouped && state.broadcastOrder && state.hasSchedule,
+                byHour = grouped && byHour,
                 onScrub = { follow.following = false },
             )
         }
@@ -145,17 +143,17 @@ fun TimelineScreen(
 }
 
 /**
- * The edition on air, for the player's List tab: the same list as the List tab, in broadcast
- * order, following the song on air, without the year picker, search and filters.
+ * The edition on air, for the player's List tab: the same list as the List tab, in the same
+ * order and groups (its sort button sets them for both), following the song on air, without the
+ * year picker, search and filters.
  */
 @Composable
 fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val vm: TimelineViewModel = viewModel(key = "live-list-$year") { TimelineViewModel(context.container, year) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val items = remember(state.rows, state.broadcastOrder, state.hasSchedule) {
-        buildItems(state.rows, grouped = true, byHour = state.broadcastOrder && state.hasSchedule)
-    }
+    val byHour = state.sort.byTime && state.hasSchedule
+    val items = remember(state.rows, byHour) { buildItems(state.rows, grouped = true, byHour = byHour) }
     val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
     val listState = rememberLazyListState()
     val follow = rememberLiveFollow(listState, liveIndex, enabled = true)
@@ -168,7 +166,7 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
     Box(modifier.fillMaxSize()) {
         TimelineList(
             state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 80.dp),
-            byHour = state.broadcastOrder && state.hasSchedule,
+            byHour = byHour,
             onScrub = { follow.following = false },
         )
         if (liveIndex >= 0 && !follow.following) {
@@ -179,6 +177,8 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
             )
         }
+        // No top bar here: the order and groups (shared with the List tab) float in the corner.
+        SortMenu(state.sort, vm::setSort, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp), filled = true)
     }
 }
 
@@ -280,7 +280,7 @@ private fun TimelineList(
                         }
                         val row = item.row
                         val live = state.livePosition
-                        val played = live != null && state.broadcastOrder && row.position > live
+                        val played = live != null && row.position > live
                         TrackRow(
                             row = row,
                             onClick = { onOpenSong(row.trackId) },
