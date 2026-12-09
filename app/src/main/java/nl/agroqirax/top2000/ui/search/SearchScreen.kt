@@ -94,6 +94,9 @@ data class SearchPreset(
 )
 
 /** The chips that work within one edition: they imply "in that edition". */
+/** The songs a group header must head on average, or there are none. */
+private const val MIN_PER_GROUP = 3
+
 private val MOVEMENT = listOf(ListFilter.NEW, ListFilter.REENTRIES, ListFilter.RISERS, ListFilter.FALLERS, ListFilter.UNCHANGED)
 
 private data class Chips(val favorites: Boolean, val inEdition: Boolean, val movement: ListFilter?)
@@ -210,13 +213,23 @@ private fun <T> List<T>.ordered(sort: ListSort) = if (sort.descending) asReverse
 /** Songs in the list by position under a header per 100 or per hour (when planned), then the rest. */
 private fun grouped(found: List<SearchRow>, sort: ListSort): List<SearchItem> {
     val (inList, rest) = found.partition { it.position != null }
+    val sorted = inList.sortedBy { it.position }.ordered(sort)
+    fun header(row: SearchRow): SearchItem {
+        val time = row.plannedTime
+        return if (sort.byTime && time != null) SearchItem.Hour(time - time % 3600) else SearchItem.Hundred((row.position!! - 1) / 100 * 100 + 1)
+    }
+    // A header is worth it when it heads a few songs; for a handful of hits spread over the
+    // list each would get its own, so then they're just in order.
+    val groups = sorted.map(::header).distinct().size
+    val withHeaders = sorted.size >= groups * MIN_PER_GROUP
     return buildList(found.size + 40) {
         var last: SearchItem? = null
-        inList.sortedBy { it.position }.ordered(sort).forEach { row ->
-            val time = row.plannedTime
-            val header = if (sort.byTime && time != null) SearchItem.Hour(time - time % 3600) else SearchItem.Hundred((row.position!! - 1) / 100 * 100 + 1)
-            if (header != last) add(header)
-            last = header
+        sorted.forEach { row ->
+            if (withHeaders) {
+                val header = header(row)
+                if (header != last) add(header)
+                last = header
+            }
             add(SearchItem.Song(row))
         }
         if (rest.isNotEmpty()) {
@@ -278,7 +291,7 @@ private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onTo
         is SearchItem.NotInList -> notInList
         is SearchItem.Song -> null
     }
-    // For each item, the index of the header of its group; -1 before any (risers and fallers have none).
+    // For each item, the index of the header of its group; -1 before any (risers, fallers and few results have none).
     val sections = remember(items) {
         var header = -1
         IntArray(items.size) { i -> if (items[i] !is SearchItem.Song) header = i; header }
@@ -305,7 +318,7 @@ private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onTo
                     ?: (items.getOrNull(i) as? SearchItem.Song)?.row?.position?.let { "#$it" }.orEmpty()
             },
             // By the hour it goes from hour to hour, as in the List tab.
-            target = { i -> if (state.sort.byTime) sections[i].coerceAtLeast(0) else i },
+            target = { i -> sections[i].takeIf { state.sort.byTime && it >= 0 } ?: i },
             onScrub = {},
             modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
         )
