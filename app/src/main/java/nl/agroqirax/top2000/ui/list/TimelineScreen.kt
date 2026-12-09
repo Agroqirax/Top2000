@@ -383,11 +383,18 @@ private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
 private fun SearchTopBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // The box keeps its own text: the query comes back from the list only once all 2000 songs
+    // are filtered, and fed back into the box that reset it mid-typing (the cursor jumped to the start).
+    var text by rememberSaveable { mutableStateOf(query) }
+    val change: (String) -> Unit = {
+        text = it
+        onQuery(it)
+    }
     TopAppBar(
         title = {
             TextField(
-                value = query,
-                onValueChange = onQuery,
+                value = text,
+                onValueChange = change,
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -404,8 +411,8 @@ private fun SearchTopBar(query: String, onQuery: (String) -> Unit, onClose: () -
             IconButton(onClick = onClose) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
         },
         actions = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }) { AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear)) }
+            if (text.isNotEmpty()) {
+                IconButton(onClick = { change("") }) { AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear)) }
             }
         },
     )
