@@ -25,6 +25,9 @@ class CoverUrlsTest {
         val bare = "https://radioimages.npox.nl/s3-nporadio2/4vf3us2ey9lx-morad-el-ouakili-2024.jpg"
         assertEquals("$bare?height=160", CoverUrls.forSize(photo, 132))
         assertEquals("$bare?height=600", CoverUrls.forSize(photo, 512))
+        // Never a size smaller than shown: living-room mode's ~740 px gets the largest, not 600.
+        assertEquals("$bare?height=600", CoverUrls.forSize(photo, 180))
+        assertEquals("$bare?height=1200", CoverUrls.forSize(photo, 740))
         // The big player: ~1000 px of cover gets all of 1200 px of height (1800×1200, cropped).
         assertEquals("$bare?height=1200", CoverUrls.forSize(photo, 1000))
         assertEquals("$bare?height=1200", CoverUrls.forSize(photo, 2400))

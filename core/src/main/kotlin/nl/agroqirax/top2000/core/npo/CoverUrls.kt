@@ -5,9 +5,11 @@ package nl.agroqirax.top2000.core.npo
  * three CDNs in the data can serve smaller variants, which cuts the download ~7×. Only two sizes
  * are used so each cover is cached at most twice.
  *
- * Programme photos (radioimages.npox.nl) are landscape (1200×800 at `width=1200`) and shown
- * cropped square, so they're sized by height instead: a square of `px` needs `height=px`. Three
- * sizes: list rows, the notification and the big player.
+ * Programme photos (radioimages.npox.nl) are landscape (1200×800 at `width=1200`, the originals
+ * often larger) and shown cropped square, so they're sized by height instead: a square of `px`
+ * needs `height=px`. Three sizes: list rows, the notification and the big player. Never one
+ * smaller than shown: a photo scaled up looks soft, unlike a cover (where a bit is fine, so the
+ * list rows can share one). The CDN doesn't scale past the original, so the largest is all of it.
  */
 object CoverUrls {
     const val SMALL_PX = 160
@@ -30,7 +32,7 @@ object CoverUrls {
     }
 
     private fun photoForSize(url: String, px: Int): String {
-        val height = photoSizes.firstOrNull { px <= it * 1.25 } ?: photoSizes.last()
+        val height = photoSizes.firstOrNull { px <= it } ?: photoSizes.last()
         // Drop the width NPO put there (and any height), then ask for the height.
         val bare = url.replace(sizeParam) { if (it.groupValues[1] == "?") "?" else "" }.replace("?&", "?").removeSuffix("?")
         return bare + (if ('?' in bare) "&" else "?") + "height=$height"
