@@ -122,8 +122,8 @@ fun DeltaChip(position: Int, previousPosition: Int?, isReentry: Boolean, modifie
     val colors = MaterialTheme.colorScheme
     val movement = LocalMovementColors.current
     val (text, container, content) = when {
-        previousPosition == null && isReentry -> Triple(stringResource(R.string.delta_reentry), colors.secondaryContainer, colors.onSecondaryContainer)
-        previousPosition == null -> Triple(stringResource(R.string.delta_new), colors.tertiaryContainer, colors.onTertiaryContainer)
+        previousPosition == null && isReentry -> Triple(stringResource(R.string.delta_reentry), movement.reentryContainer, movement.onReentryContainer)
+        previousPosition == null -> Triple(stringResource(R.string.delta_new), movement.newContainer, movement.onNewContainer)
         previousPosition > position -> Triple("▲${previousPosition - position}", movement.riseContainer, movement.onRiseContainer)
         previousPosition < position -> Triple("▼${position - previousPosition}", movement.fallContainer, movement.onFallContainer)
         else -> Triple("=", colors.surfaceContainerHighest, colors.onSurfaceVariant)
