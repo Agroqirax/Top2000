@@ -25,7 +25,7 @@ import nl.agroqirax.top2000.data.prefs.ThemeMode
 /** NPO Radio 2 brand red, as used on nporadio2.nl. */
 val NpoRed = Color(0xFFD9151B)
 
-val DefaultSettings = AppSettings(ColorSource.NPO, ThemeMode.SYSTEM, pureBlack = false, timeTravelOffset = 0L)
+val DefaultSettings = AppSettings(ColorSource.SONG, ThemeMode.SYSTEM, pureBlack = false, timeTravelOffset = 0L)
 
 val LocalAppSettings = compositionLocalOf { DefaultSettings }
 

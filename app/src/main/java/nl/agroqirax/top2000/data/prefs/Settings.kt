@@ -1,7 +1,6 @@
 package nl.agroqirax.top2000.data.prefs
 
 import android.content.Context
-import android.os.Build
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -89,8 +88,8 @@ class SettingsRepository(private val context: Context) {
         val listByTime = booleanPreferencesKey("list_by_time")
     }
 
-    private val defaultColorSource =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ColorSource.DEVICE else ColorSource.NPO
+    /** The cover on air (NPO red until there is one). */
+    private val defaultColorSource = ColorSource.SONG
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
