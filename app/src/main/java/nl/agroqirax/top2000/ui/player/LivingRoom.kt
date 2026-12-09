@@ -414,11 +414,12 @@ private class LivingRoomUi(
     @Composable
     private fun TimingBar(timing: LyricsTiming) {
         val first = remember { FocusRequester() }
+        val later = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         val offset = timing.state.offsetMs.takeIf { timing.state.sync == LyricsSync.NPO }
         Row(Modifier.padding(top = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
             TimingButton(stringResource(R.string.lyrics_earlier), Modifier.focusRequester(first)) { timing.vm.nudge(TIMING_STEP_MS) }
-            TimingButton(stringResource(R.string.lyrics_later)) { timing.vm.nudge(-TIMING_STEP_MS) }
+            TimingButton(stringResource(R.string.lyrics_later), Modifier.focusRequester(later)) { timing.vm.nudge(-TIMING_STEP_MS) }
             if (offset != null) {
                 Text(
                     String.format(LocalLocale.current.platformLocale, "%+.2f s", offset / 1000.0),
@@ -427,7 +428,14 @@ private class LivingRoomUi(
                     style = MaterialTheme.typography.bodyLarge.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (offset != 0L) TimingButton(stringResource(R.string.lyrics_reset_offset)) { timing.vm.resetOffset() }
+                // Reset takes itself away: focus goes to its neighbour Later first, or the remote is left with
+                // nothing focused and can't move until Back.
+                if (offset != 0L) {
+                    TimingButton(stringResource(R.string.lyrics_reset_offset)) {
+                        runCatching { later.requestFocus() }
+                        timing.vm.resetOffset()
+                    }
+                }
             }
         }
     }

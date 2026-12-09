@@ -1,10 +1,10 @@
 • Hoezen via Deezer als NPO er geen heeft
 • Speler: tik titel of artiest voor hun pagina; lange titels schuiven
-• Geen stilte bij wisselen tussen Visual Radio en audio
+• Geen stilte bij wisselen Visual Radio/audio
 • Songteksten vervagen aan de randen
 • Geschiedenisgrafiek zoomt in op de posities
 • Overal dezelfde nummerrij met hartje
 • Zoek in alle nummers met filters; kies volgorde en groepen
 • Import en stemlijsten: los of alles tegelijk als favoriet
 • Zichtbaar in muziekwidgets van launchers
-• TV: jaarkeuze opent bij het gekozen jaar
+• TV: fixes voor jaarkeuze en songtekst-timing

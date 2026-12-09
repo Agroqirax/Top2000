@@ -7,4 +7,4 @@
 • Search all songs with filters; pick list order and grouping
 • Import, vote lists: like songs one by one or all at once
 • Shows in launchers' music app widgets
-• TV: the year menu opens at the chosen year
+• TV: fixes for the year menu and lyrics timing
