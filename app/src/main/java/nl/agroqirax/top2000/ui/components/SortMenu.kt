@@ -34,17 +34,21 @@ fun SortMenu(sort: ListSort, onSort: (ListSort) -> Unit, modifier: Modifier = Mo
             IconButton(onClick = { open = true }) { AppIcon(R.drawable.ic_sort, stringResource(R.string.action_sort)) }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val selected = rememberSelectedFocus()
+            val first = rememberSelectedFocus()
             @Composable
             fun option(label: String, chosen: Boolean, value: ListSort) = DropdownMenuItem(
                 text = { Text(label, fontWeight = if (chosen) FontWeight.Bold else null) },
                 onClick = { onSort(value); open = false },
                 trailingIcon = { if (chosen) AppIcon(R.drawable.ic_check, null) },
-                modifier = if (chosen && value == sort) Modifier.focusRequester(selected) else Modifier,
             )
             MenuLabel(stringResource(R.string.sort_order))
-            option(stringResource(R.string.sort_ascending), !sort.descending, sort.copy(descending = false))
-            option(stringResource(R.string.sort_descending), sort.descending, sort.copy(descending = true))
+            // One item that flips the order; the menu stays open so the new order shows.
+            DropdownMenuItem(
+                text = { Text(stringResource(if (sort.descending) R.string.sort_descending else R.string.sort_ascending), fontWeight = FontWeight.Bold) },
+                onClick = { onSort(sort.copy(descending = !sort.descending)) },
+                trailingIcon = { AppIcon(if (sort.descending) R.drawable.ic_arrow_down else R.drawable.ic_arrow_up, null) },
+                modifier = Modifier.focusRequester(first),
+            )
             HorizontalDivider()
             MenuLabel(stringResource(R.string.sort_group))
             option(stringResource(R.string.sort_group_position), !sort.byTime, sort.copy(byTime = false))
