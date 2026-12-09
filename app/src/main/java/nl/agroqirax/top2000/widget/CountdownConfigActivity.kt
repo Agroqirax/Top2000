@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.widget
 
+import nl.agroqirax.top2000.ui.search.clearFocusOnDrag
 import nl.agroqirax.top2000.ui.search.SearchChips
 import nl.agroqirax.top2000.ui.search.SearchField
 import nl.agroqirax.top2000.ui.components.TrackRow
@@ -90,7 +91,7 @@ private fun CountdownPicker(onPick: (String?) -> Unit, onClose: () -> Unit) {
             )
         },
     ) { padding ->
-        LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize().clearFocusOnDrag()) {
             item {
                 ListItem(
                     onClick = { onPick(null) },

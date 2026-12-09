@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Top 2000</string>
-    <!-- Launcher and system label; debug builds override it (src/debug), the in-app title stays app_name. -->
+    <!-- Launcher and system label; debug builds override it (src/debug), the in-app title stays
+    app_name. -->
     <string name="app_label" translatable="false">Top 2000</string>
     <string name="preparing">Unpacking 27 editions…</string>
 
@@ -61,7 +62,8 @@
     <!-- Live -->
     <string name="live_up_next">Up next</string>
     <string name="live_your_favorites">Your favourites (%1$d in %2$d)</string>
-    <string name="live_no_favorites">No upcoming favourites. Tap a heart in the list to get one here.</string>
+    <string name="live_no_favorites">No upcoming favourites. Tap a heart in the list to get one
+        here.</string>
     <string name="live_starts_in" tools:ignore="PluralsCandidate">The Top 2000 of %1$d starts in</string>
     <string name="live_starts_at">%1$s on NPO Radio 2</string>
     <string name="live_next_broadcast">The next Top 2000 starts in</string>
@@ -71,7 +73,8 @@
     <!-- Edition status -->
     <string name="status_latest">Latest list: %1$d</string>
     <string name="status_awaiting" tools:ignore="PluralsCandidate">Waiting for the %1$d list</string>
-    <string name="status_awaiting_body">NPO publishes the list around 15 December. The app checks once a day and picks it up automatically.</string>
+    <string name="status_awaiting_body">NPO publishes the list around 15 December. The app checks
+        once a day and picks it up automatically.</string>
     <string name="status_checking">Checking…</string>
     <string name="status_new_edition" tools:ignore="PluralsCandidate">The %1$d list is in!</string>
     <string name="status_failed">Couldn\'t reach NPO. Try again later.</string>
@@ -102,7 +105,8 @@
 
     <!-- Favourites -->
     <string name="favorites_empty_title">No favourites yet</string>
-    <string name="favorites_empty_body">Tap the heart next to a song. Favourites show up on the Live tab during the broadcast.</string>
+    <string name="favorites_empty_body">Tap the heart next to a song. Favourites show up on the Live
+        tab during the broadcast.</string>
     <string name="favorites_in_list" tools:ignore="PluralsCandidate">%1$d in the %2$d list</string>
     <string name="favorites_removed">Removed “%1$s” from favourites</string>
     <string name="favorites_not_in_list" tools:ignore="PluralsCandidate">%1$d not in the %2$d list</string>
@@ -143,7 +147,8 @@
     <string name="settings_color_song">Song</string>
     <string name="settings_color_device_body">Based on your wallpaper</string>
     <string name="settings_color_npo_body">NPO Radio 2 red</string>
-    <string name="settings_color_song_body">From the cover of the song on air; song pages use their own cover</string>
+    <string name="settings_color_song_body">From the cover of the song on air; song pages use their
+        own cover</string>
     <string name="settings_pure_black">Pure black</string>
     <string name="settings_pure_black_body">Black background in dark theme</string>
     <string name="settings_language">Language</string>
@@ -160,7 +165,9 @@
     <string name="settings_time_travel_on">The app thinks it is %1$s</string>
     <string name="settings_time_travel_reset">Real time</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2. Release years from Wikipedia (CC BY-SA 4.0). Covers NPO has none for from Deezer.</string>
+    <string name="settings_about_body">Free and open source (GPL-3.0). Unofficial app, not
+        affiliated with NPO or NPO Radio 2. Chart data © NPO Radio 2. Release years from Wikipedia
+        (CC BY-SA 4.0). Covers NPO has none for from Deezer.</string>
 
     <!-- Player -->
     <string name="station_name" translatable="false">NPO Radio 2</string>
@@ -177,10 +184,12 @@
     <string name="settings_stream_normal">Normal</string>
     <string name="settings_stream_high">High</string>
     <string name="settings_stream_saver">Data saver</string>
-    <string name="settings_stream_body" tools:ignore="PluralsCandidate">%1$d kbit/s · about %2$d MB per hour</string>
+    <string name="settings_stream_body" tools:ignore="PluralsCandidate">%1$d kbit/s · about %2$d MB
+        per hour</string>
     <string name="settings_video_quality">Visual radio quality</string>
     <string name="settings_video_auto">Auto</string>
-    <string name="settings_video_auto_body">As sharp as the video\'s size on screen needs, up to 1080p · up to about 1.3 GB per hour</string>
+    <string name="settings_video_auto_body">As sharp as the video\'s size on screen needs, up to
+        1080p · up to about 1.3 GB per hour</string>
     <string name="settings_video_saver_body">At most 480p · about 310 MB per hour</string>
 
     <!-- Notifications -->
@@ -206,9 +215,11 @@
     <string name="settings_lead_time">How early</string>
     <string name="settings_lead_time_minutes">Minutes before the planned start</string>
     <string name="settings_notifications_blocked">Notifications are turned off</string>
-    <string name="settings_notifications_blocked_body">Allow notifications for this app in system settings</string>
+    <string name="settings_notifications_blocked_body">Allow notifications for this app in system
+        settings</string>
     <string name="settings_exact">Exact timing</string>
-    <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the minute instead of within a couple of minutes</string>
+    <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the
+        minute instead of within a couple of minutes</string>
     <string name="settings_listening">Listening and watching</string>
     <string name="settings_debug_live">Live diagnostics</string>
     <string name="settings_debug_alert">Send the next favourite alert now</string>
@@ -254,13 +265,17 @@
     <string name="compare_add">Add song</string>
     <string name="compare_remove">Remove %1$s</string>
     <string name="compare_year">Year</string>
-    <string name="compare_empty" tools:ignore="PluralsCandidate">Add up to %1$d songs to see their positions side by side.</string>
+    <string name="compare_empty" tools:ignore="PluralsCandidate">Add up to %1$d songs to see their
+        positions side by side.</string>
 
     <!-- Links -->
     <string name="settings_links">NPO links</string>
-    <string name="settings_links_on">Top 2000 pages, song pages and shared vote lists open in this app</string>
-    <string name="settings_links_partly">Some links still open in the browser. Tap, then add the rest under \"Open by default\"</string>
-    <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by default\"</string>
+    <string name="settings_links_on">Top 2000 pages, song pages and shared vote lists open in this
+        app</string>
+    <string name="settings_links_partly">Some links still open in the browser. Tap, then add the
+        rest under \"Open by default\"</string>
+    <string name="settings_links_off">Open in the browser. Tap, then add the links under \"Open by
+        default\"</string>
     <string name="preview_play">Play preview</string>
     <string name="preview_pause">Pause preview</string>
     <string name="preview_failed">Couldn\'t play the preview</string>
@@ -275,10 +290,14 @@
     <string name="import_matching">Looking up songs…</string>
     <string name="action_done">Done</string>
     <string name="import_file_title">From a file</string>
-    <string name="import_file_body">A CSV export from Spotify (e.g. Exportify), YouTube Music, TuneMyMusic or a spreadsheet with title and artist columns. The file stays on your phone.</string>
+    <string name="import_file_body">A CSV or text file with title and artist columns. The file stays
+        on your device.</string>
+    <string name="import_from_service">To download likes from your music app, export them to a file
+        with TuneMyMusic.</string>
     <string name="import_file_pick">Choose file</string>
     <string name="import_columns_title">Which columns?</string>
-    <string name="import_columns_body">%1$s has no header row we recognise. Pick the title and artist columns.</string>
+    <string name="import_columns_body">%1$s has no header row we recognise. Pick the title and
+        artist columns.</string>
     <string name="import_column_title">Title</string>
     <string name="import_column_artist">Artist</string>
     <string name="import_first_row_header">First row is a header</string>
@@ -299,6 +318,7 @@
     <string name="lyrics_none">No lyrics found for this song.</string>
     <string name="lyrics_failed">Couldn\'t load lyrics. Check your connection.</string>
     <string name="lyrics_unsynced">These lyrics have no timing.</string>
+    <string name="lyrics_unsynced_drift">These lyrics have no timing: they scroll at an even pace.</string>
     <string name="lyrics_reset_offset">Reset timing</string>
     <string name="lyrics_timing">Lyrics timing</string>
     <string name="lyrics_earlier">Earlier</string>
@@ -308,7 +328,8 @@
     <string name="song_released">Released in %1$d</string>
     <string name="stats_decades">Decades</string>
     <string name="stats_average_year">Average release year %1$d</string>
-    <string name="stats_years_known" tools:ignore="PluralsCandidate">year known for %1$d of %2$d songs</string>
+    <string name="stats_years_known" tools:ignore="PluralsCandidate">year known for %1$d of %2$d
+        songs</string>
     <string name="stats_oldest">Oldest song</string>
     <string name="stats_newest">Newest song</string>
     <string name="decade_20th">%1$ds</string>
@@ -348,7 +369,8 @@
     <string name="settings_debug_already">The debug options are already shown</string>
     <string name="settings_debug_hide">Hide debug options</string>
     <string name="settings_debug_hide_body">Also turns time travel off</string>
-    <string name="time_travel_body">The app acts as if it\'s this moment (Dutch time), and the clock keeps running from there.</string>
+    <string name="time_travel_body">The app acts as if it\'s this moment (Dutch time), and the clock
+        keeps running from there.</string>
     <string name="time_travel_set">Travel</string>
     <string name="time_travel_preset_before">Before 2025</string>
     <string name="time_travel_preset_live">During 2025</string>

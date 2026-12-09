@@ -69,9 +69,9 @@ fun DebugScreen(onBack: () -> Unit) {
         val list = rememberLazyListState()
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().dpadScroll(list),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

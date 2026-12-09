@@ -51,6 +51,8 @@ data class LyricsUiState(
     val anchorMillis: Long? = null,
     /** The learned offset for [LyricsSync.NPO] (0 for a tap, which is exact). */
     val offsetMs: Long = 0,
+    /** The song's length as NPO lists it, when known. */
+    val durationMs: Long? = null,
 ) {
     /** Lyrics time in ms at wall-clock [nowMillis], or null when not following along. */
     fun positionAt(nowMillis: Long): Long? {
@@ -119,6 +121,7 @@ class LyricsViewModel(private val container: AppContainer) : ViewModel() {
             sync = sync,
             anchorMillis = npoAnchor ?: tapAnchor,
             offsetMs = if (sync == LyricsSync.NPO) offset else 0,
+            durationMs = ref?.durationS?.let { (it * 1000).toLong() },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState())
 

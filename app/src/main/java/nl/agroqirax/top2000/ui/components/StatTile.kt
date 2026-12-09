@@ -34,7 +34,8 @@ fun StatTile(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        modifier = modifier,
+        // On a TV a stop for the remote, so the rest of the page below can be reached.
+        modifier = modifier.tvFocusStop(CardDefaults.shape),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium)

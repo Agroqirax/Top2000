@@ -256,7 +256,8 @@
     <string name="import_matching">Nummers opzoeken…</string>
     <string name="action_done">Klaar</string>
     <string name="import_file_title">Uit een bestand</string>
-    <string name="import_file_body">Een CSV-export van Spotify (bijv. Exportify), YouTube Music, TuneMyMusic of een spreadsheet met kolommen voor titel en artiest. Het bestand blijft op je telefoon.</string>
+    <string name="import_file_body">Een CSV- of tekstbestand met kolommen voor titel en artiest. Het bestand blijft op je apparaat.</string>
+    <string name="import_from_service">Om je gelikete nummers uit je muziekapp te halen, exporteer je ze naar een bestand met TuneMyMusic.</string>
     <string name="import_file_pick">Bestand kiezen</string>
     <string name="import_columns_title">Welke kolommen?</string>
     <string name="import_columns_body">%1$s heeft geen kopregel die we herkennen. Kies de kolommen met titel en artiest.</string>
@@ -280,6 +281,7 @@
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
     <string name="lyrics_unsynced">Deze songtekst heeft geen timing.</string>
+    <string name="lyrics_unsynced_drift">Deze songtekst heeft geen timing: hij schuift gelijkmatig mee.</string>
     <string name="lyrics_reset_offset">Timing herstellen</string>
     <string name="lyrics_timing">Timing songtekst</string>
     <string name="lyrics_earlier">Eerder</string>

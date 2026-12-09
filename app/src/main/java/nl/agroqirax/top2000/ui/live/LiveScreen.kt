@@ -93,7 +93,7 @@ fun LiveScreen(
             // A remote can't pull; and moving its focus near the top would nudge the spinner on.
             enabled = !isTv(),
             indicator = {
-                // Below the top bar: the list scrolls behind it.
+                // Below the top bar.
                 PullToRefreshDefaults.LoadingIndicator(
                     state = pull,
                     isRefreshing = state.syncing,
@@ -104,9 +104,9 @@ fun LiveScreen(
         val list = rememberLazyListState()
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize().dpadScroll(list),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
         ) {
             val edition = state.edition
             item {

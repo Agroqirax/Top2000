@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.importer
 
+import android.content.Intent
+import androidx.core.net.toUri
+import nl.agroqirax.top2000.startOrSay
 import androidx.compose.ui.focus.focusRequester
 import nl.agroqirax.top2000.ui.components.rememberSelectedFocus
 import nl.agroqirax.top2000.ui.components.ListedSongs
@@ -138,25 +141,37 @@ private fun Choose(state: ImportState, vm: ImportViewModel, bottom: Dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.import_file_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.import_file_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(
-                        onClick = {
-                            // Many TVs have no file picker.
-                            try {
-                                picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
-                            } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, R.string.no_app_to_open, Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    ) {
-                        AppIcon(R.drawable.ic_upload, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.import_file_pick))
+                    Text(stringResource(R.string.import_from_service), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                // Many TVs have no file picker.
+                                try {
+                                    picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, R.string.no_app_to_open, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        ) {
+                            AppIcon(R.drawable.ic_upload, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.import_file_pick))
+                        }
+                        // TuneMyMusic exports from all the big services, also Apple Music and YouTube
+                        // Music, which have no export of their own with the titles in it.
+                        OutlinedButton(onClick = { context.startOrSay(Intent(Intent.ACTION_VIEW, TUNEMYMUSIC_URL.toUri())) }) {
+                            Text("TuneMyMusic")
+                            Spacer(Modifier.width(6.dp))
+                            AppIcon(R.drawable.ic_open_in_new, null, Modifier.size(16.dp))
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private const val TUNEMYMUSIC_URL = "https://www.tunemymusic.com/transfer"
 
 /** The file has no recognisable header: let the user say which column is which. */
 @Composable

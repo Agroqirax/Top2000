@@ -10,11 +10,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import nl.agroqirax.top2000.ui.components.dpadScroll
 import nl.agroqirax.top2000.ui.components.tvScrollThrough
+import nl.agroqirax.top2000.ui.components.tvFocusStop
+import nl.agroqirax.top2000.ui.components.tvVerticalTrap
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Box
@@ -97,6 +100,8 @@ fun SongScreen(
 
     Top2000Theme(settings, seedOverride = seed) {
         Scaffold(
+            // Beside the list on a TV: Down from the top bar goes into the song, not to the rail.
+            modifier = Modifier.tvVerticalTrap(),
             topBar = {
                 TopAppBar(
                     title = {},
@@ -122,9 +127,9 @@ fun SongScreen(
             val list = rememberLazyListState()
             LazyColumn(
                 state = list,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize().dpadScroll(list),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.bottomWithOverlay(24.dp)),
+                verticalArrangement = Arrangement.spacedBy(ITEM_GAP),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
             ) {
                 item {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -177,6 +182,7 @@ internal fun LazyListScope.songBody(state: SongState) {
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.tvFocusStop(CardDefaults.shape),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
@@ -194,8 +200,11 @@ internal fun LazyListScope.songBody(state: SongState) {
             val prevYear = state.years.lastOrNull { it < point.year }
             val prev = prevYear?.let(byYear::get)?.position
             val reentry = prev == null && state.history.any { it.year < point.year }
-            Column {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Focused on a TV, tinted from the line above to its own, square: with the list's gap
+            // above it, the space is all below the year so the year sits in the middle. Inset from
+            // the sides, so the year and position aren't against the tint's edges.
+            Column(Modifier.tvFocusStop(RectangleShape, reachUp = ITEM_GAP)) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
                     Text(point.year.toString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     DeltaChip(point.position, prev, reentry)
                     Spacer(Modifier.size(12.dp))
@@ -206,6 +215,9 @@ internal fun LazyListScope.songBody(state: SongState) {
         }
     }
 }
+
+/** The space between the song page's items (in both lists that show [songBody]). */
+private val ITEM_GAP = 16.dp
 
 /** The song page without its header, for the player's About tab. */
 @Composable
@@ -226,7 +238,7 @@ fun SongAbout(trackId: String, modifier: Modifier = Modifier) {
     LazyColumn(
         state = list,
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(ITEM_GAP),
         modifier = modifier.fillMaxSize().dpadScroll(list),
     ) {
         songBody(state)
@@ -239,6 +251,7 @@ private fun ThisEditionCard(state: SongState) {
     val latest = state.latest
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.tvFocusStop(CardDefaults.shape),
     ) {
         Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -353,9 +366,9 @@ private fun SummaryCard(summary: String) {
     Card(
         onClick = { expanded = !expanded },
         enabled = expanded || truncated,
-        // On a TV: the remote stops on it even when there's nothing more to read, and scrolls
-        // through it when it's open and taller than the screen.
-        modifier = Modifier.tvScrollThrough(),
+        // On a TV: the remote stops on it even when there's nothing more to read (then it can't be
+        // pressed, so it's a plain stop), and scrolls through it when it's open and taller than the screen.
+        modifier = Modifier.tvScrollThrough().then(if (expanded || truncated) Modifier else Modifier.tvFocusStop(CardDefaults.shape)),
         // Not tappable when it all fits, but it shouldn't look disabled.
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,

@@ -3,10 +3,17 @@ package nl.agroqirax.top2000.ui.components
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -117,6 +124,55 @@ fun RemoteFocusTheme(content: @Composable () -> Unit) {
 }
 
 /**
+ * On a TV, makes something that does nothing when pressed (a chart, a card of figures, a row of a
+ * table) a stop for the remote: Up and Down step through the page from one to the next and it
+ * scrolls along, so everything can be reached. Focused, it's tinted in its [shape] (no ring: it's
+ * something to read, not a button). Without them a page whose lower part has nothing to press
+ * couldn't be read to the end. Put [tvScrollThrough] before it when it can be taller than the
+ * screen. Elsewhere it does nothing.
+ */
+fun Modifier.tvFocusStop(
+    shape: Shape,
+    /** How far the tint reaches up beyond it: over the gap to what's above, for rows of a list. */
+    reachUp: Dp = 0.dp,
+): Modifier = composed {
+    if (!isTv()) return@composed this
+    var focused by remember { mutableStateOf(false) }
+    val tint by animateColorAsState(
+        if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = FOCUS_TINT) else Color.Transparent,
+        label = "focusTint",
+    )
+    this
+        .onFocusChanged { focused = it.isFocused }
+        .drawWithContent {
+            drawContent()
+            if (tint.alpha > 0f) {
+                val up = reachUp.toPx()
+                translate(top = -up) { drawOutline(shape.createOutline(Size(size.width, size.height + up), layoutDirection, this), tint) }
+            }
+        }
+        .focusable()
+}
+
+/** How strongly a focused [tvFocusStop] is tinted: as the focus ripple in [RemoteFocusTheme]. */
+private const val FOCUS_TINT = 0.2f
+
+/**
+ * On a TV, for a pane beside another one (the song next to the list): Up and Down stay in it.
+ * Left and Right still go to the other pane and the navigation rail. Without it, Down from the
+ * pane's top bar went to whatever was a little lower on the screen, the rail or the other pane,
+ * instead of into the pane. Elsewhere it does nothing (it makes a focus group).
+ */
+fun Modifier.tvVerticalTrap(): Modifier = composed {
+    if (!isTv()) return@composed this
+    focusProperties {
+        onExit = {
+            if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
+        }
+    }.focusGroup()
+}
+
+/**
  * On a TV, for something focusable that can be taller than the screen (a long text): while part
  * of it is off screen, Up and Down scroll it into view a bit at a time before the remote moves on
  * to what's next. Put it before the focusable (or clickable). Elsewhere it does nothing.
@@ -161,6 +217,9 @@ fun Modifier.tvScrollThrough(): Modifier = composed {
  * would leave the list (for the top bar, say) while there's still more of it to see. So what can't
  * be focused (a chart, a text) can still be read, without making it a stop that does nothing.
  * Elsewhere it does nothing.
+ *
+ * The list must start below the screen's top bar (padded, not scrolling behind it under
+ * contentPadding): otherwise it isn't below the bar's buttons, and Down from them can't get in.
  */
 fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
     if (!isTv()) return@composed this

@@ -1,5 +1,9 @@
 package nl.agroqirax.top2000.ui.compare
 
+import nl.agroqirax.top2000.ui.search.clearFocusOnDrag
+import nl.agroqirax.top2000.ui.components.tvFocusStop
+import nl.agroqirax.top2000.ui.components.tvScrollThrough
+import nl.agroqirax.top2000.ui.components.tvVerticalTrap
 import nl.agroqirax.top2000.ui.search.SearchChips
 import nl.agroqirax.top2000.ui.search.SearchField
 import nl.agroqirax.top2000.ui.components.TrackRow
@@ -76,6 +80,8 @@ fun CompareScreen(initial: List<String>, onOpenSong: (String) -> Unit, onBack: (
     var adding by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        // Beside the list on a TV: Down from the top bar goes into the comparison, not to the rail.
+        modifier = Modifier.tvVerticalTrap(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.compare_title)) },
@@ -88,9 +94,9 @@ fun CompareScreen(initial: List<String>, onOpenSong: (String) -> Unit, onBack: (
         val list = rememberLazyListState()
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.bottomWithOverlay(24.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().dpadScroll(list),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
         ) {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -127,6 +133,7 @@ fun CompareScreen(initial: List<String>, onOpenSong: (String) -> Unit, onBack: (
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.tvFocusStop(CardDefaults.shape),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.song_history), style = MaterialTheme.typography.titleMedium)
@@ -163,7 +170,7 @@ private fun CompareTable(state: CompareState, palette: List<Color>) {
     val numberStyle = MaterialTheme.typography.bodyLarge.tabular()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // On a TV the remote stops on it and scrolls through it a screen at a time.
-    Column {
+    Column(Modifier.tvScrollThrough().tvFocusStop(MaterialTheme.shapes.medium)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.compare_year), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.width(64.dp))
             state.songs.forEach { song ->
@@ -217,7 +224,7 @@ private fun AddSongSheet(exclude: Set<String>, onPick: (String) -> Unit, onDismi
         Spacer(Modifier.height(8.dp))
         SearchChips(state, search)
         Spacer(Modifier.height(4.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().height(420.dp).clearFocusOnDrag()) {
             items(state.results.filter { it.trackId !in exclude }, key = { it.trackId }) { row ->
                 TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
             }

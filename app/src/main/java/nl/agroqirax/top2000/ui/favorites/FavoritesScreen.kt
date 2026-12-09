@@ -138,8 +138,8 @@ fun FavoritesScreen(onOpenSong: (String) -> Unit, onOpenSearch: () -> Unit, onIm
         val list = rememberLazyListState()
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(16.dp)),
-            modifier = Modifier.fillMaxSize().dpadScroll(list),
+            contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(16.dp)),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
         ) {
             val year = state.year
             if (state.inList.isNotEmpty() && year != null) {

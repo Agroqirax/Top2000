@@ -8,6 +8,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import nl.agroqirax.top2000.ui.components.HoldAt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -290,21 +295,35 @@ private class LivingRoomUi(
 
     /**
      * The broadcast around now, filling the height: the last songs played (dimmed), the song on
-     * air (highlighted) and as many coming up as fit.
+     * air (highlighted) and as many coming up as fit. Touch can scroll it to see more either way,
+     * and it comes back by itself.
      */
     @Composable
     private fun Playlist(modifier: Modifier) {
         BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
             val rowHeight = d(58)
-            val fits = (maxHeight / (rowHeight + d(4))).toInt().coerceAtLeast(1)
-            val current = np.row
-            // Up to two played songs once there's room for a few coming up as well.
-            val played = np.justPlayed.takeLast(((fits - 4) / 2).coerceIn(0, 2))
-            val next = np.upNext.take((fits - played.size - (if (current != null) 1 else 0)).coerceAtLeast(0))
-            Column(verticalArrangement = Arrangement.spacedBy(d(4))) {
-                played.forEach { PlaylistRow(it, rowHeight, PlaylistRowKind.PLAYED) }
-                current?.let { PlaylistRow(it, rowHeight, PlaylistRowKind.ON_AIR) }
-                next.forEach { PlaylistRow(it, rowHeight, PlaylistRowKind.NEXT) }
+            val gap = d(4)
+            val fits = (maxHeight / (rowHeight + gap)).toInt().coerceAtLeast(1)
+            val played = np.justPlayed
+            // At rest up to two played songs show, once there's room for a few coming up as well.
+            val anchor = played.size - ((fits - 4) / 2).coerceIn(0, 2).coerceAtMost(played.size)
+            val rows = buildList {
+                played.forEach { add(it to PlaylistRowKind.PLAYED) }
+                np.row?.let { add(it to PlaylistRowKind.ON_AIR) }
+                np.upNext.forEach { add(it to PlaylistRowKind.NEXT) }
+            }
+            // Its kind too: about to start, the song on air can also be the first coming up.
+            fun key(item: Pair<TimelineRow, PlaylistRowKind>) = "${item.second}${item.first.position}"
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = anchor)
+            HoldAt(list, anchor, rows.map(::key))
+            // Exactly the rows that fit, so none is cut off at rest; centred when there are fewer.
+            LazyColumn(
+                state = list,
+                userScrollEnabled = !isTv(),
+                verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
+                modifier = Modifier.fillMaxWidth().height(rowHeight * fits + gap * (fits - 1)),
+            ) {
+                items(rows, key = ::key) { (row, kind) -> PlaylistRow(row, rowHeight, kind) }
             }
         }
     }
@@ -453,24 +472,36 @@ private class LivingRoomUi(
         LinearWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(d(16).coerceAtLeast(10.dp)))
     }
 
-    /** The next three songs, under the lyrics. */
+    /** The next three songs, under the lyrics; touch can scroll on to later ones (it comes back by itself). */
     @Composable
     private fun NextStrip() {
-        val next = np.upNext.take(3)
+        val next = np.upNext
         if (next.isEmpty()) return
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
+        val gap = d(16)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             Text(stringResource(R.string.living_room_next).uppercase(), fontSize = (16 * s).sp, lineHeight = lineHeight(16), fontWeight = FontWeight.ExtraBold, letterSpacing = (1 * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            next.forEach { row ->
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(d(20)), modifier = Modifier.weight(1f)) {
-                    Row(Modifier.padding(horizontal = d(16), vertical = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(14))) {
-                        CoverImage(row.coverUrl, d(44), corner = d(12), song = CoverSong(row.artist, row.title))
-                        Column(Modifier.weight(1f)) {
-                            val prefix = "${row.position} · "
-                            FitText(prefix + row.title, prefix + SongTitle.short(row.title), TextStyle(fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold))
-                            val time = row.plannedTime?.let { " · " + TimeFormat.time(it) }.orEmpty()
-                            Text(row.artist + time, fontSize = (15 * s).sp, lineHeight = lineHeight(15), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.marquee())
-                        }
-                    }
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val shown = next.size.coerceAtMost(3)
+                val width = (maxWidth - gap * (shown - 1)) / shown
+                val list = rememberLazyListState()
+                HoldAt(list, 0, next.map { it.position })
+                LazyRow(state = list, userScrollEnabled = !isTv(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    items(next, key = { it.position }) { row -> NextCard(row, Modifier.width(width)) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NextCard(row: TimelineRow, modifier: Modifier) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(d(20)), modifier = modifier) {
+            Row(Modifier.padding(horizontal = d(16), vertical = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(14))) {
+                CoverImage(row.coverUrl, d(44), corner = d(12), song = CoverSong(row.artist, row.title))
+                Column(Modifier.weight(1f)) {
+                    val prefix = "${row.position} · "
+                    FitText(prefix + row.title, prefix + SongTitle.short(row.title), TextStyle(fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold))
+                    val time = row.plannedTime?.let { " · " + TimeFormat.time(it) }.orEmpty()
+                    Text(row.artist + time, fontSize = (15 * s).sp, lineHeight = lineHeight(15), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.marquee())
                 }
             }
         }

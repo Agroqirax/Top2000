@@ -277,15 +277,17 @@ class NowPlayingRepository(
                 ?: programme?.imageUrl?.takeIf { isProgramme },
             isProgramme = isProgramme,
             programme = programme,
-            // Enough to fill living-room mode's up-next list on a big screen; most places show 2–3.
-            upNext = resolved.position?.let { le?.upNext(it, 12) }
-                ?: next?.let { listOfNotNull(le?.byPosition?.get(it)) + le?.upNext(it, 11).orEmpty() }.orEmpty(),
-            justPlayed = (resolved.position ?: next)?.let { le?.justPlayed(it, 3) }.orEmpty(),
+            // Enough to scroll through in living-room mode (all from the edition in memory); most places show 2–3.
+            upNext = resolved.position?.let { le?.upNext(it, UP_NEXT) }
+                ?: next?.let { listOfNotNull(le?.byPosition?.get(it)) + le?.upNext(it, UP_NEXT - 1).orEmpty() }.orEmpty(),
+            justPlayed = (resolved.position ?: next)?.let { le?.justPlayed(it, JUST_PLAYED) }.orEmpty(),
         )
     }
 
     private companion object {
         const val TAG = "NowPlaying"
+        const val UP_NEXT = 30
+        const val JUST_PLAYED = 10
         const val MIN_INTERVAL_MS = 10_000L
         const val MAX_INTERVAL_MS = 120_000L
 

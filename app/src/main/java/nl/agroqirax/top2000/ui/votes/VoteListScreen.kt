@@ -86,7 +86,9 @@ fun VoteListScreen(link: DeepLink.Votes, onOpenSong: (String) -> Unit, onBack: (
                 onOpenSong = onOpenSong,
                 onToggleFavorite = vm::toggleFavorite,
                 onLikeAll = { vm.addAll() },
-                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.bottomWithOverlay(24.dp)),
+                contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(24.dp)),
+                // Below the top bar, not behind it: on a TV Down from the bar must find the list below it.
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
             )
         }
     }

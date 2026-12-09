@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.stats
 
+import nl.agroqirax.top2000.ui.components.tvFocusStop
 import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.dpadScroll
 
@@ -104,10 +105,10 @@ fun StatsScreen(
         LazyVerticalStaggeredGrid(
             state = grid,
             columns = StaggeredGridCells.Adaptive(340.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().dpadScroll(grid),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(grid),
         ) {
             items(
                 sections,
@@ -281,7 +282,8 @@ private fun DecadesCard(d: DecadeStats, onOpenSong: (String) -> Unit, onToggleFa
             modifier = Modifier.padding(bottom = 12.dp),
         )
         val max = d.decades.maxOf { it.second }.coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // On a TV a stop for the remote: the bars can't be pressed, but should be seen on the way down.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.tvFocusStop(MaterialTheme.shapes.small)) {
             d.decades.forEach { (decade, count) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

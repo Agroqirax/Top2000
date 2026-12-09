@@ -11,6 +11,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.text.font.FontWeight
 import nl.agroqirax.top2000.ui.components.rememberSelectedFocus
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import nl.agroqirax.top2000.ui.components.isTv
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -298,7 +315,7 @@ private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onTo
     }
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().dpadScroll(list)) {
+        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().clearFocusOnDrag().dpadScroll(list)) {
             items.forEach { item ->
                 when (item) {
                     is SearchItem.Song -> item(key = item.key) {
@@ -341,8 +358,15 @@ private fun GroupHeader(title: String) {
 /**
  * The search box, the same wherever songs are searched. It keeps its own text and tells
  * [onValueChange]: fed back from a search that answers later, it lost what was typed meanwhile.
- * [initial] is the text it starts with.
+ * [initial] is the text it starts with; [autoFocus] focuses it once, when it first shows (not
+ * again on coming back to it).
+ *
+ * It lets go of focus (and the keyboard goes) on the keyboard's search key, on Escape, and on a
+ * phone or tablet also when the keyboard is closed some other way (Back): otherwise the cursor
+ * stayed in it and the keyboard came back at the next tap anywhere. Lists under it can do the
+ * same while they're dragged: see [clearFocusOnDrag].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchField(initial: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, autoFocus: Boolean = false) {
     var text by rememberSaveable { mutableStateOf(initial) }
@@ -351,7 +375,24 @@ fun SearchField(initial: String, onValueChange: (String) -> Unit, modifier: Modi
         onValueChange(it)
     }
     val focus = remember { FocusRequester() }
-    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    var focusedOnce by rememberSaveable { mutableStateOf(false) }
+    if (autoFocus && !focusedOnce) {
+        LaunchedEffect(Unit) {
+            focusedOnce = true
+            runCatching { focus.requestFocus() }
+        }
+    }
+    // On a TV focus is where the remote is: closing the keyboard leaves it on the box.
+    if (!isTv()) {
+        val ime = WindowInsets.isImeVisible
+        var imeWasVisible by remember { mutableStateOf(false) }
+        LaunchedEffect(ime) {
+            if (imeWasVisible && !ime && focused) focusManager.clearFocus()
+            imeWasVisible = ime
+        }
+    }
     OutlinedTextField(
         value = text,
         onValueChange = change,
@@ -366,8 +407,38 @@ fun SearchField(initial: String, onValueChange: (String) -> Unit, modifier: Modi
         // Round ends at any height (extraLarge's 28 dp only is when the box is exactly 56 dp).
         shape = CircleShape,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        modifier = modifier.fillMaxWidth().focusRequester(focus),
+        // The results show as you type: the search key only puts the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { e ->
+                if (e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
+                    focusManager.clearFocus()
+                    true
+                } else {
+                    false
+                }
+            },
     )
+}
+
+/**
+ * For a list under a [SearchField]: dragging it (by touch) takes focus away from the box, so the
+ * keyboard goes and the results can be seen.
+ */
+fun Modifier.clearFocusOnDrag(): Modifier = composed {
+    val focusManager = LocalFocusManager.current
+    val connection = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) focusManager.clearFocus()
+                return Offset.Zero
+            }
+        }
+    }
+    nestedScroll(connection)
 }
 
 /**

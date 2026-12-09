@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.withFrameMillis
+import nl.agroqirax.top2000.ui.components.ReturnWhenLeftAlone
+import nl.agroqirax.top2000.ui.components.isTv
+import kotlin.math.roundToInt
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -77,8 +82,11 @@ import kotlin.math.abs
  * it in their own frame. While the stream or the visual radio plays the lines follow along (see
  * [LyricsViewModel]); tapping the line being sung fine-tunes the timing.
  *
- * [livingRoom]: large type, read from across the room. It can't be scrolled, and its lines can be
- * tapped but never take focus (the remote stays on the controls).
+ * Unsynced lyrics glide by at an even pace when the song's length is known (see [drift]).
+ *
+ * [livingRoom]: large type, read from across the room. Touch can scroll it (it comes back by
+ * itself), a remote can't; its lines can be tapped but never take focus (the remote stays on the
+ * controls).
  *
  * Once #1 is over on New Year's Eve, the countdown to midnight takes its place (see [NewYearPanel]).
  */
@@ -117,6 +125,7 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
 @Composable
 private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel) {
     val unsynced = !lyrics.synced
+    val drifting = state.drifts(lyrics)
     val offset = state.sync == LyricsSync.NPO && abs(state.offsetMs) >= 100
     if (!unsynced && !offset) return
     Row(
@@ -125,7 +134,11 @@ private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            if (unsynced) stringResource(R.string.lyrics_unsynced) else "",
+            when {
+                drifting -> stringResource(R.string.lyrics_unsynced_drift)
+                unsynced -> stringResource(R.string.lyrics_unsynced)
+                else -> ""
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -141,10 +154,17 @@ private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel
     }
 }
 
+/**
+ * Unsynced lyrics can still move along: with the song's start and length known they glide by at an
+ * even pace (see [DRIFT_START]). Only roughly where the singing is, so no line is highlighted.
+ */
+private fun LyricsUiState.drifts(lyrics: Lyrics) = !lyrics.synced && anchorMillis != null && (durationMs ?: 0) > 0 && lyrics.lines.size > 1
+
 @Composable
 private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onTap: (Long) -> Unit) {
     val listState = rememberLazyListState()
     val following = state.anchorMillis != null && lyrics.synced
+    val drifting = state.drifts(lyrics)
     // Ticks only while following along; the index changes a few times per minute.
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(following) {
@@ -155,10 +175,14 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
     }
     val current by remember(lyrics, state) { derivedStateOf { state.positionAt(nowMillis)?.let(lyrics::lineAt) ?: -1 } }
 
-    // Follow the current line unless the user is reading elsewhere; a chip brings it back.
+    // Follow the current line unless the user is reading elsewhere. A chip brings it back; in
+    // living-room mode it comes back by itself once left alone (and only touch can scroll it there:
+    // the remote stays on the controls).
     var autoScroll by remember { mutableStateOf(true) }
     val self = remember { SelfScroll() }
     OnUserScroll(listState, self) { autoScroll = false }
+    if (livingRoom) ReturnWhenLeftAlone(listState, away = !autoScroll) { autoScroll = true }
+    val scrollable = !livingRoom || !isTv()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The current line sits a third of the way down, with what's coming below it. Scrolling to
         // an item puts it just below the top padding, so the offset makes up the rest of the third.
@@ -169,6 +193,11 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
         LaunchedEffect(current, autoScroll, toThird) {
             if (autoScroll && current >= 0) self.run { listState.animateScrollToItem(current, scrollOffset = -toThird) }
         }
+        if (drifting) {
+            LaunchedEffect(lyrics, state.anchorMillis, state.offsetMs, state.durationMs, autoScroll, toThird) {
+                if (autoScroll) drift(listState, self, lyrics, state, toThird)
+            }
+        }
         LazyColumn(
             state = listState,
             contentPadding = if (livingRoom) {
@@ -177,7 +206,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                 PaddingValues(start = 24.dp, end = 24.dp, top = topPadding, bottom = bottomPadding)
             },
             verticalArrangement = Arrangement.spacedBy(if (livingRoom) 10.dp else 14.dp),
-            userScrollEnabled = !livingRoom,
+            userScrollEnabled = scrollable,
             modifier = Modifier.fillMaxSize().fadingEdges(if (livingRoom) maxHeight * LIVING_ROOM_FADE else FADE),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->
@@ -221,7 +250,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                 )
             }
         }
-        if (!autoScroll && following) {
+        if (!livingRoom && !autoScroll && (following || drifting)) {
             FloatingPill(
                 R.drawable.ic_my_location,
                 stringResource(R.string.lyrics_follow),
@@ -231,6 +260,40 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
         }
     }
 }
+
+/**
+ * Scrolls unsynced lyrics at an even pace through the song, for as long as it runs: the point
+ * reached sits where the current line would, a third of the way down. Moves on each frame (none
+ * are drawn in the background), but only lays the list out again when it's moved a pixel.
+ */
+private suspend fun drift(listState: LazyListState, self: SelfScroll, lyrics: Lyrics, state: LyricsUiState, toThird: Int) {
+    val duration = state.durationMs ?: return
+    val last = lyrics.lines.lastIndex
+    var shown: Pair<Int, Int>? = null
+    while (true) {
+        val position = state.positionAt(System.currentTimeMillis()) ?: return
+        val progress = ((position - duration * DRIFT_START) / (duration * (DRIFT_END - DRIFT_START))).toFloat().coerceIn(0f, 1f)
+        val line = progress * last
+        val index = line.toInt().coerceAtMost(last)
+        val info = listState.layoutInfo
+        val visible = info.visibleItemsInfo
+        val height = visible.firstOrNull { it.index == index }?.size ?: visible.map { it.size }.average().takeIf { !it.isNaN() }?.toInt() ?: 0
+        val target = index to ((line - index) * (height + info.mainAxisItemSpacing)).roundToInt() - toThird
+        if (target != shown) {
+            // The first move (a song joined halfway, or back from reading elsewhere) glides there.
+            self.run { if (shown == null) listState.animateScrollToItem(target.first, target.second) else listState.scrollToItem(target.first, target.second) }
+            shown = target
+        }
+        withFrameMillis { }
+    }
+}
+
+/**
+ * Where unsynced lyrics start and finish, as parts of the song's length: most songs have an intro
+ * and an outro without singing, so the first lines don't scroll away while it hasn't started.
+ */
+private const val DRIFT_START = 0.05
+private const val DRIFT_END = 0.95
 
 /** How big the other lines are drawn next to the current one (as titleLarge was next to headlineSmall). */
 private const val REST_SCALE = 0.9f
