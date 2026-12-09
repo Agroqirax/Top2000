@@ -50,7 +50,6 @@
     <!-- Search -->
     <string name="search_all_hint">Search all songs and artists</string>
     <string name="search_all_empty">No song in any edition matches.</string>
-    <string name="search_meta">%1$d× · best #%2$d</string>
 
     <!-- Live -->
     <string name="live_up_next">Up next</string>
@@ -266,33 +265,17 @@
     <string name="import_title">Import favourites</string>
     <string name="action_import">Import</string>
     <string name="favorites_import">Import a playlist</string>
-    <plurals name="import_add">
-        <item quantity="one">Add %1$d favourite</item>
-        <item quantity="other">Add %1$d favourites</item>
-    </plurals>
     <string name="import_matching">Looking up songs…</string>
-    <plurals name="import_done">
-        <item quantity="one">Added %1$d song to your favourites</item>
-        <item quantity="other">Added %1$d songs to your favourites</item>
-    </plurals>
-    <string name="import_done_body">With notifications on, you hear about them before they\'re played.</string>
     <string name="action_done">Done</string>
     <string name="import_file_title">From a file</string>
     <string name="import_file_body">A CSV export from Spotify (e.g. Exportify), YouTube Music, TuneMyMusic or a spreadsheet with title and artist columns. The file stays on your phone.</string>
     <string name="import_file_pick">Choose file</string>
-    <string name="import_paste_title">Paste a list</string>
-    <string name="import_paste_body">One song per line: Artist - Title.</string>
-    <string name="import_paste_go">Find songs</string>
     <string name="import_columns_title">Which columns?</string>
     <string name="import_columns_body">%1$s has no header row we recognise. Pick the title and artist columns.</string>
     <string name="import_column_title">Title</string>
     <string name="import_column_artist">Artist</string>
     <string name="import_first_row_header">First row is a header</string>
     <string name="import_continue">Continue</string>
-    <string name="import_summary" tools:ignore="PluralsCandidate">%1$d found · %2$d to check · %3$d not in the Top 2000</string>
-    <string name="import_section_check">Did you mean…</string>
-    <string name="import_section_found">Found</string>
-    <string name="import_already_favorite">%1$s · already a favourite</string>
     <plurals name="import_section_missing">
         <item quantity="one">%1$d song never in the Top 2000</item>
         <item quantity="other">%1$d songs never in the Top 2000</item>
@@ -333,7 +316,6 @@
     </plurals>
     <string name="votes_in_list_title" tools:ignore="PluralsCandidate">In the %1$d list</string>
     <string name="votes_not_in_list_title">Not in the list</string>
-    <string name="votes_never_in_list">never in the Top 2000</string>
     <plurals name="votes_add_favorites">
         <item quantity="one">Add %1$d song to favourites</item>
         <item quantity="other">Add %1$d songs to favourites</item>

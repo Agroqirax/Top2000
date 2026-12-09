@@ -51,15 +51,17 @@ interface TrackDao {
 
     @Query(
         """
-        SELECT t.id AS trackId, t.artist, t.title, t.coverUrl, t.searchText,
-               (SELECT c.position FROM chart_entry c WHERE c.trackId = t.id AND c.year = :latestYear) AS position,
+        SELECT :year AS year, t.id AS trackId, t.artist, t.title, t.coverUrl, t.searchText, t.releaseYear,
+               e.position, e.plannedTime, e.previousPosition, COALESCE(e.isReentry, 0) AS isReentry,
                (SELECT COUNT(*) FROM chart_entry c WHERE c.trackId = t.id) AS editions,
                (SELECT MIN(c.position) FROM chart_entry c WHERE c.trackId = t.id) AS best,
                EXISTS(SELECT 1 FROM favorite f WHERE f.trackId = t.id) AS isFavorite
-        FROM track t ORDER BY best
+        FROM track t LEFT JOIN chart_entry e ON e.trackId = t.id AND e.year = :year
+        ORDER BY best
         """,
     )
-    fun searchRows(latestYear: Int): Flow<List<SearchRow>>
+    /** Every song, with where it stands in [year] (which needn't be out yet: then it's in none). */
+    fun searchRows(year: Int): Flow<List<SearchRow>>
 
     @Upsert
     suspend fun upsertDetails(details: TrackDetailsEntity)

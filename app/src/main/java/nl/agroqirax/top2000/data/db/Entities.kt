@@ -107,18 +107,27 @@ data class TrackIndexRow(val id: String, val artist: String, val title: String, 
 
 data class ArtistCount(val artist: String, val songs: Int, val best: Int)
 
+/** Any song, with where it stands in [year] (often the latest edition; nulls when it's not in it). */
 data class SearchRow(
+    val year: Int,
     val trackId: String,
     val artist: String,
     val title: String,
     val coverUrl: String?,
     val searchText: String,
-    /** Position in the latest edition, null when not in it. */
+    val releaseYear: Int?,
+    /** Position in [year], null when not in it. */
     val position: Int?,
+    val plannedTime: Long?,
+    val previousPosition: Int?,
+    val isReentry: Boolean,
     val editions: Int,
     val best: Int?,
     val isFavorite: Boolean,
-)
+) {
+    /** As a row of [year]'s list, for [nl.agroqirax.top2000.ui.components.TrackRow]: position 0 when it's not in it. */
+    fun toTimelineRow() = TimelineRow(year, position ?: 0, trackId, plannedTime, previousPosition, isReentry, artist, title, coverUrl, isFavorite, releaseYear)
+}
 
 data class MatchRow(val id: String, val artist: String, val title: String, val coverUrl: String?, val best: Int?)
 

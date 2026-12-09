@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.stats
 
+import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.data.repo.FavoritesRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +64,7 @@ data class StatsState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(container: AppContainer) : ViewModel() {
     private val db = container.db
+    private val favorites = FavoritesRepository(db, container.clock)
     private val chosenYear = MutableStateFlow<Int?>(null)
     private val editions = db.editions().observeAll()
     private val years = combine(chosenYear, editions) { y, eds ->
@@ -120,6 +123,10 @@ class StatsViewModel(container: AppContainer) : ViewModel() {
 
     fun selectYear(year: Int) {
         chosenYear.value = year
+    }
+
+    fun toggleFavorite(row: TimelineRow) {
+        viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
     }
 
     private fun decadeStats(rows: List<TimelineRow>): DecadeStats? {

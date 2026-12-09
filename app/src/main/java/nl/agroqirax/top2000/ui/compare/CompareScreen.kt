@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.compare
 
+import nl.agroqirax.top2000.ui.components.TrackRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import nl.agroqirax.top2000.ui.components.dpadScroll
 
@@ -58,7 +59,6 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.EmptyState
 import nl.agroqirax.top2000.ui.components.tabular
-import nl.agroqirax.top2000.ui.search.SearchResultRow
 import nl.agroqirax.top2000.ui.search.SearchViewModel
 import nl.agroqirax.top2000.ui.song.RankChart
 import nl.agroqirax.top2000.ui.song.RankSeries
@@ -223,7 +223,7 @@ private fun AddSongSheet(exclude: Set<String>, onPick: (String) -> Unit, onDismi
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
             items(state.results.filter { it.trackId !in exclude }, key = { it.trackId }) { row ->
-                SearchResultRow(row, onClick = { onPick(row.trackId) })
+                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
             }
         }
     }

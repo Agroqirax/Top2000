@@ -57,22 +57,5 @@ class PlaylistTable(val rows: List<List<String>>) {
             "artist", "artist name s", "artist names", "artist name", "artists", "artist s", "artiest", "artiesten",
             "uitvoerende", "performer", "creator", "band",
         )
-
-        /** One song per line, "Artist - Title" (the matcher also tries the other way round). */
-        fun parseLines(text: String): List<ImportedSong> =
-            text.lineSequence()
-                .map { it.trim().removePrefix("\uFEFF").replace(LIST_PREFIX, "") }
-                .filter { it.isNotEmpty() }
-                .map { line ->
-                    val m = DASH.find(line)
-                    if (m == null) ImportedSong("", line)
-                    else ImportedSong(line.substring(0, m.range.first).trim(), line.substring(m.range.last + 1).trim())
-                }
-                .toList()
-
-        private val DASH = Regex("""\s+[-–—]\s+""")
-
-        /** "1. ", "12) ", "- ", "* " at the start of pasted list items. */
-        private val LIST_PREFIX = Regex("""^(?:\d+[.)]\s+|[-*•]\s+)""")
     }
 }

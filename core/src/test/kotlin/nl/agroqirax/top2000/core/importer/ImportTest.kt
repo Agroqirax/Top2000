@@ -47,14 +47,6 @@ class PlaylistTableTest {
         // No header: the user has to pick
         assertNull(PlaylistTable(Csv.parse("Bohemian Rhapsody,Queen")).detected)
     }
-
-    @Test
-    fun pastedLines() {
-        assertEquals(
-            listOf(ImportedSong("Queen", "Bohemian Rhapsody"), ImportedSong("Eagles", "Hotel California"), ImportedSong("", "Piano Man")),
-            PlaylistTable.parseLines("1. Queen - Bohemian Rhapsody\n\n- Eagles – Hotel California\nPiano Man\n"),
-        )
-    }
 }
 
 class TrackMatcherTest {

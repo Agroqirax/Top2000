@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.widget
 
+import nl.agroqirax.top2000.ui.components.TrackRow
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -34,7 +35,6 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.prefs.AppSettings
 import nl.agroqirax.top2000.ui.components.AppIcon
-import nl.agroqirax.top2000.ui.search.SearchResultRow
 import nl.agroqirax.top2000.ui.search.SearchViewModel
 import nl.agroqirax.top2000.ui.theme.Top2000Theme
 
@@ -108,7 +108,7 @@ private fun CountdownPicker(onPick: (String?) -> Unit, onClose: () -> Unit) {
                 )
             }
             items(state.results, key = { it.trackId }) { row ->
-                SearchResultRow(row, onClick = { onPick(row.trackId) })
+                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
             }
         }
     }

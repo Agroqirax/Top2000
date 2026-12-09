@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.artist
 
+import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.data.repo.FavoritesRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +42,7 @@ data class ArtistState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtistViewModel(container: AppContainer, private val name: String) : ViewModel() {
     private val db = container.db
+    private val favorites = FavoritesRepository(db, container.clock)
     private val key = TextNormalizer.artist(name)
     private val editions = db.editions().observeAll()
     private val latestYear = editions.map { it.firstOrNull()?.year }.distinctUntilChanged()
@@ -75,4 +78,6 @@ class ArtistViewModel(container: AppContainer, private val name: String) : ViewM
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtistState(name))
+
+    fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
 }

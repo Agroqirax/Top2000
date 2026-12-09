@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.votes
 
+import kotlinx.coroutines.flow.map
+import nl.agroqirax.top2000.ui.components.notYetFavorites
+import nl.agroqirax.top2000.ui.components.ListedSong
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,15 +28,7 @@ import nl.agroqirax.top2000.core.links.DeepLink
 import nl.agroqirax.top2000.core.npo.VoteListPage
 import nl.agroqirax.top2000.core.npo.VotedSong
 import nl.agroqirax.top2000.data.db.SearchRow
-import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
-
-/**
- * One voted song. [trackId] is the Top 2000 song it is, if it was ever in the list; [known] is
- * that song with its position in [VoteListState.positionsYear]; [inList] its row in the list voted
- * for, once that is out.
- */
-data class VotedItem(val song: VotedSong, val trackId: String?, val known: SearchRow?, val inList: TimelineRow?)
 
 data class VoteListState(
     val loading: Boolean = true,
@@ -43,15 +38,9 @@ data class VoteListState(
     val year: Int? = null,
     /** True once that edition's list is in the app. */
     val listOut: Boolean = false,
-    /** The edition [VotedItem.known]'s positions are from: [year] once its list is out, else the one before. */
-    val positionsYear: Int? = null,
-    /** In the voter's order. */
-    val items: List<VotedItem> = emptyList(),
-) {
-    val inList: List<VotedItem> get() = items.filter { it.inList != null }.sortedBy { it.inList!!.position }
-    val notInList: List<VotedItem> get() = items.filter { it.inList == null }
-    val toAdd: List<String> get() = items.filter { it.known?.isFavorite == false }.mapNotNull { it.trackId }.distinct()
-}
+    /** In the voter's order, held against [year]'s list. */
+    val songs: List<ListedSong> = emptyList(),
+)
 
 /**
  * A vote list someone shared: read from its npo.nl page (one request per opening), matched to Top
@@ -91,20 +80,16 @@ class VoteListViewModel(container: AppContainer, private val link: DeepLink.Vote
             if (p !is Page.Ready) return@flatMapLatest flowOf(VoteListState(loading = p is Page.Loading, failed = p is Page.Failed))
             val years = editions.map { it.year }
             val year = link.year ?: years.maxOrNull()
-            val listOut = year != null && year in years
-            val positionsYear = if (listOut) year else years.filter { year == null || it < year }.maxOrNull()
-            val known = positionsYear?.let { db.tracks().searchRows(it) } ?: flowOf(emptyList())
-            val chart = if (year != null && listOut) db.charts().timeline(year) else flowOf(emptyList())
-            combine(known, chart) { knownRows, chartRows ->
-                val byId = knownRows.associateBy { it.trackId }
-                val inChart = chartRows.associateBy { it.trackId }
+            // Before the list voted for is out, no song is in it: no positions from the year before.
+            val known = year?.let { db.tracks().searchRows(it) } ?: flowOf(emptyList())
+            known.map { rows ->
+                val byId = rows.associateBy { it.trackId }
                 VoteListState(
                     loading = false,
                     voter = p.voter,
                     year = year,
-                    listOut = listOut,
-                    positionsYear = positionsYear,
-                    items = p.songs.map { (song, id) -> VotedItem(song, id, id?.let(byId::get), id?.let(inChart::get)) },
+                    listOut = year != null && year in years,
+                    songs = p.songs.map { (song, id) -> ListedSong(song.artist, song.title, song.coverUrl, id?.let(byId::get)) },
                 )
             }
         }
@@ -114,9 +99,7 @@ class VoteListViewModel(container: AppContainer, private val link: DeepLink.Vote
         attempt.value++
     }
 
-    fun addAll() = viewModelScope.launch { favorites.addAll(state.value.toAdd, source = "votes") }
-
-    fun toggleFavorite(row: TimelineRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
+    fun addAll() = viewModelScope.launch { favorites.addAll(state.value.songs.notYetFavorites(), source = "votes") }
 
     fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
 

@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.artist
 
+import nl.agroqirax.top2000.ui.components.TrackRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import nl.agroqirax.top2000.ui.components.dpadScroll
 
@@ -49,7 +50,6 @@ import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.StatTile
 import nl.agroqirax.top2000.ui.components.TileGrid
-import nl.agroqirax.top2000.ui.search.SearchResultRow
 import nl.agroqirax.top2000.ui.theme.MAX_SERIES
 
 @Composable
@@ -99,11 +99,11 @@ fun ArtistScreen(
             }
             if (state.songs.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.artist_songs)) }
-                items(state.songs, key = { it.trackId }) { row -> SearchResultRow(row, onClick = { onOpenSong(row.trackId) }) }
+                items(state.songs, key = { it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
             }
             if (state.collaborations.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.artist_with_others)) }
-                items(state.collaborations, key = { "with:" + it.trackId }) { row -> SearchResultRow(row, onClick = { onOpenSong(row.trackId) }) }
+                items(state.collaborations, key = { "with:" + it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
             }
             if (!state.loading && state.all.isEmpty()) {
                 item {

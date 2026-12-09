@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.stats
 
+import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.dpadScroll
 
 import androidx.annotation.StringRes
@@ -129,17 +130,20 @@ fun StatsScreen(
                             ),
                         )
                     }
-                    StatsSection.DECADES -> state.decades?.let { DecadesCard(it, onOpenSong) }
+                    StatsSection.DECADES -> state.decades?.let { DecadesCard(it, onOpenSong, vm::toggleFavorite) }
                     StatsSection.RISERS ->
-                        SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, showDelta = true)
+                        SongListCard(stringResource(R.string.stats_biggest_risers), state.risers.map { it.row }, onOpenSong, vm::toggleFavorite)
                     StatsSection.FALLERS ->
-                        SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row }, onOpenSong, showDelta = true)
-                    StatsSection.NEW -> SongListCard(stringResource(R.string.stats_highest_new), state.newEntries, onOpenSong)
-                    StatsSection.REENTRIES -> SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries, onOpenSong)
+                        SongListCard(stringResource(R.string.stats_biggest_fallers), state.fallers.map { it.row }, onOpenSong, vm::toggleFavorite)
+                    StatsSection.NEW -> SongListCard(stringResource(R.string.stats_highest_new), state.newEntries, onOpenSong, vm::toggleFavorite)
+                    StatsSection.REENTRIES -> SongListCard(stringResource(R.string.stats_highest_reentries), state.reentries, onOpenSong, vm::toggleFavorite)
                     StatsSection.DROPOUTS -> SongListCard(
                         stringResource(R.string.stats_dropouts_title, state.previousYear ?: 0),
                         state.dropouts,
                         onOpenSong,
+                        vm::toggleFavorite,
+                        // Their movement into the year before says nothing about dropping out.
+                        showDelta = false,
                     )
                     StatsSection.ARTISTS ->
                         StatCard(stringResource(R.string.stats_top_artists)) {
@@ -166,7 +170,7 @@ fun StatsScreen(
                         pluralStringResource(R.plurals.stats_ever_present, state.everPresent.size, state.everPresent.size, state.totalEditions),
                         state.everPresent,
                         onOpenSong,
-                        showDelta = true,
+                        vm::toggleFavorite,
                     )
                 }
             }
@@ -239,44 +243,34 @@ private fun SummaryCard(title: String, tiles: List<SummaryTile>) {
 }
 
 @Composable
-private fun SongListCard(title: String, rows: List<TimelineRow>, onOpenSong: (String) -> Unit, showDelta: Boolean = false) {
+private fun SongListCard(
+    title: String,
+    rows: List<TimelineRow>,
+    onOpenSong: (String) -> Unit,
+    onToggleFavorite: (TimelineRow) -> Unit,
+    showDelta: Boolean = true,
+) {
     StatCard(title) {
-        rows.forEach { row ->
-            SongLine(row, onOpenSong) {
-                if (showDelta) DeltaChip(row.position, row.previousPosition, row.isReentry, Modifier.padding(start = 8.dp))
-            }
-        }
+        rows.forEach { row -> SongLine(row, onOpenSong, onToggleFavorite, showDelta) }
     }
 }
 
-/** Position, cover, title and artist; [trailing] goes at the end. */
+/** The app's song row, across the card's full width. No times: they'd be of any edition picked. */
 @Composable
-private fun SongLine(row: TimelineRow, onOpenSong: (String) -> Unit, trailing: @Composable () -> Unit = {}) {
-    Row(
-        Modifier.cardRow().clickable { onOpenSong(row.trackId) }.padding(horizontal = CARD_PADDING, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            row.position.toString(),
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(min = 44.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        CoverImage(row.coverUrl, 40.dp, song = CoverSong(row.artist, row.title))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(row.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        trailing()
-    }
+private fun SongLine(row: TimelineRow, onOpenSong: (String) -> Unit, onToggleFavorite: (TimelineRow) -> Unit, showDelta: Boolean = true) {
+    TrackRow(
+        row,
+        onClick = { onOpenSong(row.trackId) },
+        onToggleFavorite = { onToggleFavorite(row) },
+        modifier = Modifier.cardRow(),
+        showTime = false,
+        showDelta = showDelta,
+    )
 }
 
 /** Songs per decade as bars, the average year, and the oldest and newest song. */
 @Composable
-private fun DecadesCard(d: DecadeStats, onOpenSong: (String) -> Unit) {
+private fun DecadesCard(d: DecadeStats, onOpenSong: (String) -> Unit, onToggleFavorite: (TimelineRow) -> Unit) {
     val colors = MaterialTheme.colorScheme
     StatCard(stringResource(R.string.stats_decades)) {
         Text(
@@ -325,14 +319,7 @@ private fun DecadesCard(d: DecadeStats, onOpenSong: (String) -> Unit) {
                 color = colors.primary,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            SongLine(row, onOpenSong) {
-                Text(
-                    row.releaseYear.toString(),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            SongLine(row, onOpenSong, onToggleFavorite)
         }
     }
 }

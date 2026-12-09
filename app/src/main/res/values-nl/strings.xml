@@ -41,7 +41,6 @@
 
     <string name="search_all_hint">Zoek in alle nummers en artiesten</string>
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
-    <string name="search_meta">%1$d× · hoogste #%2$d</string>
 
     <string name="live_up_next">Hierna</string>
     <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>
@@ -247,33 +246,17 @@
     <string name="import_title">Favorieten importeren</string>
     <string name="action_import">Importeren</string>
     <string name="favorites_import">Playlist importeren</string>
-    <plurals name="import_add">
-        <item quantity="one">%1$d favoriet toevoegen</item>
-        <item quantity="other">%1$d favorieten toevoegen</item>
-    </plurals>
     <string name="import_matching">Nummers opzoeken…</string>
-    <plurals name="import_done">
-        <item quantity="one">%1$d nummer toegevoegd aan je favorieten</item>
-        <item quantity="other">%1$d nummers toegevoegd aan je favorieten</item>
-    </plurals>
-    <string name="import_done_body">Met meldingen aan hoor je het voordat ze gedraaid worden.</string>
     <string name="action_done">Klaar</string>
     <string name="import_file_title">Uit een bestand</string>
     <string name="import_file_body">Een CSV-export van Spotify (bijv. Exportify), YouTube Music, TuneMyMusic of een spreadsheet met kolommen voor titel en artiest. Het bestand blijft op je telefoon.</string>
     <string name="import_file_pick">Bestand kiezen</string>
-    <string name="import_paste_title">Lijst plakken</string>
-    <string name="import_paste_body">Eén nummer per regel: Artiest - Titel.</string>
-    <string name="import_paste_go">Nummers zoeken</string>
     <string name="import_columns_title">Welke kolommen?</string>
     <string name="import_columns_body">%1$s heeft geen kopregel die we herkennen. Kies de kolommen met titel en artiest.</string>
     <string name="import_column_title">Titel</string>
     <string name="import_column_artist">Artiest</string>
     <string name="import_first_row_header">Eerste regel is een kopregel</string>
     <string name="import_continue">Verder</string>
-    <string name="import_summary">%1$d gevonden · %2$d controleren · %3$d niet in de Top 2000</string>
-    <string name="import_section_check">Bedoel je…</string>
-    <string name="import_section_found">Gevonden</string>
-    <string name="import_already_favorite">%1$s · al favoriet</string>
     <plurals name="import_section_missing">
         <item quantity="one">%1$d nummer nooit in de Top 2000</item>
         <item quantity="other">%1$d nummers nooit in de Top 2000</item>
@@ -315,7 +298,6 @@
     </plurals>
     <string name="votes_in_list_title">In de lijst van %1$d</string>
     <string name="votes_not_in_list_title">Niet in de lijst</string>
-    <string name="votes_never_in_list">nooit in de Top 2000</string>
     <plurals name="votes_add_favorites">
         <item quantity="one">%1$d nummer toevoegen aan favorieten</item>
         <item quantity="other">%1$d nummers toevoegen aan favorieten</item>

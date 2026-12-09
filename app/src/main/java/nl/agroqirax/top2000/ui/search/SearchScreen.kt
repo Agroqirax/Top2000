@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.search
 
+import nl.agroqirax.top2000.ui.components.TrackRow
+import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.data.repo.FavoritesRepository
 import androidx.compose.foundation.lazy.rememberLazyListState
 import nl.agroqirax.top2000.ui.components.dpadScroll
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,6 +75,7 @@ data class SearchState(val query: String = "", val results: List<SearchRow> = em
 /** Searches every song that was ever in the Top 2000, in memory (≈5k rows). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(container: AppContainer, initialQuery: String = "") : ViewModel() {
+    private val favorites = FavoritesRepository(container.db, container.clock)
     private val query = MutableStateFlow(initialQuery)
     private val latestYear = container.db.editions().observeLatest().map { it?.year }
     private val rows = latestYear.filterNotNull().flatMapLatest { container.db.tracks().searchRows(it) }
@@ -89,6 +93,8 @@ class SearchViewModel(container: AppContainer, initialQuery: String = "") : View
     fun setQuery(value: String) {
         query.value = value
     }
+
+    fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
 }
 
 @Composable
@@ -141,56 +147,8 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit, initialQuery:
             modifier = Modifier.fillMaxSize().dpadScroll(list),
         ) {
             items(state.results, key = { it.trackId }) { row ->
-                SearchResultRow(row, onClick = { onOpenSong(row.trackId) })
+                TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) })
             }
         }
     }
 }
-
-/**
- * A song in search results: cover, title, artist, editions/best and its current position, or with
- * [onToggleFavorite] a heart in its place (for lists where the position would be out of date).
- */
-@Composable
-fun SearchResultRow(row: SearchRow, onClick: () -> Unit, onToggleFavorite: (() -> Unit)? = null) {
-    // As in TrackRow: the heart answers at once, and the row catches up.
-    var favorite by remember(row.isFavorite) { mutableStateOf(row.isFavorite) }
-    val toggleFavorite = onToggleFavorite?.let { toggle ->
-        {
-            favorite = !favorite
-            toggle()
-        }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            // On a TV, holding OK likes the song.
-            .combinedClickable(onClick = onClick, onLongClick = toggleFavorite?.takeIf { isTv() })
-            .padding(start = 16.dp, end = if (toggleFavorite != null) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CoverImage(row.coverUrl, 48.dp, song = CoverSong(row.artist, row.title))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${row.artist} · " + stringResource(R.string.search_meta, row.editions, row.best ?: 0),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (toggleFavorite != null) {
-            IconToggleButton(checked = favorite, onCheckedChange = { toggleFavorite() }) {
-                AppIcon(
-                    if (favorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
-                    stringResource(if (favorite) R.string.action_unfavorite else R.string.action_favorite),
-                )
-            }
-        } else if (row.position != null) {
-            PositionNumber(row.position, Modifier.padding(start = 8.dp))
-        }
-    }
-}
-

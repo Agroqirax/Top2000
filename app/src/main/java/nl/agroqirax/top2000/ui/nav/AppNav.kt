@@ -379,7 +379,7 @@ fun AppNav(
                     CompareScreen(route.trackIds, onOpenSong = openSong, onBack = back)
                 }
                 entry<ImportRoute> {
-                    ImportScreen(onBack = back)
+                    ImportScreen(onOpenSong = openSong, onBack = back)
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(
