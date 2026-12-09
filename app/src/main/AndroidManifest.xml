@@ -38,6 +38,11 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <!--
+                    A music app: some launchers' media widgets (Kvaesitso's, for one) only show the
+                    playback of apps that say so, and otherwise show another app's.
+                -->
+                <category android:name="android.intent.category.APP_MUSIC" />
             </intent-filter>
             <!-- Long-pressing the Quick Settings tile opens the app. -->
             <intent-filter>

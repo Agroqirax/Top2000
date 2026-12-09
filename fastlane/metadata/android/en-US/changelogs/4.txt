@@ -3,3 +3,4 @@
 • No more moment of silence when switching between the visual radio and the audio stream
 • The history chart zooms in on the song's positions
 • Vote lists: a heart per song instead of last year's position
+• Shows up in launchers' media widgets that only list music apps (like Kvaesitso's)

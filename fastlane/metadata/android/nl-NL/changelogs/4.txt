@@ -3,3 +3,4 @@
 • Geen moment stilte meer bij het wisselen tussen Visual Radio en de audiostream
 • De geschiedenisgrafiek zoomt in op de posities van het nummer
 • Stemlijsten: een hartje per nummer in plaats van de positie van vorig jaar
+• Verschijnt in mediawidgets van launchers die alleen muziekapps tonen (zoals die van Kvaesitso)
