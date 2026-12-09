@@ -1,5 +1,9 @@
 package nl.agroqirax.top2000.ui.player
 
+import androidx.compose.ui.text.TextStyle
+import nl.agroqirax.top2000.ui.components.FitText
+import nl.agroqirax.top2000.core.text.SongTitle
+import nl.agroqirax.top2000.ui.components.marquee
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
@@ -374,7 +378,7 @@ private class LivingRoomUi(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(12))) {
                 val row = np.row
                 val line = listOfNotNull(np.artist ?: nowLabel(np), row?.releaseYear?.toString()).joinToString(" · ")
-                Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).marquee())
                 // Sized to go with the line it ends.
                 if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry, scale = 1.4f * s)
             }
@@ -453,9 +457,10 @@ private class LivingRoomUi(
                     Row(Modifier.padding(horizontal = d(16), vertical = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(14))) {
                         CoverImage(row.coverUrl, d(44), corner = d(12), song = CoverSong(row.artist, row.title))
                         Column(Modifier.weight(1f)) {
-                            Text("${row.position} · ${row.title}", fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val prefix = "${row.position} · "
+                            FitText(prefix + row.title, prefix + SongTitle.short(row.title), TextStyle(fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold))
                             val time = row.plannedTime?.let { " · " + TimeFormat.time(it) }.orEmpty()
-                            Text(row.artist + time, fontSize = (15 * s).sp, lineHeight = lineHeight(15), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.artist + time, fontSize = (15 * s).sp, lineHeight = lineHeight(15), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.marquee())
                         }
                     }
                 }

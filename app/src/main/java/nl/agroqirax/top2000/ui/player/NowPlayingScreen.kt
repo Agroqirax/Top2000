@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.player
 
+import nl.agroqirax.top2000.ui.components.FitText
+import nl.agroqirax.top2000.core.text.SongTitle
+import nl.agroqirax.top2000.ui.components.marquee
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
@@ -453,13 +456,13 @@ private fun SongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier 
             )
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                np.title ?: stringResource(R.string.station_name),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.link(links.song, stringResource(R.string.action_song_details)),
+            // One line: wrapped, the title left a word or two on a line of their own next to the position.
+            val title = np.title ?: stringResource(R.string.station_name)
+            FitText(
+                title,
+                SongTitle.short(title),
+                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                Modifier.link(links.song, stringResource(R.string.action_song_details)),
             )
             val artist = listOfNotNull(np.artist, row?.releaseYear?.toString()).joinToString(" · ")
             if (artist.isNotEmpty() || row != null) {
@@ -471,7 +474,7 @@ private fun SongInfo(np: NowPlaying, actions: PlayerActions, modifier: Modifier 
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).link(links.artist, stringResource(R.string.action_artist_page)),
+                            modifier = Modifier.weight(1f, fill = false).link(links.artist, stringResource(R.string.action_artist_page)).marquee(),
                         )
                     }
                     if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
@@ -585,23 +588,16 @@ private fun CompactPlayer(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     val position = np.position
-                    Text(
-                        when {
-                            np.title == null -> stringResource(R.string.station_name)
-                            position != null -> "$position · ${np.title}"
-                            else -> np.title
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val title = np.title ?: stringResource(R.string.station_name)
+                    val prefix = position?.let { "$it · " }.orEmpty()
+                    FitText(prefix + title, prefix + SongTitle.short(title), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Text(
                         np.artist ?: nowLabel(np),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.marquee(),
                     )
                 }
                 PlayButton(state.playback, video, actions, 52)

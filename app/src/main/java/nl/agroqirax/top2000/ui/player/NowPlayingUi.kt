@@ -1,5 +1,8 @@
 package nl.agroqirax.top2000.ui.player
 
+import nl.agroqirax.top2000.ui.components.FitText
+import nl.agroqirax.top2000.core.text.SongTitle
+import nl.agroqirax.top2000.ui.components.marquee
 import androidx.compose.foundation.gestures.Orientation
 import nl.agroqirax.top2000.ui.components.onSwipe
 import androidx.compose.animation.AnimatedContent
@@ -134,23 +137,16 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     val position = np.position
-                    Text(
-                        when {
-                            np.title == null -> stringResource(R.string.station_name)
-                            position != null -> "$position · ${np.title}"
-                            else -> np.title
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val title = np.title ?: stringResource(R.string.station_name)
+                    val prefix = position?.let { "$it · " }.orEmpty()
+                    FitText(prefix + title, prefix + SongTitle.short(title), MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     Text(
                         np.artist ?: stringResource(R.string.action_listen_live),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.marquee(),
                     )
                 }
                 PlayPauseButton(state.playback, onToggle, 48)

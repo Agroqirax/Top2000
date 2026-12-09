@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.live
 
+import nl.agroqirax.top2000.ui.components.marquee
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
 import nl.agroqirax.top2000.ui.components.dpadScroll
@@ -193,7 +194,7 @@ private fun OnAirCard(np: NowPlaying, onOpenSong: (String) -> Unit) {
                     if (row != null) PositionNumber(row.position, large = true)
                     Text(np.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        np.artist?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
+                        np.artist?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).marquee()) }
                         if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry)
                     }
                 }
