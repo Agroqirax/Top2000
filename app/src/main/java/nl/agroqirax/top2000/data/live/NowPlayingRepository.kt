@@ -150,7 +150,9 @@ class NowPlayingRepository(
     /** When NPO last answered (elapsedRealtime), 0 never: without a recent answer the plan fills in. */
     @Volatile
     private var lastSuccessElapsed = 0L
+    /** NPO track id → ours, null for songs we don't know; for [trackIdsOf] (see compute). */
     private val trackIds = HashMap<String, String?>()
+    private var trackIdsOf: LiveEdition? = null
 
     val liveEdition: StateFlow<LiveEdition?> = db.editions().observeLatest().flatMapLatest { edition ->
         if (edition == null) {
@@ -262,6 +264,12 @@ class NowPlayingRepository(
         val isProgramme = !resolved.hasSong && programme != null
         // The programme poses as a song: its times fill the progress bar.
         val onAir = if (isProgramme) resolved.copy(start = programme!!.start, end = programme.end) else resolved
+        // Forgotten when the data changes: on a first start the song on air is looked up before the
+        // seed is in, and would stay unknown until the app restarted.
+        if (le !== trackIdsOf) {
+            trackIds.clear()
+            trackIdsOf = le
+        }
         val trackId = row?.trackId ?: play?.npoId?.let { id -> trackIds.getOrPut(id) { db.tracks().trackIdForNpoId(id) } }
         val next = resolved.upcoming
         return NowPlaying(
