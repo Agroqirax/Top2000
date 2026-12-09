@@ -1,8 +1,9 @@
 • Kleuren volgen standaard het nummer op de radio
-• Zoekveld laat los bij de zoektoets, toetsenbord sluiten of scrollen
-• TV: omlaag vanaf de bovenbalk gaat de pagina in; elke pagina scrolt tot het eind
-• Woonkamermodus: scroll songtekst, lijst en hierna met aanraken; ze keren zelf terug
+• Zoekveld laat los bij zoeken, toetsenbord dicht of scrollen
+• TV: omlaag vanaf de bovenbalk gaat de pagina in; alles scrolt tot het eind
+• Woonkamermodus: scroll songtekst, lijst en hierna met aanraken
 • Songteksten zonder timing schuiven gelijkmatig mee
 • Import: link naar TuneMyMusic, om te exporteren uit Spotify en meer
 • TV-woonkamermodus: timing-iconen, focus met kleur
 • Scherpere programmafoto's
+• Aftellen: de 10 verdwijnt in het midden

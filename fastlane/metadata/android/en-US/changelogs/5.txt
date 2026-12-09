@@ -1,8 +1,9 @@
 • Colours follow the song on air by default
-• Search box lets go on the search key, closing the keyboard or scrolling
+• Search box lets go on search, closing the keyboard or scrolling
 • TV: Down from the top bar enters the page; every page scrolls to the end
-• Living-room mode: scroll lyrics, list and up next by touch; they return by themselves
-• Lyrics without timing scroll along at an even pace
-• Import: a link to TuneMyMusic, to export from Spotify, Apple Music and more
+• Living-room mode: scroll lyrics, list and up next by touch; they snap back
+• Lyrics without timing scroll along evenly
+• Import: a link to TuneMyMusic, to export from Spotify and more
 • TV living-room mode: timing icons, focus by colour only
 • Sharper programme photos
+• Countdown: the 10 fades out centred

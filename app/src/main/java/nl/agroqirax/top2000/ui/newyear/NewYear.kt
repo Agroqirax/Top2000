@@ -141,6 +141,9 @@ fun NewYearPanel(stage: NewYear.Stage, livingRoom: Boolean, modifier: Modifier =
                                 (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith
                                     (scaleOut(targetScale = 1.15f) + fadeOut()) using SizeTransform(clip = false)
                             },
+                            // Centred: the outgoing 10 is wider than the 9 the box shrinks to, and would
+                            // otherwise hang off its right edge (the default is TopStart).
+                            contentAlignment = Alignment.Center,
                             label = "count",
                         ) { Big(it.toString(), fontSize) }
                     }
