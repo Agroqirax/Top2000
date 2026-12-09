@@ -28,9 +28,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -86,7 +85,6 @@ import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.TimeFormat
-import nl.agroqirax.top2000.ui.components.remoteFocusRing
 import nl.agroqirax.top2000.ui.components.tabular
 import nl.agroqirax.top2000.ui.theme.LocalAppSettings
 import nl.agroqirax.top2000.ui.theme.Top2000Theme
@@ -410,7 +408,7 @@ private class LivingRoomUi(
             Toggle(R.drawable.ic_live_tv, stringResource(if (video.on) R.string.visual_radio_audio_only else R.string.visual_radio_watch), video.on) {
                 switchVisualRadio(video, actions)
             }
-            PlayButton(state.playback, video, actions, (80 * s).toInt().coerceAtLeast(56), remote = true, focusRequester = playFocus)
+            PlayButton(state.playback, video, actions, (80 * s).toInt().coerceAtLeast(56), focusRequester = playFocus)
             Toggle(R.drawable.ic_music_note, stringResource(R.string.lyrics_title), lyricsOn, onLyrics)
             timing?.let { Toggle(R.drawable.ic_timer, stringResource(R.string.lyrics_timing), it.open, it.onToggle) }
             onExit?.let { exit -> Toggle(R.drawable.ic_fullscreen_exit, stringResource(R.string.living_room_exit), false, exit) }
@@ -423,13 +421,13 @@ private class LivingRoomUi(
         FilledTonalIconToggleButton(
             checked = on,
             onCheckedChange = { onClick() },
-            modifier = Modifier.remoteFocusRing(CircleShape).size(size),
+            modifier = Modifier.size(size),
         ) {
             AppIcon(icon, label, Modifier.size(size * 0.45f))
         }
     }
 
-    /** Earlier and Later move the lyrics a quarter second; the offset learned so far and its reset. */
+    /** Earlier and Later (icons, named for TalkBack) move the lyrics a quarter second; the offset learned so far and its reset. */
     @Composable
     private fun TimingBar(timing: LyricsTiming) {
         val first = remember { FocusRequester() }
@@ -437,8 +435,8 @@ private class LivingRoomUi(
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         val offset = timing.state.offsetMs.takeIf { timing.state.sync == LyricsSync.NPO }
         Row(Modifier.padding(top = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
-            TimingButton(stringResource(R.string.lyrics_earlier), Modifier.focusRequester(first)) { timing.vm.nudge(TIMING_STEP_MS) }
-            TimingButton(stringResource(R.string.lyrics_later), Modifier.focusRequester(later)) { timing.vm.nudge(-TIMING_STEP_MS) }
+            TimingButton(R.drawable.ic_history, stringResource(R.string.lyrics_earlier), Modifier.focusRequester(first)) { timing.vm.nudge(TIMING_STEP_MS) }
+            TimingButton(R.drawable.ic_later, stringResource(R.string.lyrics_later), Modifier.focusRequester(later)) { timing.vm.nudge(-TIMING_STEP_MS) }
             if (offset != null) {
                 Text(
                     String.format(LocalLocale.current.platformLocale, "%+.2f s", offset / 1000.0),
@@ -450,7 +448,7 @@ private class LivingRoomUi(
                 // Reset takes itself away: focus goes to its neighbour Later first, or the remote is left with
                 // nothing focused and can't move until Back.
                 if (offset != 0L) {
-                    TimingButton(stringResource(R.string.lyrics_reset_offset)) {
+                    TimingButton(R.drawable.ic_close, stringResource(R.string.lyrics_reset_offset)) {
                         runCatching { later.requestFocus() }
                         timing.vm.resetOffset()
                     }
@@ -460,9 +458,10 @@ private class LivingRoomUi(
     }
 
     @Composable
-    private fun TimingButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-        FilledTonalButton(onClick, modifier.remoteFocusRing(CircleShape)) {
-            Text(label, fontSize = (18 * s).sp, lineHeight = lineHeight(18), fontWeight = FontWeight.Bold)
+    private fun TimingButton(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        val size = d(52).coerceAtLeast(44.dp)
+        FilledTonalIconButton(onClick, modifier.size(size)) {
+            AppIcon(icon, label, Modifier.size(size * 0.45f))
         }
     }
 

@@ -548,7 +548,6 @@ internal fun PlayButton(
     actions: PlayerActions,
     size: Int,
     modifier: Modifier = Modifier,
-    remote: Boolean = false,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     if (video.on) {
@@ -557,9 +556,9 @@ internal fun PlayButton(
             VisualRadioPlayer.Status.PAUSED -> PlaybackStatus.STOPPED
             else -> PlaybackStatus.PLAYING
         }
-        PlayPauseButton(shown, video::toggle, size, modifier, remote, focusRequester)
+        PlayPauseButton(shown, video::toggle, size, modifier, focusRequester)
     } else {
-        PlayPauseButton(playback, actions.toggle, size, modifier, remote, focusRequester)
+        PlayPauseButton(playback, actions.toggle, size, modifier, focusRequester)
     }
 }
 

@@ -53,7 +53,6 @@ import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
-import nl.agroqirax.top2000.ui.components.remoteFocusRing
 
 /**
  * Song progress 0..1 from the expected start/end, as a progress indicator's lambda, or null while
@@ -75,7 +74,7 @@ internal fun rememberProgress(onAir: OnAir?, nowMillis: () -> Long): (() -> Floa
 
 /**
  * Play/pause that changes shape with the state: round while stopped, a rounded square while
- * playing. [remote] adds the focus ring for living-room mode.
+ * playing.
  */
 @Composable
 internal fun PlayPauseButton(
@@ -83,7 +82,6 @@ internal fun PlayPauseButton(
     onClick: () -> Unit,
     size: Int,
     modifier: Modifier = Modifier,
-    remote: Boolean = false,
     focusRequester: FocusRequester? = null,
 ) {
     val corner by animateDpAsState(if (playback == PlaybackStatus.STOPPED) (size / 2f).dp else (size * 0.3f).dp, label = "playShape")
@@ -93,7 +91,6 @@ internal fun PlayPauseButton(
         shape = shape,
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .then(if (remote) Modifier.remoteFocusRing(shape) else Modifier)
             .size(size.dp),
     ) {
         AnimatedContent(playback, label = "playPause") { status ->

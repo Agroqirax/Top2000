@@ -3,3 +3,4 @@
 • Woonkamermodus: scroll songtekst, lijst en hierna met aanraken; ze keren vanzelf terug
 • Songteksten zonder timing schuiven gelijkmatig mee
 • Import: een link naar TuneMyMusic, om te exporteren uit Spotify, YouTube Music, Apple Music en meer
+• TV-woonkamermodus: iconen voor de songtekst-timing; focus alleen met kleur

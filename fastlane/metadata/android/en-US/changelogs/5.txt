@@ -3,3 +3,4 @@
 • Living-room mode: scroll lyrics, the list and up next by touch; they come back by themselves
 • Lyrics without timing scroll along at an even pace
 • Import: a link to TuneMyMusic, to export from Spotify, YouTube Music, Apple Music and more
+• TV living-room mode: icons for the lyrics timing; focus shown by colour only
