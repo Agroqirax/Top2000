@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.core.schedule.SchedulePredictor
-import nl.agroqirax.top2000.core.text.TextNormalizer
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
 
@@ -28,7 +27,6 @@ data class TimelineState(
     val years: List<Int> = emptyList(),
     val year: Int? = null,
     val rows: List<TimelineRow> = emptyList(),
-    val query: String = "",
     val filter: ListFilter = ListFilter.ALL,
     /** true: broadcast order (2000 → 1), false: chart order (1 → 2000). */
     val broadcastOrder: Boolean = false,
@@ -40,7 +38,7 @@ data class TimelineState(
     val loading: Boolean = true,
 )
 
-private class LoadedEdition(val year: Int?, val rows: List<TimelineRow>, val search: List<String>, val schedule: Schedule)
+private class LoadedEdition(val year: Int?, val rows: List<TimelineRow>, val schedule: Schedule)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimelineViewModel(
@@ -53,7 +51,6 @@ class TimelineViewModel(
     private val favorites = FavoritesRepository(db, clock)
 
     private val year = MutableStateFlow(initialYear)
-    private val query = MutableStateFlow("")
     private val filter = MutableStateFlow(initialFilter)
     private val orderOverride = MutableStateFlow<Boolean?>(null)
 
@@ -62,23 +59,23 @@ class TimelineViewModel(
 
     private val loaded = selectedYear.flatMapLatest { y ->
         if (y == null) {
-            flowOf(LoadedEdition(null, emptyList(), emptyList(), Schedule(LongArray(0))))
+            flowOf(LoadedEdition(null, emptyList(), Schedule(LongArray(0))))
         } else {
             db.charts().timeline(y).map { rows ->
                 val planned = LongArray(rows.maxOfOrNull { it.position } ?: 0)
                 rows.forEach { r -> r.plannedTime?.let { planned[r.position - 1] = it } }
-                LoadedEdition(y, rows, rows.map { searchKey(it.artist, it.title) }, Schedule(planned))
+                LoadedEdition(y, rows, Schedule(planned))
             }
         }
     }
 
-    private val options = combine(query, filter, orderOverride) { q, f, o -> Triple(q, f, o) }
+    private val options = combine(filter, orderOverride) { f, o -> f to o }
 
     private val livePosition = container.nowPlaying.state
         .map { np -> np.edition?.year?.let { year -> np.position?.let { year to it } } }
         .distinctUntilChanged()
 
-    val state: StateFlow<TimelineState> = combine(editions, loaded, options, clock.ticks(30_000), livePosition) { eds, ed, (q, f, o), now, livePos ->
+    val state: StateFlow<TimelineState> = combine(editions, loaded, options, clock.ticks(30_000), livePosition) { eds, ed, (f, o), now, livePos ->
         val phase = ed.schedule.phaseAt(now)
         val live = if (phase == Schedule.Phase.LIVE) {
             livePos?.takeIf { it.first == ed.year }?.second ?: SchedulePredictor(ed.schedule).positionAt(now)
@@ -86,11 +83,8 @@ class TimelineViewModel(
             null
         }
         val broadcastOrder = o ?: (phase == Schedule.Phase.BEFORE || phase == Schedule.Phase.LIVE)
-        val needle = searchKey("", q).trim()
-        val digits = q.trim().toIntOrNull()
-        val rows = ed.rows.filterIndexed { i, r ->
-            val matchesQuery = needle.isEmpty() || digits == r.position || ed.search[i].contains(needle)
-            matchesQuery && when (f) {
+        val rows = ed.rows.filter { r ->
+            when (f) {
                 ListFilter.ALL -> true
                 ListFilter.FAVORITES -> r.isFavorite
                 ListFilter.NEW -> r.previousPosition == null && !r.isReentry
@@ -110,7 +104,6 @@ class TimelineViewModel(
             years = eds.map { it.year },
             year = ed.year,
             rows = rows,
-            query = q,
             filter = f,
             broadcastOrder = broadcastOrder,
             hasSchedule = !ed.schedule.isEmpty,
@@ -120,18 +113,14 @@ class TimelineViewModel(
             loading = ed.year == null && eds.isEmpty(),
         )
     }
-        // Off the main thread: a change (a like) redoes the whole list, 2000 songs' search keys
-        // and all, which a TV box took a couple of seconds over.
+        // Off the main thread: a change (a like) redoes the whole list, which a TV box took a
+        // couple of seconds over.
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
 
     fun selectYear(value: Int) {
         year.value = value
         orderOverride.value = null
-    }
-
-    fun setQuery(value: String) {
-        query.value = value
     }
 
     fun setFilter(value: ListFilter) {
@@ -145,7 +134,4 @@ class TimelineViewModel(
     fun toggleFavorite(row: TimelineRow) {
         viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
     }
-
-    private fun searchKey(artist: String, title: String) =
-        (TextNormalizer.artist(artist) + " " + TextNormalizer.title(title)).trim()
 }

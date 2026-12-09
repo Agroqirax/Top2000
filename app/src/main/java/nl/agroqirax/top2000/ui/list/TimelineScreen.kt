@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.list
 
+import nl.agroqirax.top2000.ui.search.filterLabel
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.layout.Arrangement
@@ -79,14 +80,14 @@ fun TimelineScreen(
     initialFilter: ListFilter = ListFilter.ALL,
     /** Shows a back arrow: the list was opened from another screen rather than as a tab. */
     onBack: (() -> Unit)? = null,
+    /** Opens the search, starting with this list's edition and filter. */
+    onOpenSearch: (year: Int?, filter: ListFilter) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val vm: TimelineViewModel = viewModel { TimelineViewModel(context.container, initialYear, initialFilter) }
     val state by vm.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    var searching by rememberSaveable { mutableStateOf(false) }
-
-    val grouped = state.filter == ListFilter.ALL && state.query.isBlank()
+    val grouped = state.filter == ListFilter.ALL
     val items = remember(state.rows, grouped, state.broadcastOrder, state.hasSchedule) {
         buildItems(state.rows, grouped, state.broadcastOrder && state.hasSchedule)
     }
@@ -98,26 +99,22 @@ fun TimelineScreen(
 
     Scaffold(
         topBar = {
-            if (searching) {
-                SearchTopBar(state.query, vm::setQuery, onClose = { searching = false; vm.setQuery("") })
-            } else {
-                TopAppBar(
-                    title = { YearPicker(state.year, state.years, vm::selectYear) },
-                    navigationIcon = {
-                        if (onBack != null) {
-                            IconButton(onClick = onBack) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { searching = true }) {
-                            AppIcon(R.drawable.ic_search, stringResource(R.string.action_search))
-                        }
-                        IconButton(onClick = vm::toggleOrder) {
-                            AppIcon(R.drawable.ic_sort, stringResource(R.string.action_sort))
-                        }
-                    },
-                )
-            }
+            TopAppBar(
+                title = { YearPicker(state.year, state.years, vm::selectYear) },
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { onOpenSearch(state.year, state.filter) }) {
+                        AppIcon(R.drawable.ic_search, stringResource(R.string.action_search))
+                    }
+                    IconButton(onClick = vm::toggleOrder) {
+                        AppIcon(R.drawable.ic_sort, stringResource(R.string.action_sort))
+                    }
+                },
+            )
         },
         floatingActionButton = {
             if (liveIndex >= 0 && !(grouped && follow.following)) {
@@ -356,15 +353,6 @@ private fun SectionHeader(title: String) {
 
 @Composable
 private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
-    fun label(f: ListFilter) = when (f) {
-        ListFilter.ALL -> R.string.filter_all
-        ListFilter.FAVORITES -> R.string.filter_favorites
-        ListFilter.NEW -> R.string.filter_new
-        ListFilter.REENTRIES -> R.string.filter_reentries
-        ListFilter.RISERS -> R.string.filter_risers
-        ListFilter.FALLERS -> R.string.filter_fallers
-        ListFilter.UNCHANGED -> R.string.filter_unchanged
-    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -373,47 +361,8 @@ private fun FilterRow(selected: ListFilter, onSelect: (ListFilter) -> Unit) {
             FilterChip(
                 selected = f == selected,
                 onClick = { onSelect(if (f == selected) ListFilter.ALL else f) },
-                label = { Text(stringResource(label(f))) },
+                label = { Text(stringResource(filterLabel(f))) },
             )
         }
     }
-}
-
-@Composable
-private fun SearchTopBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    // The box keeps its own text: the query comes back from the list only once all 2000 songs
-    // are filtered, and fed back into the box that reset it mid-typing (the cursor jumped to the start).
-    var text by rememberSaveable { mutableStateOf(query) }
-    val change: (String) -> Unit = {
-        text = it
-        onQuery(it)
-    }
-    TopAppBar(
-        title = {
-            TextField(
-                value = text,
-                onValueChange = change,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-        },
-        navigationIcon = {
-            IconButton(onClick = onClose) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
-        },
-        actions = {
-            if (text.isNotEmpty()) {
-                IconButton(onClick = { change("") }) { AppIcon(R.drawable.ic_close, stringResource(R.string.action_clear)) }
-            }
-        },
-    )
 }

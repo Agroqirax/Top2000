@@ -1,5 +1,10 @@
 package nl.agroqirax.top2000.ui.components
 
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,12 +33,30 @@ fun YearPicker(year: Int?, years: List<Int>, onSelect: (Int) -> Unit) {
             AppIcon(R.drawable.ic_expand_more, stringResource(R.string.action_choose_edition))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val selected = rememberSelectedFocus()
             years.forEach { y ->
                 DropdownMenuItem(
                     text = { Text(y.toString(), fontWeight = if (y == year) FontWeight.Bold else null) },
                     onClick = { onSelect(y); open = false },
+                    modifier = if (y == year) Modifier.focusRequester(selected) else Modifier,
                 )
             }
         }
     }
+}
+
+/**
+ * For the chosen item of a menu: focused as the menu opens, so the remote starts there (and it's
+ * scrolled into view). Otherwise focus went to the first item in view, and the menu remembers its
+ * scroll: it opened a few years off from the one picked. Call inside the menu's content.
+ */
+@Composable
+fun rememberSelectedFocus(): FocusRequester {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(requester) {
+        // A frame first: the menu's window has to be up to take focus.
+        withFrameNanos { }
+        runCatching { requester.requestFocus() }
+    }
+    return requester
 }

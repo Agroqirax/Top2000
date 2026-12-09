@@ -45,11 +45,12 @@
     <string name="filter_risers">Risers</string>
     <string name="filter_fallers">Fallers</string>
     <string name="filter_unchanged">Unchanged</string>
-    <string name="search_hint">Search this edition</string>
 
     <!-- Search -->
-    <string name="search_all_hint">Search all songs and artists</string>
+    <string name="search_all_hint">Song or artist</string>
     <string name="search_all_empty">No song in any edition matches.</string>
+    <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
+    <string name="search_all_songs">All songs</string>
 
     <!-- Live -->
     <string name="live_up_next">Up next</string>

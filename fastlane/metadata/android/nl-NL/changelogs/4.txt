@@ -1,6 +1,10 @@
-• Hoezen voor nummers waar NPO er geen van heeft, via Deezer: in lijsten, de speler, de mediamelding en widgets
-• Speler: tik op de titel of artiest om hun pagina te openen
-• Geen moment stilte meer bij het wisselen tussen Visual Radio en de audiostream
-• De geschiedenisgrafiek zoomt in op de posities van het nummer
-• Stemlijsten: een hartje per nummer in plaats van de positie van vorig jaar
-• Verschijnt in mediawidgets van launchers die alleen muziekapps tonen (zoals die van Kvaesitso)
+• Hoezen via Deezer voor nummers zonder hoes van NPO
+• Speler: tik titel of artiest voor hun pagina; lange titels schuiven
+• Geen stilte bij wisselen tussen Visual Radio en audio
+• Songteksten vervagen aan de randen
+• Geschiedenisgrafiek zoomt in op de posities
+• Overal dezelfde nummerrij met hartje
+• Eén zoekfunctie voor alle nummers, met filters
+• Import en stemlijsten: los of alles tegelijk als favoriet
+• Zichtbaar in muziekwidgets van launchers
+• TV: jaarkeuze opent bij het gekozen jaar

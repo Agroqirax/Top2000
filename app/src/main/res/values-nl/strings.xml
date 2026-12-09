@@ -37,10 +37,11 @@
     <string name="filter_risers">Stijgers</string>
     <string name="filter_fallers">Dalers</string>
     <string name="filter_unchanged">Gelijk gebleven</string>
-    <string name="search_hint">Zoek in deze editie</string>
 
-    <string name="search_all_hint">Zoek in alle nummers en artiesten</string>
+    <string name="search_all_hint">Nummer of artiest</string>
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
+    <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
+    <string name="search_all_songs">Alle nummers</string>
 
     <string name="live_up_next">Hierna</string>
     <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>

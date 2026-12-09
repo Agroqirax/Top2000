@@ -1,6 +1,10 @@
-• Covers for songs NPO has none for, from Deezer: in lists, the player, the media notification and widgets
-• Player: tap the title or artist to open their page
-• No more moment of silence when switching between the visual radio and the audio stream
-• The history chart zooms in on the song's positions
-• Vote lists: a heart per song instead of last year's position
-• Shows up in launchers' media widgets that only list music apps (like Kvaesitso's)
+• Covers from Deezer for songs NPO has none for
+• Player: tap title or artist for their page; long titles scroll
+• No silence switching between visual radio and audio
+• Lyrics fade out at the edges
+• The history chart zooms in on the positions
+• The same song row everywhere, each with a heart
+• One search for all songs, with filters
+• Import and vote lists: like songs one by one or all at once
+• Shows up in launchers' widgets for music apps
+• TV: the year menu opens at the chosen year

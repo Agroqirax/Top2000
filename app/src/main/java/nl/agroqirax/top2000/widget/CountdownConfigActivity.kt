@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.widget
 
+import nl.agroqirax.top2000.ui.search.SearchChips
+import nl.agroqirax.top2000.ui.search.SearchField
 import nl.agroqirax.top2000.ui.components.TrackRow
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -96,17 +98,8 @@ private fun CountdownPicker(onPick: (String?) -> Unit, onClose: () -> Unit) {
                     leadingContent = { AppIcon(R.drawable.ic_favorite_filled, null) },
                 ) { Text(stringResource(R.string.countdown_pick_next)) }
             }
-            item {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text(stringResource(R.string.search_all_hint)) },
-                    leadingIcon = { AppIcon(R.drawable.ic_search, null) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            item { SearchField("", vm::setQuery, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            item { SearchChips(state, vm, Modifier.padding(bottom = 4.dp)) }
             items(state.results, key = { it.trackId }) { row ->
                 TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
             }

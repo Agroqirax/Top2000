@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.compare
 
+import nl.agroqirax.top2000.ui.search.SearchChips
+import nl.agroqirax.top2000.ui.search.SearchField
 import nl.agroqirax.top2000.ui.components.TrackRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import nl.agroqirax.top2000.ui.components.dpadScroll
@@ -211,16 +213,10 @@ private fun AddSongSheet(exclude: Set<String>, onPick: (String) -> Unit, onDismi
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = search::setQuery,
-            placeholder = { Text(stringResource(R.string.search_all_hint)) },
-            leadingIcon = { AppIcon(R.drawable.ic_search, null) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        )
+        SearchField("", search::setQuery, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
+        SearchChips(state, search)
+        Spacer(Modifier.height(4.dp))
         LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
             items(state.results.filter { it.trackId !in exclude }, key = { it.trackId }) { row ->
                 TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)

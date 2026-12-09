@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.ui.nav
 
+import nl.agroqirax.top2000.ui.search.SearchPreset
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -105,13 +106,18 @@ import nl.agroqirax.top2000.ui.votes.VoteListScreen
 @Serializable data object FavoritesRoute : NavKey
 @Serializable data object StatsRoute : NavKey
 @Serializable data object SettingsRoute : NavKey
-@Serializable data class SearchRoute(val query: String = "") : NavKey
+/** The search, starting with chips set for where it's opened from (see [SearchPreset]). */
+@Serializable data class SearchRoute(
+    val query: String = "",
+    val year: Int? = null,
+    val filter: ListFilter = ListFilter.ALL,
+    val inEdition: Boolean = false,
+) : NavKey
 @Serializable data class SongRoute(val trackId: String) : NavKey
 @Serializable data class ArtistRoute(val name: String) : NavKey
 @Serializable data class CompareRoute(val trackIds: List<String>) : NavKey
 
 /** One edition's list with a filter on, opened from a Stats tile (e.g. its re-entries). */
-@Serializable data class FilteredListRoute(val year: Int, val filter: ListFilter) : NavKey
 
 /** A vote list someone shared from npo.nl (see [DeepLink.Votes]). */
 @Serializable data class VotesRoute(val round: String, val id: String) : NavKey
@@ -298,7 +304,8 @@ fun AppNav(
             Preparing()
             return@NavigationSuiteScaffold
         }
-        val openSearch: () -> Unit = { if (backStack.lastOrNull() !is SearchRoute) backStack.add(SearchRoute()) }
+        val search: (SearchRoute) -> Unit = { if (backStack.lastOrNull() !is SearchRoute) backStack.add(it) }
+        val openSearch: () -> Unit = { search(SearchRoute()) }
         val openCompare: (List<String>) -> Unit = { ids ->
             if (backStack.lastOrNull() is CompareRoute) backStack.removeAt(backStack.lastIndex)
             backStack.add(CompareRoute(ids))
@@ -341,12 +348,12 @@ fun AppNav(
                     LiveScreen(onOpenSong = openSong, onOpenSearch = openSearch, onOpenSettings = openSettings)
                 }
                 entry<ListRoute>(metadata = placeholder) {
-                    TimelineScreen(onOpenSong = openSong)
+                    TimelineScreen(onOpenSong = openSong, onOpenSearch = { year, filter -> search(SearchRoute(year = year, filter = filter, inEdition = true)) })
                 }
                 entry<FavoritesRoute>(metadata = placeholder) {
                     FavoritesScreen(
                         onOpenSong = openSong,
-                        onOpenSearch = openSearch,
+                        onOpenSearch = { search(SearchRoute(filter = ListFilter.FAVORITES)) },
                         onImport = { if (backStack.lastOrNull() != ImportRoute) backStack.add(ImportRoute) },
                     )
                 }
@@ -357,20 +364,14 @@ fun AppNav(
                         onOpenSearch = openSearch,
                         requestedYear = statsYear,
                         onRequestedYearShown = { statsYear = null },
-                        onOpenList = { year, filter ->
-                            val route = FilteredListRoute(year, filter)
-                            if (backStack.lastOrNull() != route) backStack.add(route)
-                        },
+                        onOpenList = { year, filter -> search(SearchRoute(year = year, filter = filter, inEdition = true)) },
                     )
                 }
                 entry<VotesRoute>(metadata = placeholder) { route ->
                     VoteListScreen(DeepLink.Votes(route.round, route.id), onOpenSong = openSong, onBack = back)
                 }
-                entry<FilteredListRoute>(metadata = placeholder) { route ->
-                    TimelineScreen(onOpenSong = openSong, initialYear = route.year, initialFilter = route.filter, onBack = back)
-                }
                 entry<SearchRoute>(metadata = placeholder) { route ->
-                    SearchScreen(onOpenSong = openSong, onBack = back, initialQuery = route.query)
+                    SearchScreen(onOpenSong = openSong, onBack = back, preset = SearchPreset(route.query, route.year, route.filter, route.inEdition))
                 }
                 entry<ArtistRoute>(metadata = placeholder) { route ->
                     ArtistScreen(route.name, onOpenSong = openSong, onCompare = openCompare, onBack = back)

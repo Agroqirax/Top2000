@@ -1,5 +1,7 @@
 package nl.agroqirax.top2000.ui.importer
 
+import androidx.compose.ui.focus.focusRequester
+import nl.agroqirax.top2000.ui.components.rememberSelectedFocus
 import nl.agroqirax.top2000.ui.components.ListedSongs
 import android.content.ActivityNotFoundException
 import android.widget.Toast
@@ -199,10 +201,12 @@ private fun ColumnDropdown(label: String, table: PlaylistTable, selected: Int, h
                 AppIcon(R.drawable.ic_expand_more, null)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                val focus = rememberSelectedFocus()
                 (0 until table.columnCount).forEach { i ->
                     DropdownMenuItem(
                         text = { Text(describe(i), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = { onSelect(i); open = false },
+                        modifier = if (i == selected) Modifier.focusRequester(focus) else Modifier,
                     )
                 }
             }
