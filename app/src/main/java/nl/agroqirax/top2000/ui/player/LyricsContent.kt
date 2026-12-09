@@ -34,6 +34,13 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
@@ -46,6 +53,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -167,7 +175,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
             },
             verticalArrangement = Arrangement.spacedBy(if (livingRoom) 10.dp else 14.dp),
             userScrollEnabled = !livingRoom,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().fadingEdges(if (livingRoom) maxHeight * LIVING_ROOM_FADE else FADE),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->
                 val scheme = MaterialTheme.colorScheme
@@ -226,6 +234,29 @@ private const val REST_SCALE = 0.9f
 
 /** In living-room mode: the other lines stand back further, so the current one reads from across the room. */
 private const val LIVING_ROOM_REST_SCALE = 0.8f
+
+/** How far the lines fade out at the top and the bottom: no further than the top padding, so the first line isn't faded at rest. */
+private val FADE = 48.dp
+
+/** In living-room mode: how much of the height fades out at the top and at the bottom (the current line sits at a third). */
+private const val LIVING_ROOM_FADE = 0.2f
+
+/** Fades the content out over [edge] at the top and the bottom, instead of cutting it off. */
+private fun Modifier.fadingEdges(edge: Dp): Modifier = this
+    // Offscreen, so the mask only takes away from the content and not from what's behind it.
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = edge.toPx().coerceAtMost(size.height / 2)
+        if (fade <= 0f) return@drawWithContent
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = fade), size = Size(size.width, fade), blendMode = BlendMode.DstIn)
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade, endY = size.height),
+            topLeft = Offset(0f, size.height - fade),
+            size = Size(size.width, fade),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 /** Credit with a link to the source. */
 @Composable
