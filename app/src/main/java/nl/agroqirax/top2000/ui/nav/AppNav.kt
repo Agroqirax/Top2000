@@ -15,6 +15,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.adaptive.layout.PaneExpansionState
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.VerticalDragHandle
@@ -275,16 +285,42 @@ fun AppNav(
             Box(if (wide) paneCard else Modifier) { entry.Content() }
         }
     }
-    val paneExpansion = rememberPaneExpansionState()
+    val minPaneWidth = with(LocalDensity.current) { MIN_PANE_WIDTH.toPx() }
+    val spacer = with(LocalDensity.current) { directive.horizontalPartitionSpacerSize.toPx() }
+    val divider = remember { DividerLimits() }.apply { this.minPaneWidth = minPaneWidth; this.spacer = spacer }
+    val paneExpansion = rememberPaneExpansionState(consumeDragDelta = divider::consume)
     val listDetail = rememberListDetailSceneStrategy<NavKey>(
         directive = directive,
         paneExpansionState = paneExpansion,
         paneExpansionDragHandle = { state ->
             val interaction = remember { MutableInteractionSource() }
-            VerticalDragHandle(
-                modifier = Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction),
-                interactionSource = interaction,
-            )
+            val resize = remember { PointerIcon(android.view.PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW) }
+            // The whole gap between the panes drags, top to bottom, with a resize cursor for a mouse.
+            // Only the gap: wider, it would take touches from the panes' edges (the fast scroller).
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(directive.horizontalPartitionSpacerSize)
+                    .onGloballyPositioned { divider.placed(it, state) }
+                    .paneExpansionDraggable(state, directive.horizontalPartitionSpacerSize, interaction)
+                    .pointerHoverIcon(resize),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The handle itself keeps a full-size touch target, reaching over the panes' edges
+                // as before; hidden from accessibility, which the gap already covers.
+                VerticalDragHandle(
+                    modifier = Modifier
+                        .requiredWidth(LocalMinimumInteractiveComponentSize.current)
+                        .paneExpansionDraggable(
+                            state,
+                            LocalMinimumInteractiveComponentSize.current,
+                            interaction,
+                            semanticsProperties = { hideFromAccessibility() },
+                        )
+                        .pointerHoverIcon(resize),
+                    interactionSource = interaction,
+                )
+            }
         },
     )
 
@@ -485,6 +521,47 @@ fun AppNav(
 
 /** What covers the app: nothing (the mini player shows), the full-screen player or living-room mode. */
 private enum class PlayerView { CLOSED, PLAYER, LIVING_ROOM }
+
+/** Neither pane can be dragged narrower than this: as wide as the mini player over the list pane. */
+private val MIN_PANE_WIDTH = 320.dp
+
+/**
+ * Keeps the divider between the panes from going closer than [minPaneWidth] to either side: drags
+ * and flings stop there. The scaffold doesn't say where the divider is, but the drag handle sits
+ * on it, so [placed] reads it from the handle's position (in px from the scaffold's left).
+ */
+private class DividerLimits {
+    var minPaneWidth = 0f
+    /** The gap between the panes; the divider is its middle. */
+    var spacer = 0f
+    private var center = Float.NaN
+    private var width = 0
+
+    private val lowest get() = minPaneWidth + spacer / 2
+    private val highest get() = width - minPaneWidth - spacer / 2
+
+    /**
+     * How much of a drag's [delta] to apply. The scaffold applies each to where it last laid the
+     * divider out, not to the deltas before it in the same frame: so does this. Already past a
+     * limit (a window just made smaller), it may only move back.
+     */
+    fun consume(delta: Float): Float {
+        if (center.isNaN() || lowest > highest) return delta
+        return if (delta < 0) maxOf(delta, minOf(0f, lowest - center)) else minOf(delta, maxOf(0f, highest - center))
+    }
+
+    /** The handle was laid out; when the window got narrower, the panes are made to fit again. */
+    fun placed(handle: LayoutCoordinates, state: PaneExpansionState) {
+        val parent = handle.parentLayoutCoordinates ?: return
+        val resized = width != 0 && width != parent.size.width
+        width = parent.size.width
+        center = handle.positionInParent().x + handle.size.width / 2f
+        if (!resized || lowest > highest || center in lowest..highest) return
+        val fixed = center.coerceIn(lowest, highest)
+        // The scaffold lays panes out left to right whatever the language: the first is the left one.
+        state.setFirstPaneWidth((fixed - spacer / 2).roundToInt())
+    }
+}
 
 /**
  * Android 13+ asks before an app may notify. Ask once, at the moment it starts to matter: when

@@ -1,3 +1,4 @@
 • Delen naar de app: links van YouTube (Music), Spotify, Apple Music, Deezer, TIDAL en Shazam openen het nummer; NPO-links hun pagina
 • Import: deel een CSV- of tekstbestand, of een lijst met regels "Artiest - Titel"
 • Import: getikte nummers openen in liggende stand naast de lijst
+• Tablets, desktop: versleep de paneelscheiding over de hele hoogte, met schaalcursor voor een muis; panelen schuiven niet meer dicht

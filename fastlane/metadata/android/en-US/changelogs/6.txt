@@ -1,3 +1,4 @@
 • Share to the app: song links from YouTube (Music), Spotify, Apple Music, Deezer, TIDAL and Shazam open the song; NPO links open their page
 • Import: share a CSV or text file, or a list of "Artist - Title" lines
 • Import: tapped songs open beside the list in landscape
+• Tablets, desktop: drag the pane divider anywhere along its height, with a resize cursor for a mouse; panes can no longer be dragged shut
