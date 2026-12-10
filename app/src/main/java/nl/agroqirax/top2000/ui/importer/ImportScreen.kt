@@ -77,11 +77,14 @@ import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.EmptyState
 
-/** Turns a playlist export into favourites: the songs in it, each with a heart, as a vote list. */
+/**
+ * Turns a playlist export into favourites: the songs in it, each with a heart, as a vote list.
+ * [sharedUri]: a file shared to the app, read right away.
+ */
 @Composable
-fun ImportScreen(onOpenSong: (String) -> Unit, onBack: () -> Unit) {
+fun ImportScreen(sharedUri: String?, onOpenSong: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val vm: ImportViewModel = viewModel { ImportViewModel(context.applicationContext as Application, context.container) }
+    val vm: ImportViewModel = viewModel { ImportViewModel(context.applicationContext as Application, context.container, sharedUri?.toUri()) }
     val state by vm.state.collectAsStateWithLifecycle()
     val review by vm.review.collectAsStateWithLifecycle()
 

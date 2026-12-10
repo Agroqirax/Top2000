@@ -1,6 +1,17 @@
 package nl.agroqirax.top2000
 
+import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nl.agroqirax.top2000.core.links.Shared
+import nl.agroqirax.top2000.core.links.SharedText
+import java.io.File
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -50,7 +61,11 @@ class MainActivity : ComponentActivity() {
                                 AppNav(
                                     request,
                                     onLaunchHandled = { launchRequest.value = null },
-                                    onLinkNotInApp = { handBack(it.url, it.startedApp) },
+                                    onLinkNotInApp = {
+                                        // Shared from the browser: sending it back there would go in circles.
+                                        if (it.shared) notInApp(R.string.share_not_top2000, it.startedApp)
+                                        else handBack(it.url, it.startedApp)
+                                    },
                                 )
                                 NewYearFireworks()
                             }
@@ -82,12 +97,56 @@ class MainActivity : ComponentActivity() {
             ACTION_LIST -> launchRequest.value = LaunchRequest.List
             ACTION_PLAYER -> launchRequest.value = LaunchRequest.Player
             ACTION_LISTEN -> container.player.play()
+            Intent.ACTION_SEND -> share(intent, startedApp)
             Intent.ACTION_VIEW -> intent.data?.let { uri ->
+                // A playlist file opened with the app.
+                if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
+                    launchRequest.value = LaunchRequest.Import(uri.toString())
+                    return
+                }
                 val link = DeepLinks.parse(uri.host, uri.path)
                 if (link != null) launchRequest.value = LaunchRequest.Link(link, uri.toString(), startedApp)
                 else handBack(uri.toString(), startedApp)
             }
         }
+    }
+
+    /**
+     * Something shared to the app: a playlist file, a link to an NPO page (for those who haven't let
+     * the app open those links), a song's link in a music app, a song's name or a list of songs.
+     */
+    private fun share(intent: Intent, startedApp: Boolean) {
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+            launchRequest.value = LaunchRequest.Import(it.toString())
+            return
+        }
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.take(MAX_SUBJECT)
+        when (val shared = SharedText.read(text, subject)) {
+            is Shared.Npo -> launchRequest.value = LaunchRequest.Link(shared.link, shared.url, startedApp, shared = true)
+            is Shared.Service, is Shared.Song -> {
+                // It goes into the saved back stack, which has little room; the link must stay in.
+                val kept = text.take(MAX_SHARED_TEXT)
+                val url = (shared as? Shared.Service)?.url
+                launchRequest.value = LaunchRequest.Share(if (url != null && url !in kept) "$url\n$kept" else kept, subject)
+            }
+            // Read like a file: the import reads files, and a file outlives the process.
+            is Shared.Playlist -> lifecycleScope.launch {
+                val file = withContext(Dispatchers.IO) {
+                    val dir = File(cacheDir, SHARED_DIR).apply { mkdirs() }
+                    dir.listFiles()?.forEach { it.delete() }
+                    File(dir, "shared-${System.currentTimeMillis()}.txt").apply { writeText(shared.text) }
+                }
+                launchRequest.value = LaunchRequest.Import(Uri.fromFile(file).toString())
+            }
+            is Shared.Unsupported -> notInApp(R.string.share_unsupported, startedApp)
+        }
+    }
+
+    /** Says the app can't show what it was given; if it was opened just for that, it closes again. */
+    private fun notInApp(message: Int, startedApp: Boolean) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        if (startedApp) finish()
     }
 
     /** A link the app claims but can't show goes to the browser; if it opened the app, the app closes again. */
@@ -102,6 +161,9 @@ class MainActivity : ComponentActivity() {
         private const val ACTION_LISTEN = "nl.agroqirax.top2000.action.LISTEN"
         private const val ACTION_PLAYER = "nl.agroqirax.top2000.action.PLAYER"
         private const val EXTRA_TRACK_ID = "track_id"
+        private const val SHARED_DIR = "shared"
+        private const val MAX_SHARED_TEXT = 4_000
+        private const val MAX_SUBJECT = 1_000
 
         fun songIntent(context: Context, trackId: String): Intent =
             Intent(context, MainActivity::class.java).setAction(ACTION_SONG).putExtra(EXTRA_TRACK_ID, trackId)

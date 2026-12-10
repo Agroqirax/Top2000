@@ -352,6 +352,18 @@
     <string name="votes_failed">This vote list couldn\'t be loaded.</string>
     <string name="action_open_in_browser">Open in browser</string>
     <string name="action_retry">Try again</string>
+
+    <!-- Shared to the app from another app's share sheet -->
+    <string name="share_title">Shared</string>
+    <string name="share_looking_up">Looking up the song…</string>
+    <string name="share_failed">Couldn\'t reach %1$s to find out which song this is.</string>
+    <string name="share_unknown">%1$s didn\'t say which song this is.</string>
+    <string name="share_not_a_song">That\'s not a link to one song. To add a whole playlist, export it to a file and import that.</string>
+    <string name="share_import">Import a file</string>
+    <string name="share_open_in">Open in %1$s</string>
+    <string name="share_unsupported">The Top 2000 app can\'t open that.</string>
+    <string name="share_not_top2000">That song has never been in the Top 2000.</string>
+    <string name="share_text_name">Shared text</string>
     <!-- Player (full screen) and living-room mode -->
     <string name="player_tab_list">List</string>
     <string name="player_tab_about">About</string>

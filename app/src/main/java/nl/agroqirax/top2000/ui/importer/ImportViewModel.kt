@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
-import nl.agroqirax.top2000.core.importer.Csv
 import nl.agroqirax.top2000.core.importer.ImportedSong
 import nl.agroqirax.top2000.core.importer.MatchCandidate
 import nl.agroqirax.top2000.core.importer.MatchQuality
@@ -55,7 +54,7 @@ data class ImportReview(val year: Int? = null, val songs: List<ListedSong> = emp
  * another song (a title taken for an artist, a namesake).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ImportViewModel(private val app: Application, container: AppContainer) : ViewModel() {
+class ImportViewModel(private val app: Application, container: AppContainer, shared: Uri? = null) : ViewModel() {
     private val db = container.db
     private val favorites = FavoritesRepository(db, container.clock)
     private val _state = MutableStateFlow(ImportState())
@@ -71,10 +70,14 @@ class ImportViewModel(private val app: Application, container: AppContainer) : V
         } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportReview())
 
+    init {
+        shared?.let(::loadFile)
+    }
+
     fun loadFile(uri: Uri) = viewModelScope.launch {
         try {
             val (name, text) = withContext(Dispatchers.IO) { read(uri) }
-            val table = withContext(Dispatchers.Default) { PlaylistTable(Csv.parse(text)) }
+            val table = withContext(Dispatchers.Default) { PlaylistTable.read(text) }
             if (table.rows.isEmpty()) return@launch fail(R.string.import_error_empty)
             val detected = table.detected
             if (detected != null) {
@@ -129,8 +132,13 @@ class ImportViewModel(private val app: Application, container: AppContainer) : V
 
     private fun read(uri: Uri): Pair<String?, String> {
         val resolver = app.contentResolver
-        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
+        // Text shared to the app comes as a file of ours, which has no display name.
+        val name = if (uri.scheme == "file") {
+            app.getString(R.string.share_text_name)
+        } else {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
         }
         val bytes = resolver.openInputStream(uri)?.use { input ->
             val out = java.io.ByteArrayOutputStream()

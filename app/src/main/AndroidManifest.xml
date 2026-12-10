@@ -87,6 +87,31 @@
                 <data android:host="www.npo.nl" />
                 <data android:pathPattern="/luister/stem/npo-radio-2-top-2000-.*/inzending/.*" />
             </intent-filter>
+            <!--
+                The share sheet: playlist files, and text with links (NPO pages, songs in music apps)
+                or songs by name (see core SharedText and MainActivity.share).
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/vnd.ms-excel" />
+            </intent-filter>
+            <!-- "Open with" for CSV files; not plain text, or the app would offer to open every .txt. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/tab-separated-values" />
+                <data android:mimeType="application/csv" />
+            </intent-filter>
         </activity>
 
         <service

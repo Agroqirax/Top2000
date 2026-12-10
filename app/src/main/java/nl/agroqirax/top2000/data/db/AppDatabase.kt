@@ -71,6 +71,14 @@ interface TrackDao {
 
     @Query("SELECT * FROM track_details WHERE trackId = :trackId")
     suspend fun details(trackId: String): TrackDetailsEntity?
+
+    /** The song whose NPO page links this YouTube video: known only for songs opened before. */
+    @Query("SELECT trackId FROM track_details WHERE youtubeId = :youtubeId LIMIT 1")
+    suspend fun trackIdForYoutubeId(youtubeId: String): String?
+
+    /** The song whose NPO page links this Spotify track (`…/track/{id}`): known only for songs opened before. */
+    @Query("SELECT trackId FROM track_details WHERE spotifyUrl LIKE '%/track/' || :spotifyId || '%' LIMIT 1")
+    suspend fun trackIdForSpotifyId(spotifyId: String): String?
 }
 
 @Dao

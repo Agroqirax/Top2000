@@ -315,6 +315,18 @@
     <string name="votes_failed">Deze stemlijst kon niet worden geladen.</string>
     <string name="action_open_in_browser">Openen in browser</string>
     <string name="action_retry">Opnieuw proberen</string>
+
+    <!-- Gedeeld vanuit het deelmenu van een andere app -->
+    <string name="share_title">Gedeeld</string>
+    <string name="share_looking_up">Nummer opzoeken…</string>
+    <string name="share_failed">Kon %1$s niet bereiken om te zien welk nummer dit is.</string>
+    <string name="share_unknown">%1$s zegt niet welk nummer dit is.</string>
+    <string name="share_not_a_song">Dat is geen link naar één nummer. Om een hele afspeellijst toe te voegen, exporteer je die naar een bestand en importeer je dat.</string>
+    <string name="share_import">Bestand importeren</string>
+    <string name="share_open_in">Openen in %1$s</string>
+    <string name="share_unsupported">Dat kan de Top 2000-app niet openen.</string>
+    <string name="share_not_top2000">Dat nummer heeft nooit in de Top 2000 gestaan.</string>
+    <string name="share_text_name">Gedeelde tekst</string>
     <!-- Speler (volledig scherm) en woonkamermodus -->
     <string name="player_tab_list">Lijst</string>
     <string name="player_tab_about">Over</string>

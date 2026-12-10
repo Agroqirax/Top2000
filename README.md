@@ -58,6 +58,9 @@ Signing key certificate hash:
 - **Material You** design for phones and tablets.
 - **Links**: Top 2000 statistics pages and song pages on nporadio2.nl, and vote lists shared
   from npo.nl, can open in the app (on Android 12+, enable this under _Settings → NPO links_)
+- **Share to the app**: NPO links, song links from YouTube (Music), Spotify, Apple Music, Deezer,
+  TIDAL and Shazam open the song; playlist files (CSV, or text with one "Artist - Title" per line)
+  open the import.
 
 ## Privacy and network use
 
@@ -70,6 +73,7 @@ app, so it works offline and asks NPO for as little as possible:
 | Now playing & livestream              | Only while the app is open or the stream plays, timed to song changes                                                                                                                        |
 | Song page                             | When you open a song, then cached for a month                                                                                                                                                |
 | Shared vote list                      | When you open one                                                                                                                                                                            |
+| Shared song link                      | When you share one: one request to that service, to learn which song it is                                                                                                                   |
 | Song preview                          | Only when you tap play on a song's cover                                                                                                                                                     |
 | Lyrics ([LRCLIB](https://lrclib.net)) | When the Lyrics tab or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
 | Covers                                | Once, then cached on the device                                                                                                                                                              |

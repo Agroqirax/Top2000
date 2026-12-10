@@ -100,6 +100,8 @@ import nl.agroqirax.top2000.ui.debug.DebugScreen
 import nl.agroqirax.top2000.ui.song.SongScreen
 import nl.agroqirax.top2000.ui.stats.StatsScreen
 import nl.agroqirax.top2000.ui.votes.VoteListScreen
+import nl.agroqirax.top2000.ui.share.ShareScreen
+import nl.agroqirax.top2000.data.share.ShareTarget
 
 @Serializable data object LiveRoute : NavKey
 @Serializable data object ListRoute : NavKey
@@ -121,7 +123,11 @@ import nl.agroqirax.top2000.ui.votes.VoteListScreen
 
 /** A vote list someone shared from npo.nl (see [DeepLink.Votes]). */
 @Serializable data class VotesRoute(val round: String, val id: String) : NavKey
-@Serializable data object ImportRoute : NavKey
+/** The playlist import, reading [uri] (a file shared to the app) right away if given. */
+@Serializable data class ImportRoute(val uri: String? = null) : NavKey
+
+/** A song shared to the app as a link or a line of text, being looked up (see ShareScreen). */
+@Serializable data class ShareRoute(val text: String, val subject: String? = null) : NavKey
 @Serializable data object DebugRoute : NavKey
 
 /** Something the app was opened for, e.g. from a notification or a link. */
@@ -130,8 +136,15 @@ sealed interface LaunchRequest {
     data object List : LaunchRequest
     /** The full-screen player, on top of wherever the app was. */
     data object Player : LaunchRequest
-    /** A tapped nporadio2.nl [url]; [startedApp] when the app was opened just for it. */
-    data class Link(val link: DeepLink, val url: String, val startedApp: Boolean) : LaunchRequest
+    /**
+     * A tapped nporadio2.nl [url]; [startedApp] when the app was opened just for it. [shared]
+     * when it came through the share sheet rather than as a link the app opens.
+     */
+    data class Link(val link: DeepLink, val url: String, val startedApp: Boolean, val shared: Boolean = false) : LaunchRequest
+    /** A song link or name shared to the app. */
+    data class Share(val text: String, val subject: String?) : LaunchRequest
+    /** A playlist file (a content URI) shared to the app, or opened with it. */
+    data class Import(val uri: String) : LaunchRequest
 }
 
 private enum class Tab(val route: NavKey, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
@@ -193,6 +206,8 @@ fun AppNav(
         }
         when (launchRequest) {
             is LaunchRequest.Song -> push(SongRoute(launchRequest.trackId))
+            is LaunchRequest.Share -> push(ShareRoute(launchRequest.text, launchRequest.subject))
+            is LaunchRequest.Import -> push(ImportRoute(launchRequest.uri))
             LaunchRequest.List -> backStack.selectTab(Tab.LIST)
             LaunchRequest.Player -> Unit // handled above
             is LaunchRequest.Link -> when (val link = launchRequest.link) {
@@ -354,7 +369,7 @@ fun AppNav(
                     FavoritesScreen(
                         onOpenSong = openSong,
                         onOpenSearch = { search(SearchRoute(filter = ListFilter.FAVORITES)) },
-                        onImport = { if (backStack.lastOrNull() != ImportRoute) backStack.add(ImportRoute) },
+                        onImport = { if (backStack.lastOrNull() !is ImportRoute) backStack.add(ImportRoute()) },
                     )
                 }
                 entry<StatsRoute>(metadata = placeholder) {
@@ -379,8 +394,28 @@ fun AppNav(
                 entry<CompareRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
                     CompareScreen(route.trackIds, onOpenSong = openSong, onBack = back)
                 }
-                entry<ImportRoute>(metadata = placeholder) {
-                    ImportScreen(onOpenSong = openSong, onBack = back)
+                entry<ImportRoute>(metadata = placeholder) { route ->
+                    ImportScreen(route.uri, onOpenSong = openSong, onBack = back)
+                }
+                entry<ShareRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
+                    // Found, the song or search takes the lookup's place: Back skips it.
+                    fun replaceWith(next: NavKey) {
+                        if (backStack.lastOrNull() == route) backStack.removeAt(backStack.lastIndex)
+                        backStack.add(next)
+                    }
+                    ShareScreen(
+                        route.text,
+                        route.subject,
+                        onFound = { target ->
+                            when (target) {
+                                is ShareTarget.Song -> replaceWith(SongRoute(target.trackId))
+                                is ShareTarget.Search -> replaceWith(SearchRoute(target.query))
+                                else -> Unit
+                            }
+                        },
+                        onImport = { replaceWith(ImportRoute()) },
+                        onBack = back,
+                    )
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(
