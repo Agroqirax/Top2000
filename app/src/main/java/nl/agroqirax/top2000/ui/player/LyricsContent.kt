@@ -76,6 +76,14 @@ import nl.agroqirax.top2000.ui.components.SelfScroll
 import nl.agroqirax.top2000.ui.newyear.NewYearPanel
 import nl.agroqirax.top2000.ui.newyear.rememberNewYearStage
 import kotlin.math.abs
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.TextStyle
+import nl.agroqirax.top2000.core.lyrics.LyricLine
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * Lyrics for the song on air, without a header: the player's Lyrics tab and living-room mode put
@@ -230,24 +238,25 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                     label = "lyricScale",
                 )
                 val start = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 0f else 1f
-                Text(
-                    line.text.ifBlank { "♪" },
-                    style = if (livingRoom) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = color,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = TransformOrigin(start, 0.5f)
-                        }
-                        .focusProperties { canFocus = !livingRoom }
-                        .clickable(enabled = lyrics.synced && state.playing) {
-                            onTap(line.startMs)
-                            autoScroll = true
-                        },
-                )
+                val style = if (livingRoom) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall
+                val lineModifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(start, 0.5f)
+                    }
+                    .focusProperties { canFocus = !livingRoom }
+                    .clickable(enabled = lyrics.synced && state.playing) {
+                        onTap(line.startMs)
+                        autoScroll = true
+                    }
+                when {
+                    line.text.isNotBlank() -> Text(line.text, style = style, fontWeight = FontWeight.Bold, color = color, modifier = lineModifier)
+                    // Unsynced lyrics: an empty line is only a break between verses, as on paper.
+                    !lyrics.synced -> Spacer(Modifier.height(VERSE_GAP))
+                    else -> PauseDots(line, state, active = i == current && following, done = i < current, color, style, lineModifier)
+                }
             }
         }
         if (!livingRoom && !autoScroll && (following || drifting)) {
@@ -260,6 +269,64 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
         }
     }
 }
+
+/**
+ * An instrumental break in synced lyrics: three dots that light up one by one as it goes on, and
+ * pulse one after the other while it's the line being "sung". [active]: it's the current line and the lyrics follow
+ * along; [done]: the break is over. Animates on each frame only while active (drawn, not composed).
+ */
+@Composable
+private fun PauseDots(line: LyricLine, state: LyricsUiState, active: Boolean, done: Boolean, color: Color, style: TextStyle, modifier: Modifier) {
+    var progress by remember { mutableFloatStateOf(0f) }
+    // Where the pulse is, in cycles; null when the dots stand still.
+    var pulse by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(active, line, state) {
+        pulse = null
+        if (!active) return@LaunchedEffect
+        val end = line.endMs
+        while (true) {
+            val position = state.positionAt(System.currentTimeMillis()) ?: break
+            // The last line has no end: then the dots only pulse.
+            progress = if (end != null && end > line.startMs) ((position - line.startMs).toFloat() / (end - line.startMs)).coerceIn(0f, 1f) else 0f
+            val frame = withFrameMillis { it }
+            pulse = (frame % PAUSE_PULSE_MS).toFloat() / PAUSE_PULSE_MS
+        }
+    }
+    val density = LocalDensity.current
+    val height = with(density) { style.lineHeight.toDp() }
+    val diameter = with(density) { style.fontSize.toDp() } * PAUSE_DOT_SIZE
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.height(height)) {
+        val d = diameter.toPx()
+        val gap = d * PAUSE_DOT_GAP
+        val width = 3 * d + 2 * gap
+        val left = if (rtl) size.width - width else 0f
+        val shown = if (active) progress else if (done) 1f else 0f
+        val cycle = pulse
+        for (k in 0 until 3) {
+            // Each dot lights up over its third of the break, and pulses a third of a cycle after
+            // the one before it, so the pulse runs along them in reading order.
+            val lit = (shown * 3 - k).coerceIn(0f, 1f)
+            val grow = if (cycle == null) 1f else 1f + PAUSE_PULSE * sin(2 * PI * (cycle - k / 3f)).toFloat()
+            val x = left + d / 2 + (if (rtl) 2 - k else k) * (d + gap)
+            drawCircle(color.copy(alpha = color.alpha * (PAUSE_DIM + (1f - PAUSE_DIM) * lit)), radius = d / 2 * grow, center = Offset(x, size.height / 2))
+        }
+    }
+}
+
+/** Pause dots: diameter as a part of the font size, the space between them as a part of that. */
+private const val PAUSE_DOT_SIZE = 0.4f
+private const val PAUSE_DOT_GAP = 0.7f
+
+/** Pause dots: how bright a dot that hasn't lit up yet is. */
+private const val PAUSE_DIM = 0.3f
+
+/** Pause dots: how much each grows and shrinks while pulsing, and how long one pulse takes. */
+private const val PAUSE_PULSE = 0.2f
+private const val PAUSE_PULSE_MS = 1500L
+
+/** The space an empty line leaves between verses of unsynced lyrics (on top of the spacing between lines). */
+private val VERSE_GAP = 8.dp
 
 /**
  * Scrolls unsynced lyrics at an even pace through the song, for as long as it runs: the point
