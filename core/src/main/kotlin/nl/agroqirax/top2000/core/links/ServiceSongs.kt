@@ -43,12 +43,15 @@ object ServiceSongs {
     private fun youtube(o: JsonObject): List<ImportedSong> {
         val title = o.text("title") ?: return emptyList()
         val channel = o.text("author_name").orEmpty()
-        if (channel.endsWith(TOPIC)) return listOf(ImportedSong(channel.removeSuffix(TOPIC).trim(), title))
+        if (channel.endsWith(TOPIC)) return listOf(ImportedSong(channelArtist(channel), title))
         return buildList {
             dashSplit(title)?.let(::add)
-            add(ImportedSong(CHANNEL_SUFFIX.replace(channel, "").trim(), title))
+            add(ImportedSong(channelArtist(channel), title))
         }
     }
+
+    /** The artist a YouTube channel's name is: "Queen - Topic", "QueenVEVO", "Queen Official" → "Queen". */
+    fun channelArtist(channel: String): String = CHANNEL_SUFFIX.replace(channel.removeSuffix(TOPIC), "").trim()
 
     /** og:title "Bohemian Rhapsody - Remastered 2011", og:description "Queen · A Night At The Opera · Song · 1975". */
     private fun spotify(html: String): List<ImportedSong> {
@@ -97,7 +100,7 @@ object ServiceSongs {
     private val TITLE = Regex("""<title[^>]*>([^<]*)</title>""", RegexOption.IGNORE_CASE)
 
     /** `<meta property|name=… content=…>` by name, in either attribute order, entities decoded. */
-    internal fun meta(html: String): Map<String, String> {
+    fun meta(html: String): Map<String, String> {
         val tags = HashMap<String, String>()
         for (tag in META.findAll(html)) {
             val attributes = ATTRIBUTE.findAll(tag.value).associate { m ->

@@ -2,11 +2,13 @@ package nl.agroqirax.top2000.data.share
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import nl.agroqirax.top2000.core.importer.ArtistMatcher
 import nl.agroqirax.top2000.core.importer.ImportedSong
 import nl.agroqirax.top2000.core.importer.MatchCandidate
 import nl.agroqirax.top2000.core.importer.MatchQuality
 import nl.agroqirax.top2000.core.importer.TrackMatcher
 import nl.agroqirax.top2000.core.links.MusicService
+import nl.agroqirax.top2000.core.links.ServiceArtists
 import nl.agroqirax.top2000.core.links.ServiceLink
 import nl.agroqirax.top2000.core.links.ServiceLinks
 import nl.agroqirax.top2000.core.links.ServiceSongs
@@ -21,21 +23,25 @@ import java.io.IOException
 sealed interface ShareTarget {
     data class Song(val trackId: String) : ShareTarget
 
-    /** Not surely a Top 2000 song: a search for its title, which also shows namesakes. */
+    /** An artist with songs in the Top 2000, by [name] as they're credited there. */
+    data class Artist(val name: String) : ShareTarget
+
+    /** Not surely a Top 2000 song or artist: a search for its title or name, which also shows namesakes. */
     data class Search(val query: String) : ShareTarget
 
     /** An album, a playlist, …: not one song. */
     data class NotASong(val service: MusicService) : ShareTarget
 
-    /** The service didn't say which song it is. */
-    data class Unknown(val service: MusicService) : ShareTarget
+    /** The service didn't say which song it is, or which [artist]. */
+    data class Unknown(val service: MusicService, val artist: Boolean = false) : ShareTarget
 }
 
 /**
- * Finds the Top 2000 song a shared link or line is. A link is first looked up by its id, which only
+ * Finds the Top 2000 song or artist a shared link or line is. A link is first looked up by its id, which only
  * works for songs whose NPO page was opened before (NPO links YouTube and Spotify); otherwise its
  * service is asked which song it is ([ServiceSongs], one request), and the answer is matched by
- * name like an imported playlist: only a sure match opens the song.
+ * name like an imported playlist: only a sure match opens the song. An artist's link is the
+ * same, minus the id: the artist's name, from the service, is matched to the Top 2000's credits.
  */
 class ShareResolver(private val db: AppDatabase, private val http: OkHttpClient) {
     /** Throws when the service can't be reached and the shared text doesn't name the song either. */
@@ -69,6 +75,11 @@ class ShareResolver(private val db: AppDatabase, private val http: OkHttpClient)
                 if (guesses.isEmpty()) ShareTarget.Unknown(link.service) else pick(guesses)
             }
         }
+        is ServiceLink.Artist -> {
+            // An artist link's text names just the artist ("Queen on Apple Music"), if anything.
+            val names = listOfNotNull(orHints(hints) { askArtist(link) }) + hints.filter { it.artist.isEmpty() }.map { it.title }
+            if (names.isEmpty()) ShareTarget.Unknown(link.service, artist = true) else pickArtist(names)
+        }
     }
 
     /** [block]'s answer; when it fails, null if [hints] can stand in, or else the failure. */
@@ -89,20 +100,37 @@ class ShareResolver(private val db: AppDatabase, private val http: OkHttpClient)
         return id?.let(ShareTarget::Song) ?: ShareTarget.Search(searchQuery(guesses.first().title))
     }
 
+    private suspend fun pickArtist(names: List<String>): ShareTarget {
+        val credits = db.tracks().matchRows().map { it.artist }
+        val name = withContext(Dispatchers.Default) {
+            val matcher = ArtistMatcher(credits)
+            names.firstNotNullOfOrNull(matcher::find)
+        }
+        return name?.let(ShareTarget::Artist) ?: ShareTarget.Search(names.first())
+    }
+
+    private suspend fun askArtist(link: ServiceLink.Artist): String? {
+        val body = get(ServiceArtists.url(link)) ?: return null
+        return ServiceArtists.name(link.service, body)
+    }
+
     private suspend fun ask(link: ServiceLink.Track): List<ImportedSong> {
         val body = get(ServiceSongs.url(link)) ?: return emptyList()
         return withContext(Dispatchers.Default) { ServiceSongs.songs(link.service, body) }
     }
 
-    /** Where a short link leads: the address it redirects to, or else a song link on the page. */
+    /** Where a short link leads: the address it redirects to, or else the page's, or a song link on it. */
     private suspend fun follow(link: ServiceLink.Short): ServiceLink? = withContext(Dispatchers.IO) {
         http.newCall(request(link.url)).execute().use { r ->
             val landed = ServiceLinks.parse(r.request.url.toString())
             if (landed != null && landed !is ServiceLink.Short) return@use landed
             if (!r.isSuccessful) return@use null
             val page = r.body.string()
-            LINK.findAll(page).map { ServiceLinks.parse(it.value) }
-                .firstOrNull { it is ServiceLink.Track && it.service == link.service }
+            // The page's own address says what it is; links on it may be to the artist, other songs, ….
+            ServiceSongs.meta(page)["og:url"]?.let(ServiceLinks::parse)
+                ?.takeIf { (it is ServiceLink.Track || it is ServiceLink.Artist) && it.service == link.service }
+                ?: LINK.findAll(page).map { ServiceLinks.parse(it.value) }
+                    .firstOrNull { it is ServiceLink.Track && it.service == link.service }
         }
     }
 

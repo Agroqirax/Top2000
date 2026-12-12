@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.core.links
 
+import nl.agroqirax.top2000.core.importer.ArtistMatcher
 import nl.agroqirax.top2000.core.importer.ImportedSong
 import nl.agroqirax.top2000.core.importer.PlaylistTable
 import kotlin.test.Test
@@ -45,6 +46,48 @@ class SharedTextTest {
         assertEquals(ServiceLink.NotASong(MusicService.APPLE_MUSIC), ServiceLinks.parse("https://music.apple.com/nl/album/a-night-at-the-opera/6781027361"))
         assertNull(ServiceLinks.parse("https://example.com/track/123"))
         assertNull(ServiceLinks.parse("ftp://open.spotify.com/track/4u7EnebtmKWzUH433cf5Qv"))
+    }
+
+    @Test
+    fun artistLinks() {
+        fun artist(service: MusicService, id: String, region: String? = null) = ServiceLink.Artist(service, id, region)
+        assertEquals(artist(MusicService.SPOTIFY, "1dfeR4HaWDbWqFHLkxsg1d"), ServiceLinks.parse("https://open.spotify.com/artist/1dfeR4HaWDbWqFHLkxsg1d?si=x"))
+        assertEquals(artist(MusicService.SPOTIFY, "1dfeR4HaWDbWqFHLkxsg1d"), ServiceLinks.parse("https://open.spotify.com/intl-nl/artist/1dfeR4HaWDbWqFHLkxsg1d"))
+        assertEquals(artist(MusicService.SPOTIFY, "1dfeR4HaWDbWqFHLkxsg1d"), ServiceLinks.parse("spotify:artist:1dfeR4HaWDbWqFHLkxsg1d"))
+        assertEquals(artist(MusicService.APPLE_MUSIC, "3296287", "nl"), ServiceLinks.parse("https://music.apple.com/nl/artist/queen/3296287"))
+        assertEquals(artist(MusicService.DEEZER, "412"), ServiceLinks.parse("https://www.deezer.com/nl/artist/412?utm_source=deezer"))
+        assertEquals(artist(MusicService.TIDAL, "8847"), ServiceLinks.parse("https://tidal.com/browse/artist/8847?u"))
+        assertEquals(artist(MusicService.TIDAL, "8847"), ServiceLinks.parse("https://listen.tidal.com/artist/8847"))
+        assertEquals(artist(MusicService.SHAZAM, "278873078"), ServiceLinks.parse("https://www.shazam.com/nl-nl/artist/bruno-mars/278873078"))
+        assertEquals(artist(MusicService.YOUTUBE, "UCw8jIQzB2mdvvo_CVplLxug"), ServiceLinks.parse("https://music.youtube.com/channel/UCw8jIQzB2mdvvo_CVplLxug?si=x"))
+        assertEquals(artist(MusicService.YOUTUBE, "UCiMhD4jzUqG-IgPzUmmytRQ"), ServiceLinks.parse("https://www.youtube.com/channel/UCiMhD4jzUqG-IgPzUmmytRQ"))
+        assertEquals(ServiceLink.NotASong(MusicService.YOUTUBE), ServiceLinks.parse("https://www.youtube.com/@queenofficial"))
+
+        assertEquals("Queen", ServiceArtists.name(MusicService.SPOTIFY, """<meta property="og:title" content="Queen"/><title>Listen to Queen Songs | Spotify</title>"""))
+        assertEquals("Daft Punk", ServiceArtists.name(MusicService.TIDAL, """<meta property="og:title" content="Daft Punk"><title>Daft Punk on TIDAL</title>"""))
+        val apple = """{"resultCount":1,"results":[{"wrapperType":"artist","artistType":"Artist","artistName":"Bruno Mars","artistId":278873078}]}"""
+        assertEquals("Bruno Mars", ServiceArtists.name(MusicService.SHAZAM, apple))
+        assertNull(ServiceArtists.name(MusicService.APPLE_MUSIC, """{"resultCount":0,"results":[]}"""))
+        assertEquals("Queen", ServiceArtists.name(MusicService.DEEZER, """{"id":412,"name":"Queen"}"""))
+        assertNull(ServiceArtists.name(MusicService.DEEZER, """{"error":{"type":"DataException","message":"no data","code":800}}"""))
+        val feed = """<feed><link rel="self"/><id>yt:channel:x</id><title>Muse - Topic</title><author>
+            <name>Muse - Topic</name><uri>https://www.youtube.com/channel/x</uri></author><entry><author><name>Other</name></author></entry></feed>"""
+        assertEquals("Muse", ServiceArtists.name(MusicService.YOUTUBE, feed))
+        assertEquals("Queen", ServiceArtists.name(MusicService.YOUTUBE, "<feed><author><name>Queen Official</name></author></feed>"))
+        assertEquals("Simon & Garfunkel", ServiceArtists.name(MusicService.YOUTUBE, "<feed><author><name>Simon &amp; Garfunkel</name></author></feed>"))
+        assertEquals("https://itunes.apple.com/lookup?id=278873078", ServiceArtists.url(artist(MusicService.SHAZAM, "278873078")))
+    }
+
+    @Test
+    fun artistsByName() {
+        val matcher = ArtistMatcher(listOf("Eagles", "The Eagles", "Eagles", "Queen", "Queen & David Bowie", "Beyoncé"))
+        assertEquals("Eagles", matcher.find("The Eagles"))
+        assertEquals("Queen", matcher.find("QUEEN"))
+        assertEquals("Beyoncé", matcher.find("Beyonce"))
+        // Only on a shared credit: the artist page lists those too.
+        assertEquals("David Bowie", matcher.find("David Bowie"))
+        assertNull(matcher.find("Tame Impala"))
+        assertNull(matcher.find(" "))
     }
 
     @Test

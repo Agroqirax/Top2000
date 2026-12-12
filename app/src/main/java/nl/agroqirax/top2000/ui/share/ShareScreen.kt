@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.links.MusicService
+import nl.agroqirax.top2000.core.links.ServiceLink
 import nl.agroqirax.top2000.core.links.Shared
 import nl.agroqirax.top2000.core.links.SharedText
 import nl.agroqirax.top2000.data.share.ShareResolver
@@ -49,13 +50,16 @@ sealed interface ShareState {
     data class Failed(val service: MusicService?) : ShareState
 }
 
-/** Looks up a song shared to the app as a link or a line of text ([SharedText]). */
+/** Looks up a song or artist shared to the app as a link or a line of text ([SharedText]). */
 class ShareViewModel(private val resolver: ShareResolver, text: String, subject: String?) : ViewModel() {
     private val shared = SharedText.read(text, subject)
 
     /** The link to offer opening elsewhere when the app can't tell. */
     val url: String? = (shared as? Shared.Service)?.url
     private val service = (shared as? Shared.Service)?.link?.service
+
+    /** An artist's link, as far as can be seen before looking it up: a short link may be one too. */
+    val artist = (shared as? Shared.Service)?.link is ServiceLink.Artist
 
     private val _state = MutableStateFlow<ShareState>(ShareState.Looking)
     val state: StateFlow<ShareState> = _state
@@ -84,8 +88,9 @@ class ShareViewModel(private val resolver: ShareResolver, text: String, subject:
 }
 
 /**
- * Shown while a shared song is looked up, which can take a request to its service. Found, it makes
- * way for the song or a search ([onFound]); otherwise it says why and offers the link's own app.
+ * Shown while a shared song or artist is looked up, which can take a request to its service. Found,
+ * it makes way for the song, artist or a search ([onFound]); otherwise it says why and offers the
+ * link's own app.
  */
 @Composable
 fun ShareScreen(
@@ -100,7 +105,7 @@ fun ShareScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val found = (state as? ShareState.Found)?.target
     LaunchedEffect(found) {
-        if (found is ShareTarget.Song || found is ShareTarget.Search) onFound(found)
+        if (found is ShareTarget.Song || found is ShareTarget.Artist || found is ShareTarget.Search) onFound(found)
     }
 
     Scaffold(
@@ -120,15 +125,20 @@ fun ShareScreen(
         ) {
             val s = state
             val message = when {
-                s is ShareState.Failed -> s.service?.let { stringResource(R.string.share_failed, it.label) }
-                    ?: stringResource(R.string.share_unsupported)
+                s is ShareState.Failed -> s.service?.let {
+                    stringResource(if (vm.artist) R.string.share_failed_artist else R.string.share_failed, it.label)
+                } ?: stringResource(R.string.share_unsupported)
                 found is ShareTarget.NotASong -> stringResource(R.string.share_not_a_song)
-                found is ShareTarget.Unknown -> stringResource(R.string.share_unknown, found.service.label)
+                found is ShareTarget.Unknown ->
+                    stringResource(if (found.artist) R.string.share_unknown_artist else R.string.share_unknown, found.service.label)
                 else -> null
             }
             if (message == null) {
                 LoadingIndicator()
-                Text(stringResource(R.string.share_looking_up), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(if (vm.artist) R.string.share_looking_up_artist else R.string.share_looking_up),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 return@Column
             }
             Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)

@@ -11,7 +11,7 @@ sealed interface Shared {
 
     /**
      * A link into a music app. [hints] are what the text around it says the song is ("… by …"),
-     * for when the service can't be asked.
+     * for when the service can't be asked; for an artist's link, the guesses without an artist.
      */
     data class Service(val link: ServiceLink, val url: String, val hints: List<ImportedSong>) : Shared
 

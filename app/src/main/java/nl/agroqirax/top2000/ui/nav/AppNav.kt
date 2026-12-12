@@ -136,7 +136,7 @@ import nl.agroqirax.top2000.data.share.ShareTarget
 /** The playlist import, reading [uri] (a file shared to the app) right away if given. */
 @Serializable data class ImportRoute(val uri: String? = null) : NavKey
 
-/** A song shared to the app as a link or a line of text, being looked up (see ShareScreen). */
+/** A song or artist shared to the app as a link or a line of text, being looked up (see ShareScreen). */
 @Serializable data class ShareRoute(val text: String, val subject: String? = null) : NavKey
 @Serializable data object DebugRoute : NavKey
 
@@ -445,6 +445,7 @@ fun AppNav(
                         onFound = { target ->
                             when (target) {
                                 is ShareTarget.Song -> replaceWith(SongRoute(target.trackId))
+                                is ShareTarget.Artist -> replaceWith(ArtistRoute(target.name))
                                 is ShareTarget.Search -> replaceWith(SearchRoute(target.query))
                                 else -> Unit
                             }
