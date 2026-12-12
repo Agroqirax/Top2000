@@ -185,7 +185,7 @@ fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier
 
 /** Whether a list is following the song on air, and the way back to it. */
 @Stable
-private class LiveFollow(
+internal class LiveFollow(
     private val listState: LazyListState,
     private val scope: CoroutineScope,
     private val state: MutableState<Boolean>,
@@ -215,7 +215,7 @@ private fun liveTarget(liveIndex: Int) = (liveIndex - 2).coerceAtLeast(0)
  * starts over when [resetKey] changes.
  */
 @Composable
-private fun rememberLiveFollow(listState: LazyListState, liveIndex: Int, enabled: Boolean, resetKey: Any? = Unit): LiveFollow {
+internal fun rememberLiveFollow(listState: LazyListState, liveIndex: Int, enabled: Boolean, resetKey: Any? = Unit): LiveFollow {
     val scope = rememberCoroutineScope()
     // Saved, so a list you scrolled away from stays put when you come back to the tab.
     val following = rememberSaveable(resetKey) { mutableStateOf(true) }

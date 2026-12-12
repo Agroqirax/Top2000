@@ -103,6 +103,7 @@ import nl.agroqirax.top2000.ui.components.pullDownToDismiss
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.tabular
 import nl.agroqirax.top2000.ui.list.LiveListContent
+import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.ui.song.SongAbout
 import nl.agroqirax.top2000.ui.theme.LocalAppSettings
 import nl.agroqirax.top2000.ui.theme.Top2000Theme
@@ -694,7 +695,12 @@ private fun TabCard(
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
                     Box(Modifier.fillMaxSize()) {
                         when (PlayerTab.entries[page]) {
-                            PlayerTab.LIST -> LiveListContent(np.edition?.year, actions.openSong)
+                            // Outside the Top 2000 it's NPO Radio 2's own programme and songs.
+                            PlayerTab.LIST -> if (np.phase == Schedule.Phase.LIVE) {
+                                LiveListContent(np.edition?.year, actions.openSong)
+                            } else {
+                                RadioListContent(actions.openSong)
+                            }
                             // After #1 no song is on air: that's when the New Year countdown shows there.
                             PlayerTab.LYRICS -> if (np.hasSong || newYear != null) {
                                 LyricsContent(Modifier.fillMaxSize())

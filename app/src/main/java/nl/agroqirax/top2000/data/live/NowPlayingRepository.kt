@@ -137,6 +137,14 @@ class NowPlayingRepository(
     /** NPO's recent plays as last fetched, newest first. */
     val plays: StateFlow<List<Play>> = _plays.asStateFlow()
 
+    private val _history = MutableStateFlow<List<Play>>(emptyList())
+
+    /**
+     * Every play NPO listed since the app started, newest first (at most [HISTORY]): the
+     * miniplayer only lists the last few. In memory only, from the requests made anyway.
+     */
+    val history: StateFlow<List<Play>> = _history.asStateFlow()
+
     private val _programmes = MutableStateFlow<List<Programme>>(emptyList())
 
     /** The current and upcoming programmes as last fetched. */
@@ -222,6 +230,7 @@ class NowPlayingRepository(
                         lastSuccessElapsed = SystemClock.elapsedRealtime()
                         _programmes.value = Programme.from(it)
                         _plays.value = Play.from(it)
+                        _history.value = Play.merge(_history.value, _plays.value, HISTORY)
                         failures = 0
                         lastFetch.value = FetchInfo(System.currentTimeMillis(), null)
                     }
@@ -296,6 +305,7 @@ class NowPlayingRepository(
         const val TAG = "NowPlaying"
         const val UP_NEXT = 30
         const val JUST_PLAYED = 10
+        const val HISTORY = 200
         const val MIN_INTERVAL_MS = 10_000L
         const val MAX_INTERVAL_MS = 120_000L
 

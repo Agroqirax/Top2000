@@ -120,6 +120,51 @@ fun UnknownSongRow(artist: String, title: String, coverUrl: String?, modifier: M
     }
 }
 
+/**
+ * A song the radio played, laid out as a [TrackRow] without a position: cover, title, artist and
+ * the time it started. [onClick] null: a song we don't know, which opens nothing.
+ */
+@Composable
+fun PlayedSongRow(
+    artist: String,
+    title: String,
+    coverUrl: String?,
+    startTime: Long,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    played: Boolean = false,
+    highlighted: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick) else Modifier)
+            .background(if (highlighted) colors.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .alpha(if (played) 0.55f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Lead(0, coverUrl, CoverSong(artist, title))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (highlighted) colors.primary else colors.onSurface,
+            )
+            if (artist.isNotBlank()) Row { SecondLine(artist, null) }
+        }
+        Text(
+            TimeFormat.time(startTime),
+            style = MaterialTheme.typography.labelLarge.tabular(),
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
 /** Position, if there is one, and the cover. */
 @Composable
 private fun Lead(position: Int, coverUrl: String?, song: CoverSong?) {

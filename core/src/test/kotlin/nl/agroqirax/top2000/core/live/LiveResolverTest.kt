@@ -36,6 +36,18 @@ class LiveResolverTest {
     }
 
     @Test
+    fun `plays merge into a history, newest first, without doubles`() {
+        fun play(id: String, start: Long, end: Long? = null) = Play(null, "A", id, null, start, end, null, null, playId = id)
+        val first = listOf(play("c", 300), play("b", 200), play("a", 100))
+        // Listed again: "c" with its end corrected, and a new one.
+        val second = listOf(play("d", 400), play("c", 300, end = 390), play("b", 200))
+        val merged = Play.merge(Play.merge(emptyList(), first, cap = 10), second, cap = 10)
+        assertEquals(listOf("d", "c", "b", "a"), merged.map { it.title })
+        assertEquals(390L, merged[1].end)
+        assertEquals(listOf("d", "c"), Play.merge(first, second, cap = 2).map { it.title })
+    }
+
+    @Test
     fun `song confirmed by the miniplayer while it plays`() {
         val plays = Play.from(fixture("miniplayer-top2000-2025-12-27T1355.json"))
         val onAir = LiveResolver(schedule2025, slug2025, emptyMap()).resolve(plays, at("2025-12-27 13:52:30"))

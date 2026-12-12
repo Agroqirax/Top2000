@@ -1,5 +1,5 @@
 • Share to the app: song and artist links from YouTube (Music), Spotify, Apple Music, Deezer, TIDAL and Shazam, and NPO links
-• Import: share a CSV or text file, or a list of "Artist - Title" lines
-• Import: tapped songs open beside the list in landscape
-• Tablets, desktop: drag the pane divider anywhere along its height, with a resize cursor for a mouse; panes can no longer be dragged shut
-• Lyrics: three dots fill up during instrumental breaks
+• Import: share a CSV or text file, or "Artist - Title" lines; tapped songs open beside the list in landscape
+• Tablets, desktop: drag the pane divider along its whole height, with a resize cursor; panes no longer drag shut
+• Lyrics: dots fill up during instrumental breaks
+• Player List tab outside the Top 2000: the songs NPO Radio 2 played

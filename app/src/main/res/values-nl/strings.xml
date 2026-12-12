@@ -333,6 +333,8 @@
     <!-- Speler (volledig scherm) en woonkamermodus -->
     <string name="player_tab_list">Lijst</string>
     <string name="player_tab_about">Over</string>
+    <string name="radio_empty_title">Onbekend wat er speelt</string>
+    <string name="radio_empty_body">NPO Radio 2 heeft niet laten weten wat er speelt. Controleer je verbinding.</string>
     <string name="player_close">Speler sluiten</string>
     <string name="player_about_none">Details zijn er alleen voor nummers uit de Top 2000.</string>
     <string name="living_room_open">Woonkamermodus</string>

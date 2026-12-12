@@ -1,5 +1,5 @@
 • Delen naar de app: nummer- en artiestlinks van YouTube (Music), Spotify, Apple Music, Deezer, TIDAL en Shazam, en NPO-links
-• Import: deel een CSV- of tekstbestand, of een lijst met regels "Artiest - Titel"
-• Import: getikte nummers openen in liggende stand naast de lijst
-• Tablets, desktop: versleep de paneelscheiding over de hele hoogte, met schaalcursor voor een muis; panelen schuiven niet meer dicht
-• Songtekst: drie stippen lopen vol tijdens instrumentale stukken
+• Import: deel een CSV- of tekstbestand of regels "Artiest - Titel"; liggend openen nummers naast de lijst
+• Tablets, desktop: versleep de paneelscheiding over de hele hoogte, met schaalcursor; panelen schuiven niet meer dicht
+• Songtekst: stippen lopen vol tijdens instrumentale stukken
+• Tab Lijst buiten de Top 2000: de nummers die NPO Radio 2 draaide
