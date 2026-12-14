@@ -1,1 +1,2 @@
 • Song page: each artist in a collaboration opens their own page ("David Guetta & Sia" links to both), and duos like "Suzan & Freek" stay one artist
+• Player: the tabs card and the mini player follow your finger when swiped, both up and down

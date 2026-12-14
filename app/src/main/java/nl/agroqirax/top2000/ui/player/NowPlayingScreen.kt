@@ -1,14 +1,23 @@
 package nl.agroqirax.top2000.ui.player
 
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import nl.agroqirax.top2000.ui.components.SWIPE_VELOCITY
 import nl.agroqirax.top2000.ui.components.FitText
 import nl.agroqirax.top2000.core.text.SongTitle
 import nl.agroqirax.top2000.ui.components.marquee
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,7 +107,6 @@ import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.EmptyState
-import nl.agroqirax.top2000.ui.components.onSwipe
 import nl.agroqirax.top2000.ui.components.pullDownToDismiss
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.tabular
@@ -177,7 +185,9 @@ fun NowPlayingScreen(
  * Phones: the full player with the tab row below it, or, with a tab open, the compact player
  * over the open card. Switching animates one [progress] from 0 (closed) to 1 (open): the card
  * grows from its tab row while the full player, kept at its own size so it doesn't reflow, is
- * cut off above the card and fades out, and the compact player fades in.
+ * cut off above the card and fades out, and the compact player fades in. Dragging the card up or
+ * down moves [progress] with the finger; let go, it opens or closes, whichever is nearer or it was
+ * flung towards.
  */
 @Composable
 @OptIn(UnstableApi::class)
@@ -191,23 +201,73 @@ private fun PhoneTabs(
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
-    val transition = updateTransition(tab != null, label = "playerTab")
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val progress by transition.animateFloat(transitionSpec = { spatial }, label = "playerTabProgress") { if (it) 1f else 0f }
-    // Composed while shown or animating; [progress] itself is only read in layout and drawing.
-    val fullShown = !transition.currentState || !transition.targetState
-    val compactShown = transition.currentState || transition.targetState
-    // While closing, the card keeps showing the tab it had as it shrinks.
+    // 0 closed, 1 open. Read in layout and drawing only, apart from the two flags below.
+    var progress by remember { mutableFloatStateOf(if (tab != null) 1f else 0f) }
+    var dragging by remember { mutableStateOf(false) }
+    // How fast (progress per second) the card was let go: the spring carries on from there.
+    val releaseVelocity = remember { floatArrayOf(0f) }
+    LaunchedEffect(tab != null, dragging) {
+        if (dragging) return@LaunchedEffect
+        val velocity = releaseVelocity[0].also { releaseVelocity[0] = 0f }
+        // Clamped: overshooting past closed would drop the compact player for a frame or two.
+        animate(progress, if (tab != null) 1f else 0f, velocity, spatial) { value, _ -> progress = value.coerceIn(0f, 1f) }
+    }
+    // Composed while shown, dragged or animating.
+    val fullShown by remember { derivedStateOf { progress < 1f } }
+    val compactShown by remember { derivedStateOf { progress > 0f } }
+    // While closing, the card keeps showing the tab it had as it shrinks; dragged open, it shows it again.
     var lastTab by remember { mutableStateOf(tab) }
     SideEffect { if (tab != null) lastTab = tab }
-    val shown = tab ?: lastTab.takeIf { compactShown }
+    val shown = tab ?: (lastTab ?: PlayerTab.LIST).takeIf { compactShown }
     // The visual radio is drawn once, over both players' (empty) video frames, and moves from one
     // frame to the other with the animation: handing the video to the other frame's own view
     // left both black for a moment.
     val frames = remember { VideoFrames() }
 
     val closedCardFallback = with(LocalDensity.current) { CLOSED_CARD_HEIGHT.roundToPx() }
+    val compactFallback = with(LocalDensity.current) { COMPACT_PLAYER_HEIGHT.roundToPx() }
     val closedCard = remember { intArrayOf(0) }
+    // How far the card's top moves from closed to open, in pixels: what a drag is measured against.
+    val travel = remember { intArrayOf(1) }
+    val currentTab by rememberUpdatedState(tab)
+    val currentOnTab by rememberUpdatedState(onTab)
+    val cardDrag = Modifier.pointerInput(Unit) {
+        val fling = SWIPE_VELOCITY.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val tracker = VelocityTracker().apply { addPointerInputChange(down) }
+            var over = 0f
+            // Content that scrolls (the list, lyrics) takes a drag first, as the pager does sideways.
+            val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                // Pulled down while closed: the whole player's, which follows the finger down to close.
+                if (currentTab == null && progress <= 0f && overSlop > 0f) return@awaitVerticalTouchSlopOrCancellation
+                change.consume()
+                over = overSlop
+            } ?: return@awaitEachGesture
+            dragging = true
+            fun follow(dy: Float) {
+                progress = (progress - dy / travel[0]).coerceIn(0f, 1f)
+            }
+            tracker.addPointerInputChange(start)
+            follow(over)
+            val ended = verticalDrag(start.id) { change ->
+                tracker.addPointerInputChange(change)
+                follow(change.positionChange().y)
+                change.consume()
+            }
+            val velocity = if (ended) tracker.calculateVelocity().y else 0f
+            val open = when {
+                velocity < -fling -> true
+                velocity > fling -> false
+                else -> progress > 0.5f
+            }
+            releaseVelocity[0] = -velocity / travel[0]
+            if (open && currentTab == null) currentOnTab(lastTab ?: PlayerTab.LIST)
+            if (!open && currentTab != null) currentOnTab(null)
+            dragging = false
+        }
+    }
     Layout(
         contents = listOf(
             {
@@ -221,15 +281,7 @@ private fun PhoneTabs(
                 }
             },
             {
-                // The card takes vertical swipes itself: up opens it, down closes it, or the player when it's closed.
-                val swipe = Modifier.onSwipe(Orientation.Vertical) { direction ->
-                    when {
-                        direction < 0 && tab == null -> onTab(lastTab ?: PlayerTab.LIST)
-                        direction > 0 && tab != null -> onTab(null)
-                        direction > 0 -> onClose()
-                    }
-                }
-                TabCard(shown, onTab, { onTab(null) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(swipe))
+                TabCard(shown, onTab, { onTab(null) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(cardDrag))
             },
             {
                 if (video.status != VisualRadioPlayer.Status.OFF) {
@@ -265,10 +317,15 @@ private fun PhoneTabs(
         val compact = compactM.firstOrNull()?.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h))
         val card = if (compact == null) {
             // At rest with the tab row only: its height is where the card closes to.
-            cardM.first().measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h)).also { closedCard[0] = it.height }
+            cardM.first().measure(Constraints(minWidth = w, maxWidth = w, maxHeight = h)).also {
+                closedCard[0] = it.height
+                // Until the compact player was measured (dragged open for the first time): about.
+                if (travel[0] <= 1) travel[0] = (h - compactFallback - it.height).coerceAtLeast(1)
+            }
         } else {
             val closed = closedCard[0].takeIf { it > 0 } ?: closedCardFallback
             val open = (h - compact.height).coerceAtLeast(closed)
+            travel[0] = (open - closed).coerceAtLeast(1)
             val height = closed + ((open - closed) * p).roundToInt()
             cardM.first().measure(Constraints.fixed(w, height))
         }
@@ -324,6 +381,9 @@ private const val FADE_SPLIT = 0.35f
 
 /** The tab row (48 dp) and the card's padding: only used until the closed card was measured. */
 private val CLOSED_CARD_HEIGHT = 72.dp
+
+/** About the compact player's height: only used until it was first measured. */
+private val COMPACT_PLAYER_HEIGHT = 96.dp
 
 @Composable
 private fun TopBar(np: NowPlaying, video: VisualRadioPlayer, actions: PlayerActions, onClose: () -> Unit, onLivingRoom: () -> Unit) {
@@ -637,10 +697,14 @@ private fun TabCard(
     val scope = rememberCoroutineScope()
     if (pager != null) {
         val select by rememberUpdatedState(onSelect)
+        val current by rememberUpdatedState(selected)
         // Where it comes to rest. A scroll cut short by the next tap may briefly count as resting
         // on the tab in between; the last tap's scroll goes on regardless and reports its tab last.
+        // Not the tab it starts on: shown while the card is dragged open, that one isn't open yet.
         LaunchedEffect(pager) {
-            snapshotFlow { pager.settledPage }.collect { select(PlayerTab.entries[it]) }
+            snapshotFlow { pager.settledPage }.collect { page ->
+                PlayerTab.entries[page].takeIf { it != current }?.let(select)
+            }
         }
     }
     val tap = { t: PlayerTab ->

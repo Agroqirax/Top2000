@@ -126,7 +126,7 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 8.dp, vertical = 6.dp)
             // Swipe up opens the player, like tapping it.
-            .onSwipe(Orientation.Vertical) { if (it < 0) onOpen() },
+            .onSwipe(Orientation.Vertical, directions = setOf(-1)) { onOpen() },
     ) {
         Column {
             Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
