@@ -31,6 +31,22 @@ import nl.agroqirax.top2000.data.db.TrackDetailsEntity
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import nl.agroqirax.top2000.core.text.CreditArtist
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -94,6 +110,7 @@ fun SongScreen(
     val context = LocalContext.current
     val vm: SongViewModel = viewModel(key = trackId) { SongViewModel(context.container, trackId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val artists by vm.artists.collectAsStateWithLifecycle()
     val settings = LocalAppSettings.current
     val seed = if (settings.colorSource == ColorSource.SONG) rememberCoverSeed(state.track?.coverUrl) else null
     val preview = rememberPreviewPlayer()
@@ -146,14 +163,7 @@ fun SongScreen(
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(onClick = { onOpenArtist(track.artist) }) {
-                            Text(
-                                track.artist,
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center,
-                            )
-                            AppIcon(R.drawable.ic_person, null, Modifier.padding(start = 6.dp).size(18.dp))
-                        }
+                        ArtistLinks(track.artist, artists, onOpenArtist)
                         track.releaseYear?.let { year ->
                             Text(
                                 stringResource(R.string.song_released, year),
@@ -168,6 +178,70 @@ fun SongScreen(
         }
     }
 }
+
+/**
+ * The song's credit as written, with each artist in it a button of its own: "David Guetta & Sia"
+ * opens David Guetta or Sia, "Suzan & Freek" (one artist) opens Suzan & Freek. A name is never
+ * split over two lines, and its button is a pill around it, with the ripple and remote focus of
+ * any other button.
+ */
+@Composable
+private fun ArtistLinks(credit: String, artists: List<CreditArtist>, onOpenArtist: (String) -> Unit) {
+    val parts = artists.ifEmpty { listOf(CreditArtist(credit, 0, credit.length)) }
+    val colors = MaterialTheme.colorScheme
+    val text = remember(credit, parts, colors.primary) {
+        buildAnnotatedString {
+            var from = 0
+            for (part in parts) {
+                append(credit.substring(from, part.start))
+                // Non-breaking spaces (same length) keep a name on one line.
+                withStyle(SpanStyle(color = colors.primary)) { append(part.name.replace(' ', '\u00A0')) }
+                from = part.end
+            }
+            append(credit.substring(from))
+        }
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val density = LocalDensity.current
+    Box(Modifier.padding(horizontal = 12.dp, vertical = ARTIST_PAD_V)) {
+        Text(
+            text,
+            // Lines as tall as the buttons on them, so buttons on consecutive lines don't overlap.
+            style = MaterialTheme.typography.titleMedium.copy(lineHeight = 32.sp),
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            onTextLayout = { layout = it },
+        )
+        layout?.let { l ->
+            for (part in parts) {
+                val box = l.getPathForRange(part.start, part.end).getBounds()
+                if (box.isEmpty) continue
+                val line = l.getLineForOffset(part.start)
+                val padH = with(density) { ARTIST_PAD_H.roundToPx() }
+                val top = l.getLineTop(line).toInt()
+                val bottom = l.getLineBottom(line).toInt()
+                Box(
+                    Modifier
+                        .offset { IntOffset(box.left.toInt() - padH, top) }
+                        .size(with(density) { (box.width.toInt() + 2 * padH).toDp() }, with(density) { (bottom - top).toDp() })
+                        .clip(ButtonDefaults.textShape)
+                        .clickable(
+                            interactionSource = null,
+                            indication = ripple(color = colors.primary),
+                            role = Role.Button,
+                        ) { onOpenArtist(part.name) }
+                        .semantics { contentDescription = part.name },
+                )
+            }
+        }
+    }
+}
+
+/** Room beside a name in its button: little, as ", " is all there is between two names. */
+private val ARTIST_PAD_H = 4.dp
+
+/** Above and below the lines (32 dp, as tall as their buttons): 40 dp in all, as a text button. */
+private val ARTIST_PAD_V = 4.dp
 
 /**
  * Everything on the song page below its header (cover, title, artist, release year): what the

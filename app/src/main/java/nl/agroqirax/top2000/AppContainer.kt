@@ -20,6 +20,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
+import nl.agroqirax.top2000.core.text.ArtistCredits
 import nl.agroqirax.top2000.data.live.NowPlayingRepository
 import nl.agroqirax.top2000.notify.FavoriteAlarms
 import nl.agroqirax.top2000.notify.Notifications
@@ -64,6 +69,13 @@ class AppContainer(private val app: Application) {
     val alarms = FavoriteAlarms(app, db, settings, clock, notifications)
     val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope)
     val trackDetails = TrackDetailsRepository(db, npo, clock)
+
+    /** Splits credits into their artists; rebuilt when a new edition brings new credits. */
+    val artistCredits: Flow<ArtistCredits> = db.tracks().observeArtists()
+        .distinctUntilChanged()
+        .map(::ArtistCredits)
+        .flowOn(Dispatchers.Default)
+        .shareIn(scope, SharingStarted.WhileSubscribed(60_000), replay = 1)
     val lyrics = LyricsRepository(http)
     val liveStreams = LiveStreams(npo, clock)
 

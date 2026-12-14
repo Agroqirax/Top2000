@@ -39,6 +39,10 @@ interface TrackDao {
     @Query("SELECT id, artist, title, slug FROM track")
     suspend fun indexRows(): List<TrackIndexRow>
 
+    /** Every artist credit, to tell collaborations from duos (see ArtistCredits). */
+    @Query("SELECT DISTINCT artist FROM track")
+    fun observeArtists(): Flow<List<String>>
+
     @Query("SELECT * FROM track_alias")
     suspend fun aliases(): List<TrackAliasEntity>
 

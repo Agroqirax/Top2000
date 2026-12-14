@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
+import nl.agroqirax.top2000.core.text.CreditArtist
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import nl.agroqirax.top2000.data.db.HistoryPoint
 import nl.agroqirax.top2000.data.db.TrackDetailsEntity
 import nl.agroqirax.top2000.data.db.TrackEntity
@@ -74,6 +78,13 @@ class SongViewModel(container: AppContainer, private val trackId: String) : View
             details = extra,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongState())
+
+    /** The artists in the song's credit, each with a page of their own ("David Guetta", "Sia"). */
+    val artists: StateFlow<List<CreditArtist>> = combine(
+        db.tracks().observe(trackId).filterNotNull().map { it.artist }.distinctUntilChanged(),
+        container.artistCredits,
+    ) { credit, credits -> credits.split(credit) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun toggleFavorite() {
         viewModelScope.launch { favorites.toggle(trackId, state.value.isFavorite) }

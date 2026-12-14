@@ -49,10 +49,14 @@ class ArtistViewModel(container: AppContainer, private val name: String) : ViewM
 
     private val split = latestYear.filterNotNull()
         .flatMapLatest { db.tracks().searchRows(it) }
-        .map { rows ->
+        .combine(container.artistCredits) { rows, credits ->
             // Spelling differs between editions ("The Eagles"/"Eagles"), so compare normalized.
             val own = rows.filter { TextNormalizer.artist(it.artist) == key }
-            val shared = rows.filter { r -> TextNormalizer.artist(r.artist) != key && key in TextNormalizer.artistParts(r.artist) }
+            // The same artists the song page links to: "David Guetta & Sia" is with Sia, "Suzan & Freek & Snelle" with Suzan & Freek.
+            val isWith = HashMap<String, Boolean>()
+            val shared = rows.filter { r ->
+                TextNormalizer.artist(r.artist) != key && isWith.getOrPut(r.artist) { key in credits.keys(r.artist) }
+            }
             own to shared
         }
         .flowOn(Dispatchers.Default)
