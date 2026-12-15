@@ -8,6 +8,9 @@ import nl.agroqirax.top2000.core.npo.PlayerTokenResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.agroqirax.top2000.core.npo.MiniplayerResponse
+import nl.agroqirax.top2000.core.npo.PlayedPage
+import nl.agroqirax.top2000.core.npo.PlayedPages
+import java.time.LocalDate
 import nl.agroqirax.top2000.core.npo.NpoJson
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -59,6 +62,10 @@ class NpoClient(private val http: OkHttpClient) {
 
     suspend fun miniplayer(): MiniplayerResponse =
         NpoJson.decodeFromString(get("$BASE/api/miniplayer/info?channel=npo-radio-2"))
+
+    /** A page of the songs NPO Radio 2 played in an hour: see [PlayedPages]. Null when it isn't what we expect. */
+    suspend fun played(date: LocalDate, hour: Int, page: Int): PlayedPage? =
+        PlayedPages.parse(get(BASE + PlayedPages.path(date, hour, page)), date)
 
     /** NPO Radio 2's live streams: see [NpoPlayer]. */
     enum class LiveStream { AUDIO, VIDEO }

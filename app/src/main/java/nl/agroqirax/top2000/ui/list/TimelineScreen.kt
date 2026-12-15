@@ -339,8 +339,9 @@ private fun buildItems(rows: List<TimelineRow>, grouped: Boolean, byHour: Boolea
     return out
 }
 
+/** A list's group header ("1–100", "Sat 27 Dec · 15:00"), sticky. */
 @Composable
-private fun SectionHeader(title: String) {
+internal fun SectionHeader(title: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Text(
             title,

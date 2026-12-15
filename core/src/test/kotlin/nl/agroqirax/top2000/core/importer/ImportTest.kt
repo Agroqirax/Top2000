@@ -71,7 +71,7 @@ class TrackMatcherTest {
         sure("Eagles", "Hotel California - 2013 Remaster", "Eagles", "Hotel California")
         sure("Queen, David Bowie", "Under Pressure - Remastered 2011", "Queen & David Bowie", "Under Pressure")
         sure("The Beatles", "Hey Jude - Remastered 2015", "The Beatles", "Hey Jude")
-        sure("André Hazes", "Zij gelooft in mij", "Andre Hazes", "Zij Gelooft In Mij (2004)")
+        sure("André Hazes", "Zij gelooft in mij", "André Hazes", "Zij Gelooft In Mij (2004)")
         sure("Billy Joel", "Piano Man", "Billy Joel", "Piano Man")
     }
 

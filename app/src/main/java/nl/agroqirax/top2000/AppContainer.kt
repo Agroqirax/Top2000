@@ -38,6 +38,7 @@ import nl.agroqirax.top2000.data.lyrics.LyricsRepository
 import nl.agroqirax.top2000.data.repo.EditionRepository
 import nl.agroqirax.top2000.data.repo.TrackDetailsRepository
 import nl.agroqirax.top2000.data.repo.SeedImporter
+import nl.agroqirax.top2000.data.live.PlayedHistory
 import nl.agroqirax.top2000.sync.EditionSyncWorker
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -68,6 +69,7 @@ class AppContainer(private val app: Application) {
     }
     val alarms = FavoriteAlarms(app, db, settings, clock, notifications)
     val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope)
+    val playedHistory = PlayedHistory(npo, clock)
     val trackDetails = TrackDetailsRepository(db, npo, clock)
 
     /** Splits credits into their artists; rebuilt when a new edition brings new credits. */
