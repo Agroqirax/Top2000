@@ -97,7 +97,9 @@ The project has three modules:
   parsing.
 - `seedtool`: a command-line tool that builds `app/src/main/assets/seed/seed.json.gz` from all
   finished editions. Run it with `./gradlew :seedtool:run` once a year after the broadcast, once
-  Wikipedia's list has the new edition (for the release years). It asks NPO for one edition per
+  Wikipedia's list has the new edition (for the release years). Once the new list is out and
+  Wikipedia has its column, `--args="--include-current"` bundles it too, so new songs get their
+  release years before the broadcast; the app keeps refreshing it from NPO until it's over. It asks NPO for one edition per
   second, makes one request to Wikipedia, and caches responses in `seedtool/cache/`.
 - `app`: the Android app (Compose, Room, Media3, Glance, WorkManager).
 

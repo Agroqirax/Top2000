@@ -36,10 +36,11 @@ sealed interface SyncOutcome {
 }
 
 /**
- * Discovers and refreshes editions that are not in the bundled seed — the 2026 edition and
- * every one after it. Request budget per device: one tiny slug guess per day from Nov 15 until
- * the list is published, a scrape of the /top2000 dropdown at most daily from Dec 16 (or on a
- * manual refresh), and ETag-conditional refreshes of the current list every 6 h until it ends.
+ * Discovers editions that are not in the bundled seed, and refreshes the newest one (also when
+ * the seed has it) until its broadcast is over. Request budget per device: one tiny slug guess
+ * per day from Nov 15 until the list is published, a scrape of the /top2000 dropdown at most
+ * daily from Dec 16 (or on a manual refresh), and ETag-conditional refreshes of the current list
+ * every 6 h until it ends (the first one in full when it came with the seed).
  */
 class EditionRepository(
     context: Context,
@@ -77,9 +78,10 @@ class EditionRepository(
                     Log.w(TAG, "New-edition callback failed", e)
                 }
             }
-            // Keep the newest network edition fresh until its broadcast is over.
+            // Keep the newest edition fresh until its broadcast is over, also when the seed has it
+            // (bundled once the list is out): NPO still fills in covers and links until then.
             val current = db.editions().latest()
-            if (result == SyncOutcome.UpToDate && current != null && !current.fromSeed && needsRefresh(current, now, force)) {
+            if (result == SyncOutcome.UpToDate && current != null && needsRefresh(current, now, force)) {
                 if (refresh(current, now)) result = SyncOutcome.Updated(current.year)
             }
             result
@@ -94,6 +96,8 @@ class EditionRepository(
     private fun needsRefresh(edition: EditionEntity, now: Long, force: Boolean): Boolean {
         val finishedAt = edition.plannedLastStart?.plus(ONE_DAY)
             ?: LocalDate.of(edition.year + 1, 1, 2).atStartOfDay(AMSTERDAM).toEpochSecond()
+        // From the seed and over: the seed was built from its final version.
+        if (edition.fromSeed && now > finishedAt) return false
         val fetched = edition.lastFetched ?: 0L
         if (fetched > finishedAt) return false // final version already fetched
         return now - fetched > if (force) TWO_MINUTES else SIX_HOURS

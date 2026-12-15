@@ -32,6 +32,9 @@ import java.util.zip.GZIPOutputStream
  * Wikipedia one (release years, see [ReleaseYears]).
  *
  * Usage: ./gradlew :seedtool:run [--args="--include-current"]
+ *
+ * --include-current also bundles this year's list once it's published (and Wikipedia has its
+ * column), for the new songs' release years; the app keeps refreshing it until the broadcast ends.
  */
 private const val BASE = "https://www.nporadio2.nl"
 private const val REQUEST_INTERVAL_MS = 1100L
