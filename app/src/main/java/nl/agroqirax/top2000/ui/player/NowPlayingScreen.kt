@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -71,14 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.toSize
-import androidx.compose.runtime.Stable
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
@@ -202,8 +194,10 @@ private fun PhoneTabs(
     modifier: Modifier,
 ) {
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    // How the full and the compact player turn into each other; also holds [progress].
+    val morph = remember { PlayerMorph(if (tab != null) 1f else 0f) }
     // 0 closed, 1 open. Read in layout and drawing only, apart from the two flags below.
-    var progress by remember { mutableFloatStateOf(if (tab != null) 1f else 0f) }
+    var progress by morph::progress
     var dragging by remember { mutableStateOf(false) }
     // How fast (progress per second) the card was let go: the spring carries on from there.
     val releaseVelocity = remember { floatArrayOf(0f) }
@@ -223,10 +217,6 @@ private fun PhoneTabs(
     var lastTab by remember { mutableStateOf(tab) }
     SideEffect { if (tab != null) lastTab = tab }
     val shown = tab ?: (lastTab ?: PlayerTab.LIST).takeIf { compactShown }
-    // The visual radio is drawn once, over both players' (empty) video frames, and moves from one
-    // frame to the other with the animation: handing the video to the other frame's own view
-    // left both black for a moment.
-    val frames = remember { VideoFrames() }
 
     val closedCardFallback = with(LocalDensity.current) { CLOSED_CARD_HEIGHT.roundToPx() }
     val compactFallback = with(LocalDensity.current) { COMPACT_PLAYER_HEIGHT.roundToPx() }
@@ -275,13 +265,17 @@ private fun PhoneTabs(
         contents = listOf(
             {
                 if (fullShown) {
-                    PlayerPanel(state, now, video, actions, Modifier.padding(horizontal = 24.dp), videoSurface = false, videoAnchor = frames.full)
+                    PlayerPanel(state, now, video, actions, Modifier.padding(horizontal = 24.dp), morph)
                 }
             },
             {
                 if (compactShown) {
-                    CompactPlayer(state, now, video, actions, onExpand = { onTab(null) }, Modifier.padding(horizontal = 12.dp), videoSurface = false, videoAnchor = frames.compact)
+                    CompactPlayer(state, now, video, actions, onExpand = { onTab(null) }, Modifier.padding(horizontal = 12.dp), morph)
                 }
+            },
+            {
+                // Composed with both players, so it's there by the time both have placed theirs.
+                if (fullShown && compactShown) MovingCover(state.nowPlaying, video, morph)
             },
             {
                 TabCard(shown, onTab, { onTab(null) }, state.nowPlaying, actions, Modifier.padding(12.dp).then(cardDrag))
@@ -312,8 +306,8 @@ private fun PhoneTabs(
                 }
             },
         ),
-        modifier = modifier.fillMaxWidth().then(frames.origin),
-    ) { (fullM, compactM, cardM, videoM), constraints ->
+        modifier = modifier.fillMaxWidth().then(morph.originModifier),
+    ) { (fullM, compactM, movingM, cardM, videoM), constraints ->
         val w = constraints.maxWidth
         val h = constraints.maxHeight
         val p = progress.coerceIn(0f, 1f)
@@ -335,7 +329,9 @@ private fun PhoneTabs(
         val closed = closedCard[0].takeIf { it > 0 } ?: card.height
         val full = fullM.firstOrNull()?.measure(Constraints.fixed(w, (h - closed).coerceAtLeast(0)))
         val top = (h - card.height).toFloat()
-        val videoRect = frames.at(full != null, compact != null, p)
+        // Placed at the corner, at the full player's size: it draws itself where it is on the way.
+        val moving = movingM.map { it.measure(Constraints(maxWidth = w, maxHeight = h)) }
+        val videoRect = morph.videoRect()
         val videoPlaced = videoRect?.let { r ->
             videoM.firstOrNull()?.measure(Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)))
         }
@@ -346,37 +342,12 @@ private fun PhoneTabs(
                 shape = GenericShape { size, _ -> addRect(Rect(0f, 0f, size.width, top)) }
             }
             compact?.placeWithLayer(0, 0) { alpha = ((p - FADE_SPLIT) / (1f - FADE_SPLIT)).coerceIn(0f, 1f) }
-            // Under the card, which grows over the big player's frame.
+            // Under the card, which grows over the big player's frame; the cover stays above its top.
+            moving.forEach { it.place(0, 0) }
             if (videoRect != null) videoPlaced?.place(videoRect.left.roundToInt(), videoRect.top.roundToInt())
             card.place(0, h - card.height)
         }
     }
-}
-
-/**
- * Where the big and the compact player's video frames are, relative to [PhoneTabs]' layout
- * ([origin]), so the one video can be drawn over them, or between them while they morph.
- */
-@Stable
-private class VideoFrames {
-    private var originInRoot by mutableStateOf(Offset.Zero)
-    private var fullInRoot by mutableStateOf<Rect?>(null)
-    private var compactInRoot by mutableStateOf<Rect?>(null)
-
-    val origin = Modifier.onGloballyPositioned { originInRoot = it.positionInRoot() }
-    val full = Modifier.onGloballyPositioned { fullInRoot = it.rectInRoot() }
-    val compact = Modifier.onGloballyPositioned { compactInRoot = it.rectInRoot() }
-
-    /** The video's place at [progress] (0: big player, 1: compact player), or null before either was laid out. */
-    fun at(fullShown: Boolean, compactShown: Boolean, progress: Float): Rect? {
-        val f = fullInRoot.takeIf { fullShown }
-        val c = compactInRoot.takeIf { compactShown }
-        val r = if (f != null && c != null) lerp(f, c, progress) else f ?: c
-        return r?.translate(-originInRoot)
-    }
-
-    // Not boundsInRoot: that's clipped, and the big player is clipped above the card as it grows.
-    private fun LayoutCoordinates.rectInRoot() = Rect(positionInRoot(), size.toSize())
 }
 
 /** Where the full player has faded out and the compact one starts to fade in. */
@@ -437,8 +408,8 @@ private fun PlayerPanel(
     video: VisualRadioPlayer,
     actions: PlayerActions,
     modifier: Modifier,
-    videoSurface: Boolean = true,
-    videoAnchor: Modifier = Modifier,
+    /** On phones: the full form of the player, turning into the compact one. */
+    morph: PlayerMorph? = null,
 ) {
     val np = state.nowPlaying
     val progress = rememberProgress(np.onAir, now)
@@ -452,11 +423,11 @@ private fun PlayerPanel(
             val videoOn = video.status != VisualRadioPlayer.Status.OFF
             if (short && !videoOn) {
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Artwork(np, video, Modifier.weight(1f).fillMaxHeight(), videoSurface, videoAnchor)
+                    Artwork(np, video, Modifier.weight(1f).fillMaxHeight(), morph)
                     StackedSongInfo(np, actions, Modifier.weight(1f))
                 }
             } else {
-                Artwork(np, video, Modifier.weight(1f).fillMaxWidth(), videoSurface, videoAnchor)
+                Artwork(np, video, Modifier.weight(1f).fillMaxWidth(), morph)
                 SongInfo(np, actions)
             }
             if (progress != null) {
@@ -479,16 +450,39 @@ private fun PlayerPanel(
     }
 }
 
-/** The cover, or the visual radio while it's on, as large as fits in [modifier]. */
+/**
+ * The cover, or the visual radio while it's on, as large as fits in [modifier]. With [morph], the
+ * video frame stays empty: the phone player draws the video over it.
+ */
 @Composable
-private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier, videoSurface: Boolean = true, videoAnchor: Modifier = Modifier) {
+private fun Artwork(np: NowPlaying, video: VisualRadioPlayer, modifier: Modifier, morph: PlayerMorph? = null) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         if (video.status != VisualRadioPlayer.Status.OFF) {
-            VisualRadioFrame(video, Modifier.widthIn(max = min(maxWidth, maxHeight * 16f / 9f)).then(videoAnchor), surface = videoSurface)
+            val anchor = morph?.anchor(Form.FULL, Part.VIDEO) ?: Modifier
+            VisualRadioFrame(video, Modifier.widthIn(max = min(maxWidth, maxHeight * 16f / 9f)).then(anchor), surface = morph == null)
         } else {
             val side = min(min(maxWidth, maxHeight), 440.dp)
-            if (side >= 48.dp) CoverImage(np.coverUrl, side, corner = side / 9)
+            if (side >= 48.dp) CoverImage(np.coverUrl, side, morph?.anchor(Form.FULL, Part.COVER, coverCorner(side)) ?: Modifier, corner = coverCorner(side))
         }
+    }
+}
+
+/** The big cover's corners. */
+private fun coverCorner(side: Dp) = side / 9
+
+/** The compact player's cover. */
+private val COMPACT_COVER = 56.dp
+private val COMPACT_COVER_CORNER = 14.dp
+
+/**
+ * The cover while the phone player turns from one form into the other: made as in the full
+ * player, and moved and scaled by [morph] to between the two.
+ */
+@Composable
+private fun MovingCover(np: NowPlaying, video: VisualRadioPlayer, morph: PlayerMorph) {
+    if (video.status != VisualRadioPlayer.Status.OFF) return
+    morph.fullWidth(Part.COVER)?.let { side ->
+        CoverImage(np.coverUrl, side, morph.anchor(Form.MOVING, Part.COVER), corner = coverCorner(side))
     }
 }
 
@@ -635,8 +629,8 @@ private fun CompactPlayer(
     actions: PlayerActions,
     onExpand: () -> Unit,
     modifier: Modifier,
-    videoSurface: Boolean = true,
-    videoAnchor: Modifier = Modifier,
+    /** On phones: the compact form of the player, turning into the full one. */
+    morph: PlayerMorph? = null,
 ) {
     val np = state.nowPlaying
     val progress = rememberProgress(np.onAir, now)
@@ -644,9 +638,10 @@ private fun CompactPlayer(
         Column {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (video.status != VisualRadioPlayer.Status.OFF) {
-                    VisualRadioFrame(video, Modifier.width(96.dp).then(videoAnchor), surface = videoSurface)
+                    VisualRadioFrame(video, Modifier.width(96.dp).then(morph?.anchor(Form.COMPACT, Part.VIDEO) ?: Modifier), surface = morph == null)
                 } else {
-                    CoverImage(np.coverUrl, 56.dp, corner = 14.dp)
+                    val anchor = morph?.anchor(Form.COMPACT, Part.COVER, COMPACT_COVER_CORNER) ?: Modifier
+                    CoverImage(np.coverUrl, COMPACT_COVER, anchor, corner = COMPACT_COVER_CORNER)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
