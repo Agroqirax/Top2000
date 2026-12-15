@@ -215,7 +215,10 @@ private fun PhoneTabs(
     }
     // Composed while shown, dragged or animating.
     val fullShown by remember { derivedStateOf { progress < 1f } }
-    val compactShown by remember { derivedStateOf { progress > 0f } }
+    // Also as soon as a tab is opened (tapped), before [progress] moves: the card then already shows
+    // the tab, and measured without the compact player it would count as the closed card's height.
+    val opening by remember { derivedStateOf { progress > 0f } }
+    val compactShown = tab != null || opening
     // While closing, the card keeps showing the tab it had as it shrinks; dragged open, it shows it again.
     var lastTab by remember { mutableStateOf(tab) }
     SideEffect { if (tab != null) lastTab = tab }
