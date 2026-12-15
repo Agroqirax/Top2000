@@ -38,6 +38,7 @@ import nl.agroqirax.top2000.data.lyrics.LyricsRepository
 import nl.agroqirax.top2000.data.repo.EditionRepository
 import nl.agroqirax.top2000.data.repo.TrackDetailsRepository
 import nl.agroqirax.top2000.data.repo.SeedImporter
+import nl.agroqirax.top2000.data.repo.TrackLookup
 import nl.agroqirax.top2000.data.live.PlayedHistory
 import nl.agroqirax.top2000.sync.EditionSyncWorker
 import okhttp3.OkHttpClient
@@ -68,7 +69,8 @@ class AppContainer(private val app: Application) {
         notifications.newList(year, db.favorites().countIn(year))
     }
     val alarms = FavoriteAlarms(app, db, settings, clock, notifications)
-    val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope)
+    val trackLookup = TrackLookup(db)
+    val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope, trackLookup)
     val playedHistory = PlayedHistory(npo, clock)
     val trackDetails = TrackDetailsRepository(db, npo, clock)
 

@@ -50,28 +50,53 @@ class TrackMatcher(candidates: List<MatchCandidate>) {
         return (if (swapped.score > forward.score) swapped else forward).copy(song = song)
     }
 
-    private fun matchOneWay(artist: String, title: String): MatchResult {
-        val song = ImportedSong(artist, title)
+    /**
+     * Only the very same song, for names spelled the way the list spells them (NPO's own radio
+     * plays, whose ids often differ from the list's): the same title and version (what's in
+     * brackets), by the same artist or one of them. No near misses: "Feels Pt. 2" isn't "Feels Pt. 1".
+     */
+    fun exact(artist: String, title: String): MatchCandidate? {
         val t = compact(TextNormalizer.title(title))
-        if (t.isEmpty()) return MatchResult(song, MatchQuality.NONE, emptyList(), 0.0)
-        val full = compact(TextNormalizer.artist(artist))
-        val credited = TextNormalizer.artistParts(artist).map(::compact).toSet()
-        val parts = credited + full
-        val aGrams = grams(full)
-        val tGrams = grams(t)
+        if (t.isEmpty() || artist.isBlank()) return null
+        val query = ArtistQuery(artist)
         val q = qualifier(title)
+        return byTitle[t].orEmpty()
+            .filter { it.qualifier == q }
+            .map { it to query.score(it) }
+            .filter { it.second >= SURE_ARTIST }
+            .sortedWith(order(q))
+            .firstOrNull()?.first?.candidate
+    }
 
-        fun artistScore(e: Entry): Double = when {
+    /** The artist being looked for, normalized once, and how well an [Entry]'s matches it (0–1). */
+    private class ArtistQuery(private val artist: String) {
+        private val full = compact(TextNormalizer.artist(artist))
+        private val credited = TextNormalizer.artistParts(artist).map(::compact).toSet()
+        private val parts = credited + full
+        private val grams = grams(full)
+
+        fun score(e: Entry): Double = when {
             artist.isBlank() -> 0.5
             e.artist == full || e.artistParts == credited -> 1.0
             // "Queen, David Bowie" vs "Queen & David Bowie", or one artist of a duet.
             e.artistParts.any { it.isNotEmpty() && it in parts } -> 0.9
-            else -> dice(aGrams, e.artistGrams)
+            else -> dice(grams, e.artistGrams)
         }
-        // Ties (same score): the version with the same qualifier, then the more popular one.
-        val order = compareByDescending<Pair<Entry, Double>> { it.second }
-            .thenByDescending { it.first.qualifier == q }
-            .thenBy { it.first.candidate.best ?: Int.MAX_VALUE }
+    }
+
+    // Ties (same score): the version with the same qualifier, then the more popular one.
+    private fun order(qualifier: String) = compareByDescending<Pair<Entry, Double>> { it.second }
+        .thenByDescending { it.first.qualifier == qualifier }
+        .thenBy { it.first.candidate.best ?: Int.MAX_VALUE }
+
+    private fun matchOneWay(artist: String, title: String): MatchResult {
+        val song = ImportedSong(artist, title)
+        val t = compact(TextNormalizer.title(title))
+        if (t.isEmpty()) return MatchResult(song, MatchQuality.NONE, emptyList(), 0.0)
+        val query = ArtistQuery(artist)
+        val tGrams = grams(t)
+        val order = order(qualifier(title))
+        fun artistScore(e: Entry): Double = query.score(e)
 
         // Same title: let the artist decide.
         byTitle[t]?.let { same ->

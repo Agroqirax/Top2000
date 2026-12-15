@@ -2,6 +2,7 @@ package nl.agroqirax.top2000.data.live
 
 import android.os.SystemClock
 import android.util.Log
+import nl.agroqirax.top2000.data.repo.TrackLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -113,6 +114,7 @@ class NowPlayingRepository(
     private val covers: CoverRepository,
     private val clock: AppClock,
     private val scope: CoroutineScope,
+    private val tracks: TrackLookup,
 ) {
     /** The app has a visible activity. */
     val foreground = MutableStateFlow(false)
@@ -158,9 +160,8 @@ class NowPlayingRepository(
     /** When NPO last answered (elapsedRealtime), 0 never: without a recent answer the plan fills in. */
     @Volatile
     private var lastSuccessElapsed = 0L
-    /** NPO track id → ours, null for songs we don't know; for [trackIdsOf] (see compute). */
-    private val trackIds = HashMap<String, String?>()
-    private var trackIdsOf: LiveEdition? = null
+    /** The edition [tracks] last answered for (see compute). */
+    private var tracksOf: EditionEntity? = null
 
     val liveEdition: StateFlow<LiveEdition?> = db.editions().observeLatest().flatMapLatest { edition ->
         if (edition == null) {
@@ -275,11 +276,12 @@ class NowPlayingRepository(
         val onAir = if (isProgramme) resolved.copy(start = programme!!.start, end = programme.end) else resolved
         // Forgotten when the data changes: on a first start the song on air is looked up before the
         // seed is in, and would stay unknown until the app restarted.
-        if (le !== trackIdsOf) {
-            trackIds.clear()
-            trackIdsOf = le
+        if (le?.edition != tracksOf) {
+            tracks.invalidate()
+            tracksOf = le?.edition
         }
-        val trackId = row?.trackId ?: play?.npoId?.let { id -> trackIds.getOrPut(id) { db.tracks().trackIdForNpoId(id) } }
+        // Any song we know, not only the Top 2000's: by NPO's id or, failing that, its name.
+        val trackId = row?.trackId ?: play?.let { tracks.trackId(it.npoId, it.artist, it.title) }
         val next = resolved.upcoming
         return NowPlaying(
             edition = le?.edition,

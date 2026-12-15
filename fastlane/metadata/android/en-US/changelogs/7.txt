@@ -1,4 +1,4 @@
 • The 2026 list comes with the app, release years included
-• Song page: each artist in a collaboration opens their own page ("David Guetta & Sia" links to both), and duos like "Suzan & Freek" stay one artist
-• Player: the tabs card and the mini player follow your finger when swiped, both up and down, and the cover glides between the big and small player
-• List tab outside the Top 2000: scroll back through everything NPO Radio 2 played, grouped per hour or not, in either order
+• Song page: each artist in a collab opens their own page ("David Guetta & Sia" links to both); duos like "Suzan & Freek" stay one artist
+• Player: the tabs card and mini player follow your finger when swiped, and the cover glides between big and small player
+• Player outside the Top 2000: scroll back through everything NPO Radio 2 played; favourite and info work for any song ever in the list

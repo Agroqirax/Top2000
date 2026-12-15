@@ -62,9 +62,6 @@ class RadioListViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.nowPlaying
     private val played = container.playedHistory
 
-    /** NPO track id → ours, null for songs we don't know. */
-    private val trackIds = HashMap<String, String?>()
-
     // The song on air changes when the listener hears the next one start: no clock of its own needed.
     val plays: StateFlow<List<RadioPlay>> = combine(played.plays, repo.history, repo.state) { list, history, np -> Triple(list, history, np) }
         .mapLatest { (list, history, np) ->
@@ -72,8 +69,7 @@ class RadioListViewModel(private val container: AppContainer) : ViewModel() {
             val onAir = np.onAir?.play?.key
             // The listener is 30 s behind NPO: a song listed but not heard yet stays out.
             Play.merge(list, history, Int.MAX_VALUE).filter { it.start <= heard }.map { play ->
-                val trackId = play.npoId?.let { id -> trackIds.getOrPut(id) { container.db.tracks().trackIdForNpoId(id) } }
-                RadioPlay(play, trackId, play.key == onAir)
+                RadioPlay(play, container.trackLookup.trackId(play.npoId, play.artist, play.title), play.key == onAir)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

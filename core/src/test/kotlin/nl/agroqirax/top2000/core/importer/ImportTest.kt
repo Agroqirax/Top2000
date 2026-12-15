@@ -117,4 +117,20 @@ class TrackMatcherTest {
     fun songsNeverInTheListDontMatch() {
         assertEquals(MatchQuality.NONE, matcher.match(ImportedSong("Kraftklub", "Songs für Liam")).quality)
     }
+
+    private fun exact(artist: String, title: String) = matcher.exact(artist, title)?.let { it.artist to it.title }
+
+    @Test
+    fun radioPlaysMatchExactlyOnly() {
+        // As NPO's miniplayer spelled them on 15 Dec 2026, with track ids the list never used.
+        assertEquals("Clean Bandit ft. Jess Glynne" to "Rather Be", exact("Clean Bandit Ft. Jess Glynne", "Rather be"))
+        assertEquals("Snow Patrol" to "Shut Your Eyes", exact("Snow Patrol", "Shut Your Eyes"))
+        assertEquals("Beth Hart" to "L.A. Song (Albumversie)", exact("Beth Hart", "L.A. Song (Albumversie)"))
+        assertEquals("The Smiths" to "Heaven Knows I'm Miserable Now", exact("Smiths", "Heaven Knows I'm Miserable Now"))
+        // Near misses: a title that's a letter off (the import takes it), another version, another artist.
+        assertEquals(MatchQuality.SURE, matcher.match(ImportedSong("Queen", "Bohemian Rhapsodie")).quality)
+        assertNull(exact("Queen", "Bohemian Rhapsodie"))
+        assertNull(exact("Queen", "Bohemian Rhapsody (Live)"))
+        assertNull(exact("Kraftklub", "Hotel California"))
+    }
 }
