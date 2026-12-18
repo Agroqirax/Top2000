@@ -1,4 +1,5 @@
 • De lijst van 2026 zit in de app, met jaartallen
-• Nummerpagina: elke artiest in een samenwerking opent een eigen pagina ("David Guetta & Sia" linkt naar allebei); duo's als "Suzan & Freek" blijven één artiest
+• Nummerpagina: elke artiest in een samenwerking opent een eigen pagina; duo's als "Suzan & Freek" blijven één artiest
 • Speler: de tabbladenkaart en minispeler volgen je vinger bij het vegen, en de hoes glijdt mee tussen grote en kleine speler
 • Speler buiten de Top 2000: scroll terug door alles wat NPO Radio 2 draaide; favoriet en info werken voor elk nummer dat ooit in de lijst stond
+• Haperingen door nummerkleuren en widgets opgelost
