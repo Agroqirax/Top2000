@@ -388,15 +388,16 @@ private fun ListenButtons(artist: String, title: String, details: TrackDetailsEn
     val query = Uri.encode("$artist $title")
     fun open(url: String) = context.startOrSay(Intent(Intent.ACTION_VIEW, url.toUri()))
     val youtubeId = details?.youtubeId
+    // TIDAL's logo is black or white in its brand colours, so: the chip's text colour (not the
+    // icon colour, which is the theme's primary and makes it look like one of the app's own icons).
+    val tidalTint = MaterialTheme.colorScheme.onSurface
     val services = listOf(
         ListenService("YouTube Music", R.drawable.ic_logo_youtube_music, YOUTUBE_RED, youtubeId?.let { "https://music.youtube.com/watch?v=$it" }, "https://music.youtube.com/search?q=$query"),
         ListenService("Spotify", R.drawable.ic_logo_spotify, SPOTIFY_GREEN, details?.spotifyUrl, "https://open.spotify.com/search/$query"),
         ListenService("YouTube", R.drawable.ic_logo_youtube, YOUTUBE_RED, youtubeId?.let { "https://www.youtube.com/watch?v=$it" }, "https://www.youtube.com/results?search_query=$query"),
         ListenService("Apple Music", R.drawable.ic_logo_apple_music, APPLE_MUSIC_RED, null, "https://music.apple.com/search?term=$query"),
-        // Deezer's current logo isn't in Simple Icons (only an outdated one).
-        ListenService("Deezer", R.drawable.ic_music_note, null, null, "https://www.deezer.com/search/$query"),
-        // Black in its brand colours: drawn in the chip's own colour instead.
-        ListenService("Tidal", R.drawable.ic_logo_tidal, null, null, "https://listen.tidal.com/search?q=$query"),
+        ListenService("Deezer", R.drawable.ic_logo_deezer, DEEZER_PURPLE, null, "https://www.deezer.com/search/$query"),
+        ListenService("Tidal", R.drawable.ic_logo_tidal, tidalTint, null, "https://listen.tidal.com/search?q=$query"),
     ).sortedByDescending { it.direct != null } // stable: keeps this order within each group
     val inset = 16.dp
     LazyRow(
@@ -430,6 +431,7 @@ private fun ListenButtons(artist: String, title: String, details: TrackDetailsEn
 private val YOUTUBE_RED = Color(0xFFFF0000)
 private val SPOTIFY_GREEN = Color(0xFF1DB954)
 private val APPLE_MUSIC_RED = Color(0xFFFA243C)
+private val DEEZER_PURPLE = Color(0xFFA238FF)
 
 /** NPO's background story for the song (Dutch only), collapsed to a few lines when it's longer. */
 @Composable

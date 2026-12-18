@@ -1,5 +1,5 @@
 • De lijst van 2026 zit in de app, met jaartallen
-• Nummerpagina: elke artiest in een samenwerking opent een eigen pagina; duo's als "Suzan & Freek" blijven één artiest
-• Speler: de tabbladenkaart en minispeler volgen je vinger bij het vegen, en de hoes glijdt mee tussen grote en kleine speler
-• Speler buiten de Top 2000: scroll terug door alles wat NPO Radio 2 draaide; favoriet en info werken voor elk nummer dat ooit in de lijst stond
+• Nummerpagina: elke artiest in een samenwerking opent een eigen pagina; duo's als "Suzan & Freek" blijven één artiest; Deezer-logo, Tidal-logo zwart/wit
+• Speler: de tabbladenkaart en minispeler volgen je vinger, en de hoes glijdt mee tussen grote en kleine speler
+• Speler buiten de Top 2000: scroll terug door alles wat Radio 2 draaide; favoriet en info werken voor elk nummer ooit in de lijst
 • Haperingen door nummerkleuren en widgets opgelost
