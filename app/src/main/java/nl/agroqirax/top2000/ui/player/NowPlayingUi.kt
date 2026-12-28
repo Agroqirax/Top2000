@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.Orientation
 import nl.agroqirax.top2000.ui.components.onSwipe
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -112,6 +113,21 @@ internal fun nowLabel(np: NowPlaying): String = when {
     else -> stringResource(R.string.station_name)
 }
 
+/**
+ * Progress as the lower edge of a player in one row: from side to side, cut off by its rounded
+ * corners. It lies over the space below the cover, so what's in the row stays in the middle.
+ */
+@Composable
+internal fun EdgeProgress(progress: () -> Float, modifier: Modifier = Modifier) {
+    LinearProgressIndicator(
+        progress = progress,
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+        modifier = modifier.fillMaxWidth().height(4.dp),
+    )
+}
+
 /** Compact player floating over the pages opened from the list, leading back to it; the caller sets its width. */
 @Composable
 fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -128,8 +144,8 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
             // Swipe up goes to the player, like tapping it.
             .onSwipe(Orientation.Vertical, directions = setOf(-1)) { onOpen() },
     ) {
-        Column {
-            Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CoverImage(np.coverUrl, 44.dp, corner = 12.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -148,15 +164,7 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
                 }
                 PlayPauseButton(state.playback, onToggle, 48)
             }
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = progress,
-                    strokeCap = StrokeCap.Round,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(3.dp),
-                )
-            }
+            if (progress != null) EdgeProgress(progress, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

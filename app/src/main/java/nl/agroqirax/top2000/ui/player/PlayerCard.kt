@@ -157,7 +157,7 @@ internal fun playerCardHeight(width: Dp): Dp {
 
 /** [CompactPlayer]'s height. */
 @Composable
-internal fun compactPlayerHeight(): Dp = max(56.dp, with(LocalDensity.current) { 44.sp.toDp() }) + 28.dp
+internal fun compactPlayerHeight(): Dp = max(56.dp, with(LocalDensity.current) { 44.sp.toDp() }) + 16.dp
 
 /**
  * The player, filling [modifier]'s size: over the list on a phone, or a column of its own beside it.
@@ -483,7 +483,7 @@ internal fun CompactPlayer(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(verticalArrangement = Arrangement.Center) {
+        Box {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (ui.video.status != VisualRadioPlayer.Status.OFF) {
                     VisualRadioFrame(ui.video, Modifier.width(96.dp), surface = videoHere, corner = 14.dp)
@@ -507,7 +507,7 @@ internal fun CompactPlayer(
                 }
                 PlayButton(ui.state.playback, ui.video, ui.actions, 52)
             }
-            if (progress != null) ThinProgress(progress, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+            if (progress != null) EdgeProgress(progress, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
