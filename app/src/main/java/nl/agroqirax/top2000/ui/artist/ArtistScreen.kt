@@ -1,33 +1,19 @@
 package nl.agroqirax.top2000.ui.artist
 
-import nl.agroqirax.top2000.ui.components.TrackRow
-import androidx.compose.foundation.lazy.rememberLazyListState
-
-import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,17 +24,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.AppIcon
-import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverPage
 import nl.agroqirax.top2000.ui.components.CoverSong
-import nl.agroqirax.top2000.ui.components.StatTile
-import nl.agroqirax.top2000.ui.components.TileGrid
+import nl.agroqirax.top2000.ui.components.PageCover
+import nl.agroqirax.top2000.ui.components.PageSectionTitle
+import nl.agroqirax.top2000.ui.components.Stat
+import nl.agroqirax.top2000.ui.components.StatRow
+import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.theme.MAX_SERIES
 
 @Composable
@@ -62,106 +50,82 @@ fun ArtistScreen(
     val vm: ArtistViewModel = viewModel(key = "artist:$name") { ArtistViewModel(context.container, name) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) { AppIcon(R.drawable.ic_back, stringResource(R.string.action_back)) }
-                },
-            )
-        },
-    ) { padding ->
-        val list = rememberLazyListState()
-        LazyColumn(
-            state = list,
-            contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(24.dp)),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize(),
-        ) {
-            item { Header(state) }
+    val best = state.best
+    CoverPage(
+        title = state.name,
+        cover = best?.let { PageCover(it.coverUrl, CoverSong(it.artist, it.title)) },
+        onBack = onBack,
+        actions = { container ->
             if (state.all.isNotEmpty()) {
-                item { Tiles(state) }
-                item { PerEditionCard(state) }
-                if (state.all.size > 1) {
-                    item {
-                        FilledTonalButton(
-                            onClick = { onCompare(state.all.filter { it.best != null }.sortedBy { it.best }.take(MAX_SERIES).map { it.trackId }) },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            AppIcon(R.drawable.ic_compare, null, Modifier.size(18.dp))
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.artist_compare_top, minOf(MAX_SERIES, state.all.size)))
-                        }
-                    }
-                }
+                // The artist's highest songs.
+                IconButton(
+                    onClick = { onCompare(state.all.filter { it.best != null }.sortedBy { it.best }.take(MAX_SERIES).map { it.trackId }) },
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = container),
+                ) { AppIcon(R.drawable.ic_compare, stringResource(R.string.compare_title)) }
             }
-            if (state.songs.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.artist_songs)) }
-                items(state.songs, key = { it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
-            }
-            if (state.collaborations.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.artist_with_others)) }
-                items(state.collaborations, key = { "with:" + it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
-            }
-            if (!state.loading && state.all.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.artist_not_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Header(state: ArtistState) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (state.best != null) {
-            CoverImage(state.best.coverUrl, 128.dp, corner = 64.dp, song = CoverSong(state.best.artist, state.best.title))
-            Spacer(Modifier.height(16.dp))
-        }
-        Text(state.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (state.firstYear != null) {
-            Text(
-                pluralStringResource(R.plurals.artist_subtitle, state.all.size, state.all.size, state.firstYear),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Tiles(state: ArtistState) {
-    TileGrid(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        state.latestYear?.let { year ->
-            tile { StatTile(stringResource(R.string.song_in_edition, year), state.inLatest.toString(), stringResource(R.string.artist_songs_unit), modifier = it) }
-        }
-        state.best?.let { best ->
-            tile { StatTile(stringResource(R.string.stat_best), "#${best.best}", best.title, modifier = it) }
-        }
-        tile {
-            StatTile(stringResource(R.string.artist_entries), state.totalEntries.toString(), pluralStringResource(R.plurals.artist_entries_caption, state.editionsWithSongs, state.editionsWithSongs), modifier = it)
-        }
-    }
-}
-
-@Composable
-private fun PerEditionCard(state: ArtistState) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.padding(horizontal = 16.dp),
+        },
+        header = if (state.loading) null else ({ title -> Header(state, title) }),
+        round = true,
+        spacing = 8.dp,
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.artist_per_edition), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            EditionBars(state.songsPerYear, state.years)
+        if (state.all.isNotEmpty()) {
+            item { Stats(state) }
+            item { PerEdition(state) }
         }
+        if (state.songs.isNotEmpty()) {
+            item { PageSectionTitle(stringResource(R.string.artist_songs), TITLE_PADDING) }
+            items(state.songs, key = { it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
+        }
+        if (state.collaborations.isNotEmpty()) {
+            item { PageSectionTitle(stringResource(R.string.artist_with_others), TITLE_PADDING) }
+            items(state.collaborations, key = { "with:" + it.trackId }) { row -> TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { vm.toggleFavorite(row) }) }
+        }
+        if (!state.loading && state.all.isEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.artist_not_found),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(state: ArtistState, titleModifier: Modifier) {
+    Text(state.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = titleModifier)
+    if (state.firstYear != null) {
+        Text(
+            pluralStringResource(R.plurals.artist_subtitle, state.all.size, state.all.size, state.firstYear),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Stats(state: ArtistState) {
+    StatRow(
+        listOfNotNull(
+            state.latestYear?.let { Stat(state.inLatest.toString(), stringResource(R.string.song_in_edition, it), stringResource(R.string.artist_songs_unit)) },
+            state.best?.let { Stat("#${it.best}", stringResource(R.string.stat_best), it.title) },
+            Stat(
+                state.totalEntries.toString(),
+                stringResource(R.string.artist_entries),
+                pluralStringResource(R.plurals.artist_entries_caption, state.editionsWithSongs, state.editionsWithSongs),
+            ),
+        ),
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun PerEdition(state: ArtistState) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        PageSectionTitle(stringResource(R.string.artist_per_edition))
+        Spacer(Modifier.height(8.dp))
+        EditionBars(state.songsPerYear, state.years)
     }
 }
 
@@ -204,12 +168,4 @@ private fun EditionBars(counts: Map<Int, Int>, years: List<Int>) {
     }
 }
 
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
-}
+private val TITLE_PADDING = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)

@@ -62,21 +62,14 @@
     <string name="song_history">Positie door de jaren heen</string>
     <string name="song_per_edition">Per editie</string>
     <string name="song_in_edition">In %1$d</string>
-    <string name="song_not_in_edition">Niet in deze editie</string>
-    <string name="song_planned_at">Gepland op %1$s</string>
     <string name="stat_best">Hoogste</string>
     <string name="stat_lowest">Laagste</string>
     <string name="stat_editions">Edities</string>
     <string name="stat_since">sinds %1$d</string>
     <string name="stat_average">Gemiddeld</string>
-    <plurals name="stat_average_editions">
-        <item quantity="one">%d editie</item>
-        <item quantity="other">%d edities</item>
-    </plurals>
     <string name="stat_biggest_rise">Grootste stijging</string>
     <string name="stat_biggest_fall">Grootste daling</string>
-    <string name="stat_streak">Op rij</string>
-    <string name="stat_streak_unit">edities</string>
+    <string name="stat_streak">laatste %1$d op rij</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <string name="favorites_empty_title">Nog geen favorieten</string>
@@ -202,7 +195,6 @@
         <item quantity="other">in %1$d edities</item>
     </plurals>
     <string name="artist_per_edition">Nummers per editie</string>
-    <string name="artist_compare_top">Vergelijk top %1$d</string>
     <string name="artist_not_found">Geen nummers van deze artiest in de Top 2000.</string>
 
     <!-- Vergelijken -->
@@ -223,6 +215,7 @@
     <string name="song_story">Het verhaal</string>
     <string name="song_story_source">Van nporadio2.nl</string>
     <string name="action_read_more">Lees meer</string>
+    <string name="action_read_less">Lees minder</string>
 
     <!-- Importeren -->
     <string name="import_title">Favorieten importeren</string>
@@ -262,7 +255,6 @@
     <string name="lyrics_later">Later</string>
     <string name="lyrics_follow">Meelezen</string>
     <string name="lyrics_from">Songtekst van</string>
-    <string name="song_released">Uitgebracht in %1$d</string>
     <!-- "jaren '70": only the 2-digit decade (argument 2); English uses argument 1 -->
 
     <!-- Gedeelde stemlijsten (npo.nl) -->

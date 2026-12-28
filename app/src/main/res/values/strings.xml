@@ -75,21 +75,14 @@
     <string name="song_history">Position over the years</string>
     <string name="song_per_edition">Per edition</string>
     <string name="song_in_edition">In %1$d</string>
-    <string name="song_not_in_edition">Not in this edition</string>
-    <string name="song_planned_at">Planned for %1$s</string>
     <string name="stat_best">Highest</string>
     <string name="stat_lowest">Lowest</string>
     <string name="stat_editions">Editions</string>
     <string name="stat_since">since %1$d</string>
     <string name="stat_average">Average</string>
-    <plurals name="stat_average_editions">
-        <item quantity="one">%d edition</item>
-        <item quantity="other">%d editions</item>
-    </plurals>
     <string name="stat_biggest_rise">Biggest rise</string>
     <string name="stat_biggest_fall">Biggest fall</string>
-    <string name="stat_streak">In a row</string>
-    <string name="stat_streak_unit">editions</string>
+    <string name="stat_streak" tools:ignore="PluralsCandidate">last %1$d in a row</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <!-- Favourites -->
@@ -97,8 +90,6 @@
     <string name="favorites_empty_body">Tap the heart next to a song, or import a playlist in
         Settings.</string>
     <string name="favorites_not_in_list" tools:ignore="PluralsCandidate">%1$d not in the %2$d list</string>
-
-    <!-- Stats -->
 
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
@@ -230,7 +221,6 @@
         <item quantity="other">in %1$d editions</item>
     </plurals>
     <string name="artist_per_edition">Songs per edition</string>
-    <string name="artist_compare_top">Compare top %1$d</string>
     <string name="artist_not_found">No songs by this artist in the Top 2000.</string>
 
     <!-- Compare -->
@@ -255,6 +245,7 @@
     <string name="song_story">The story</string>
     <string name="song_story_source">From nporadio2.nl, in Dutch</string>
     <string name="action_read_more">Read more</string>
+    <string name="action_read_less">Read less</string>
 
     <!-- Import -->
     <string name="import_title">Import favourites</string>
@@ -297,7 +288,6 @@
     <string name="lyrics_later">Later</string>
     <string name="lyrics_follow">Follow along</string>
     <string name="lyrics_from">Lyrics from</string>
-    <string name="song_released">Released in %1$d</string>
 
     <!-- Shared vote lists (npo.nl) -->
     <string name="votes_title">Vote list</string>

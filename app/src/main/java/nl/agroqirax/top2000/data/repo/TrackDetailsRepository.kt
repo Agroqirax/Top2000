@@ -25,10 +25,10 @@ class TrackDetailsRepository(
 ) {
     private val mutex = Mutex()
 
-    // Rows cached before stories were cleaned can still hold HTML; clean them here rather
+    // Rows cached before stories were cleaned can still hold HTML, or no story to speak of; clean them here rather
     // than asking NPO again.
     fun observe(trackId: String) = db.tracks().observeDetails(trackId).map { d ->
-        d?.copy(summary = d.summary?.let(SongPage::plainText)?.ifEmpty { null })
+        d?.copy(summary = d.summary?.let(SongPage::story))
     }
 
     suspend fun refreshIfStale(trackId: String) = mutex.withLock {

@@ -32,4 +32,12 @@ class SongPageTest {
         val plain = "Queen is in 1975 bezig.\n\n1 < 2 en 3 > 2."
         assertEquals(plain, SongPage.plainText(plain))
     }
+
+    @Test
+    fun fillerIsNoStory() {
+        assertNull(SongPage.story("."))
+        assertNull(SongPage.story("<p>--</p>"))
+        val real = "Queen neemt het nummer in 1975 op in zes verschillende studio's."
+        assertEquals(real, SongPage.story("<p>$real</p>"))
+    }
 }

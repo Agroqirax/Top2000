@@ -29,7 +29,7 @@ object SongPage {
         return SongPageDetails(
             youtubeId = text("youtubeId")?.takeIf(YOUTUBE_ID::matches),
             spotifyUrl = text("spotifyUrl")?.takeIf { it.startsWith("https://open.spotify.com/") },
-            summary = text("summary")?.let(::plainText)?.ifEmpty { null },
+            summary = text("summary")?.let(::story),
         )
     }
 
@@ -41,6 +41,12 @@ object SongPage {
     private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
     private val SPACES = Regex("""[ \t\u00A0]+""")
     private val BLANK_LINES = Regex("""\n\s*\n\s*""")
+
+    /** Some songs have "." or "--" for a story; a real one is at least a sentence. */
+    private const val MIN_STORY = 40
+
+    /** A song's story as plain text, or null if there's nothing in it worth showing. */
+    fun story(raw: String): String? = plainText(raw).takeIf { it.length >= MIN_STORY }
 
     /**
      * Some stories come as HTML (`<p>…</p>`): keep the paragraph breaks, drop the tags and

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -18,8 +17,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import nl.agroqirax.top2000.data.db.HistoryPoint
-import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.max
 
 /** One line in a [RankChart]: position per edition year. */
@@ -39,9 +36,8 @@ fun RankChart(points: List<HistoryPoint>, years: List<Int>, modifier: Modifier =
 }
 
 /**
- * Chart position per edition; missing editions break the line. The y axis is logarithmic (#1 at
- * the top), so movement in the top 100 stays visible next to that lower down, and spans only the
- * positions shown (see [rankAxis]).
+ * Chart position per edition; missing editions break the line. The y axis always runs evenly from
+ * #1 at the top to #2000 at the bottom, so a line's height is the song's place in the list.
  */
 @Composable
 fun RankChart(
@@ -55,7 +51,6 @@ fun RankChart(
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
     val lineWidth = if (series.size > 1) 2.5.dp else 3.dp
-    val axis = remember(series) { rankAxis(series.flatMap { it.positions.values }) }
 
     Canvas(modifier.fillMaxWidth().height(height)) {
         if (years.isEmpty()) return@Canvas
@@ -66,15 +61,9 @@ fun RankChart(
         val first = years.first()
         val last = years.last()
         fun x(year: Int) = left + (right - left) * (year - first) / max(1, last - first).toFloat()
-        val lnTop = ln(axis.first.toFloat())
-        val lnSpan = ln(axis.last.toFloat()) - lnTop
-        fun y(position: Int) = top + (bottom - top) * (ln(position.coerceIn(axis).toFloat()) - lnTop) / lnSpan
+        fun y(position: Int) = top + (bottom - top) * (position.coerceIn(RANKS) - RANKS.first) / (RANKS.last - RANKS.first).toFloat()
 
-        // Roundest first, each only where its label has room.
-        val gap = measurer.measure("#1", labelStyle).size.height + 4.dp.toPx()
-        val grid = mutableListOf<Int>()
-        for (p in rankGridCandidates(axis)) if (grid.none { abs(y(it) - y(p)) < gap }) grid += p
-        for (p in grid) {
+        for (p in GRID) {
             drawLine(colors.outlineVariant, Offset(left, y(p)), Offset(right, y(p)), strokeWidth = 1.dp.toPx())
             val text = measurer.measure("#$p", labelStyle)
             drawText(text, topLeft = Offset(left - text.size.width - 6.dp.toPx(), y(p) - text.size.height / 2f))
@@ -111,37 +100,8 @@ fun RankChart(
     }
 }
 
-/** Round positions the y axis may start or end at, and draw gridlines at. */
-private val AXIS_STEPS = listOf(1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 1500, 2000)
+/** The places in the list: the y axis is all of it for every song, so charts compare at a glance. */
+private val RANKS = 1..2000
 
-/** Fewest [AXIS_STEPS] the axis spans, so that a move of a place or two doesn't fill the chart. */
-private const val MIN_AXIS_STEPS = 2
-
-/**
- * The y axis' range for these [positions]: from the step at or above the best to the one at or
- * below the worst. Over the full 1–2000 a song's line sits near the top (the top 100 takes 60% of
- * the height) or is squeezed into the bottom (#1000–#2000 is its last 9%).
- */
-internal fun rankAxis(positions: Collection<Int>): IntRange {
-    if (positions.isEmpty()) return 1..2000
-    var lo = AXIS_STEPS.indexOfLast { it <= positions.min() }.coerceAtLeast(0)
-    var hi = AXIS_STEPS.indexOfFirst { it >= positions.max() }.let { if (it < 0) AXIS_STEPS.lastIndex else it }
-    // Grows downwards first: there's more room for a line at the bottom than above #1.
-    while (hi - lo < MIN_AXIS_STEPS) if (hi < AXIS_STEPS.lastIndex) hi++ else lo--
-    return AXIS_STEPS[lo]..AXIS_STEPS[hi]
-}
-
-/** Where gridlines may go on [axis], most wanted first: its ends, then powers of ten, fives, twos. */
-internal fun rankGridCandidates(axis: IntRange): List<Int> {
-    fun roundness(p: Int): Int {
-        var lead = p
-        while (lead >= 10 && lead % 10 == 0) lead /= 10
-        return when (lead) {
-            1 -> 0
-            5 -> 1
-            2 -> 2
-            else -> 3
-        }
-    }
-    return (listOf(axis.first, axis.last) + AXIS_STEPS.filter { it in axis }.sortedBy(::roundness)).distinct()
-}
+/** Positions with a gridline. */
+private val GRID = listOf(1, 500, 1000, 1500, 2000)
