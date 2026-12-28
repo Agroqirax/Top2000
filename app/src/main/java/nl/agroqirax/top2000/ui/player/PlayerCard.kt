@@ -438,7 +438,8 @@ private fun Controls(ui: PlayerUi, modifier: Modifier = Modifier) {
         IconToggleButton(checked = ui.video.on, onCheckedChange = { switchVisualRadio(ui.video, ui.actions) }) {
             AppIcon(R.drawable.ic_live_tv, stringResource(if (ui.video.on) R.string.visual_radio_audio_only else R.string.visual_radio_watch))
         }
-        IconToggleButton(checked = ui.lyricsOpen, onCheckedChange = { ui.onLyrics() }) {
+        // Open lyrics stay open between songs (beside the player), and can still be closed then.
+        IconToggleButton(checked = ui.lyricsOpen, onCheckedChange = { ui.onLyrics() }, enabled = np.hasSong || ui.lyricsOpen) {
             AppIcon(R.drawable.ic_lyrics, stringResource(if (ui.lyricsOpen) R.string.lyrics_close else R.string.lyrics_title))
         }
         IconButton(onClick = { np.trackId?.let(ui.actions.openSong) }, enabled = np.trackId != null) {
