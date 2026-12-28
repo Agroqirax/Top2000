@@ -10,11 +10,11 @@ countdown of 2000 songs broadcast from Christmas Day to New Year's Eve.
 <a href="https://github.com/Agroqirax/Top2000/releases/latest"><img src=".github/badges/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22nl.agroqirax.top2000%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FAgroqirax%2FTop2000%22%2C%22author%22%3A%22Agroqirax%22%2C%22name%22%3A%22Top%202000%22%7D"><img src=".github/badges/get-it-on-obtainium.png" alt="Get it on Obtainium" height="80"></a>
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Live: the song on air and what's next" width="19%">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Full-screen player" width="19%">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Lyrics that follow the song" width="19%">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="The list with planned times" width="19%">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Statistics per edition" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The list, with the player at the song on air" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Lyrics that follow the song" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Song page" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Artist page" width="19%">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Songs compared over the years" width="19%">
 
 </div>
 
