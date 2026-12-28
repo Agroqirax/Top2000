@@ -81,7 +81,7 @@ fun DebugScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                // Shows in the Lyrics tab and living-room mode; the fireworks over any screen.
+                // Shows on the Live page's lyrics card, in the full-screen lyrics and living-room mode; the fireworks over any screen.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (newYearTest == null) {
                         OutlinedButton(onClick = vm::testNewYear) { Text("New Year in 70 s") }

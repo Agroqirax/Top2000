@@ -65,8 +65,8 @@ import nl.agroqirax.top2000.playback.LiveJoin
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
- * Fetched only when someone taps Watch, and never played in the background: closing the player or
- * leaving the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
+ * Fetched only when someone taps Watch, and never played in the background: leaving the Live page
+ * or the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
  *
  * Switching between the two doesn't drop the sound: the video starts muted, without the audio focus,
  * and only takes the sound over (pausing the audio stream) once it plays; switching back, the
@@ -296,8 +296,8 @@ class VisualRadioPlayer(
     /**
      * The video's frame was laid out at this size: pick the quality to match. It only grows while
      * the video plays: a quality change makes the player drop what it buffered (a stutter and a
-     * moment of silence), and the frame shrinks and grows again whenever the player's tabs open
-     * and close (the compact player's frame is small).
+     * moment of silence), and the frame shrinks and grows again whenever the full-screen lyrics
+     * open and close (the compact player's frame is small).
      *
      * Not on a TV: there a frame of a few hundred pixels is still large on the wall (and the TV
      * scales the box's picture up further), and data is rarely metered. The selector keeps to its
@@ -398,12 +398,10 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
     return video
 }
 
-private val DRAWN_ELSEWHERE = setOf(VisualRadioPlayer.Status.PLAYING, VisualRadioPlayer.Status.PAUSED)
-
 /**
  * The video in a 16:9 frame, with a loading indicator until the first frame and a message on
- * failure. Without [surface] the frame stays empty: the phone player draws the video itself, over
- * its two frames (big and compact), so it can move between them without a moment of black.
+ * failure. Without [surface] the frame stays empty: something over it (the full-screen lyrics,
+ * living-room mode) shows the video, which can only be drawn in one place at a time.
  */
 @Composable
 @OptIn(UnstableApi::class)
@@ -414,12 +412,10 @@ fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, su
             .aspectRatio(16f / 9f)
             .onSizeChanged { if (surface) video.setViewport(it.width, it.height) }
             .clip(RoundedCornerShape(24.dp))
-            // Drawn elsewhere while playing: see-through, so the moving video leaves no black box
-            // behind but whatever the frame sits on. Black for the spinner and the error message.
-            .background(if (!surface && video.status in DRAWN_ELSEWHERE) Color.Transparent else Color.Black),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        // A TextureView, unlike a SurfaceView, follows the rounded clip and the player's animations.
+        // A TextureView, unlike a SurfaceView, follows the rounded clip and the page as it scrolls.
         if (surface) video.player?.let { PlayerSurface(it, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW) }
         when (video.status) {
             VisualRadioPlayer.Status.LOADING -> LoadingIndicator(color = Color.White)

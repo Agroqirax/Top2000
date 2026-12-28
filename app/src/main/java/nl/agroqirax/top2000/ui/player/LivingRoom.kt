@@ -31,11 +31,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.isTv
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -105,6 +102,7 @@ fun LivingRoom(
     now: () -> Long,
     video: VisualRadioPlayer,
     actions: PlayerActions,
+    lyrics: LyricsViewModel,
     onExit: () -> Unit,
 ) {
     val np = state.nowPlaying
@@ -118,8 +116,6 @@ fun LivingRoom(
     val togglePlay = { if (video.on) video.toggle() else actions.toggle() }
 
     // On a TV the lyrics' timing is set with buttons (elsewhere by tapping the line being sung).
-    val context = LocalContext.current
-    val lyrics: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
     val lyricsState by lyrics.state.collectAsStateWithLifecycle()
     val canTime = isTv() && lyricsOn && lyricsState.lyrics?.synced == true && lyricsState.anchorMillis != null
     var timingOpen by rememberSaveable { mutableStateOf(false) }
@@ -154,6 +150,7 @@ fun LivingRoom(
                     state = state,
                     video = video,
                     actions = actions,
+                    lyrics = lyrics,
                     lyricsOn = lyricsOn,
                     onLyrics = { lyricsOn = !lyricsOn },
                     timing = if (canTime) {
@@ -204,6 +201,7 @@ private class LivingRoomUi(
     val state: PlayerState,
     val video: VisualRadioPlayer,
     val actions: PlayerActions,
+    val lyrics: LyricsViewModel,
     val lyricsOn: Boolean,
     val onLyrics: () -> Unit,
     /** Null when the lyrics' timing can't be set here (see [LyricsTiming]). */
@@ -283,7 +281,7 @@ private class LivingRoomUi(
         val newYear by rememberNewYearStage()
         if (lyricsOn || newYear != null) {
             Column(modifier) {
-                LyricsContent(Modifier.weight(1f).fillMaxWidth(), livingRoom = true)
+                LyricsContent(lyrics, Modifier.weight(1f).fillMaxWidth(), livingRoom = true)
                 if (timing?.open == true && newYear == null) TimingBar(timing)
             }
         } else {

@@ -58,9 +58,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -70,7 +67,6 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -243,11 +239,8 @@ private val ARTIST_PAD_H = 4.dp
 /** Above and below the lines (32 dp, as tall as their buttons): 40 dp in all, as a text button. */
 private val ARTIST_PAD_V = 4.dp
 
-/**
- * Everything on the song page below its header (cover, title, artist, release year): what the
- * player's About tab shows, since the player already shows that header.
- */
-internal fun LazyListScope.songBody(state: SongState) {
+/** Everything on the song page below its header (cover, title, artist, release year). */
+private fun LazyListScope.songBody(state: SongState) {
     val track = state.track ?: return
     item { ThisEditionCard(state) }
     item { ListenButtons(track.artist, track.title, state.details) }
@@ -290,34 +283,8 @@ internal fun LazyListScope.songBody(state: SongState) {
     }
 }
 
-/** The space between the song page's items (in both lists that show [songBody]). */
+/** The space between the song page's items. */
 private val ITEM_GAP = 16.dp
-
-/** The song page without its header, for the player's About tab. */
-@Composable
-fun SongAbout(trackId: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    // Its own store, cleared when the song changes: the player is open for hours and would
-    // otherwise keep one view model per song that played.
-    val owner = remember(trackId) {
-        object : ViewModelStoreOwner {
-            override val viewModelStore = ViewModelStore()
-        }
-    }
-    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
-    val vm: SongViewModel = viewModel(viewModelStoreOwner = owner) { SongViewModel(context.container, trackId) }
-    val state by vm.state.collectAsStateWithLifecycle()
-    if (state.track == null) return
-    val list = rememberLazyListState()
-    LazyColumn(
-        state = list,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(ITEM_GAP),
-        modifier = modifier.fillMaxSize().dpadScroll(list),
-    ) {
-        songBody(state)
-    }
-}
 
 @Composable
 private fun ThisEditionCard(state: SongState) {

@@ -98,7 +98,8 @@ import nl.agroqirax.top2000.ui.list.TimelineScreen
 import nl.agroqirax.top2000.ui.live.LiveScreen
 import nl.agroqirax.top2000.ui.player.LivingRoom
 import nl.agroqirax.top2000.ui.player.MiniPlayer
-import nl.agroqirax.top2000.ui.player.NowPlayingScreen
+import nl.agroqirax.top2000.ui.player.LyricsScreen
+import nl.agroqirax.top2000.ui.player.LyricsViewModel
 import nl.agroqirax.top2000.ui.player.PlayerActions
 import nl.agroqirax.top2000.ui.player.rememberVisualRadio
 import nl.agroqirax.top2000.ui.components.blockFocusWhen
@@ -144,7 +145,7 @@ import nl.agroqirax.top2000.data.share.ShareTarget
 sealed interface LaunchRequest {
     data class Song(val trackId: String) : LaunchRequest
     data object List : LaunchRequest
-    /** The full-screen player, on top of wherever the app was. */
+    /** The player: the Live page, or living-room mode on a TV. */
     data object Player : LaunchRequest
     /**
      * A tapped nporadio2.nl [url]; [startedApp] when the app was opened just for it. [shared]
@@ -189,15 +190,28 @@ fun AppNav(
     val playerVm: PlayerViewModel = viewModel { PlayerViewModel(context.container) }
     val player by playerVm.state.collectAsStateWithLifecycle()
     val tv = isTv()
+    // One for the Live page, the full-screen lyrics and living-room mode; it only loads while shown.
+    val lyrics: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
+    val wide = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions > 1
     // On a TV the app opens in living-room mode, which is its player there too: Back from it goes
     // to the rest of the app, and Back from there leaves (as from any TV app's start screen).
-    var playerView by rememberSaveable { mutableStateOf(if (tv) PlayerView.LIVING_ROOM else PlayerView.CLOSED) }
-    val fullPlayer = if (tv) PlayerView.LIVING_ROOM else PlayerView.PLAYER
-    // Shared by the player and living-room mode, so switching between them keeps the video.
+    var overlay by rememberSaveable { mutableStateOf(if (tv) Overlay.LIVING_ROOM else Overlay.NONE) }
+    // The Live page is the player: on screen, there's no mini player. Beside a song it still is.
+    val liveShown = if (wide) backStack.lastOrNull { !it.isDetail } == LiveRoute else backStack.lastOrNull() == LiveRoute
+    val openPlayer: () -> Unit = {
+        if (tv) {
+            overlay = Overlay.LIVING_ROOM
+        } else {
+            overlay = Overlay.NONE
+            backStack.selectTab(Tab.LIVE)
+        }
+    }
+    // Shared by the Live page and what goes over it, so switching between them keeps the video.
     val video = rememberVisualRadio(onHandOver = playerVm::play)
-    LaunchedEffect(playerView) {
-        // Closing the player switches the visual radio back to the audio stream (if it played).
-        if (playerView == PlayerView.CLOSED && video.on) video.switchToAudio(playerVm::play)
+    val videoShown = liveShown || overlay != Overlay.NONE
+    LaunchedEffect(videoShown) {
+        // Leaving the player switches the visual radio back to the audio stream (if it played).
+        if (!videoShown && video.on) video.switchToAudio(playerVm::play)
     }
     /** Edition the Stats tab should show once (from a stijgers-en-dalers link). */
     var statsYear by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -205,7 +219,7 @@ fun AppNav(
     LaunchedEffect(launchRequest, ready) {
         if (launchRequest == LaunchRequest.Player) {
             // Needs no data, so it doesn't wait for [ready].
-            playerView = fullPlayer
+            openPlayer()
             onLaunchHandled()
             return@LaunchedEffect
         }
@@ -248,7 +262,7 @@ fun AppNav(
                 is DeepLink.Votes -> push(VotesRoute(link.round, link.id))
             }
         }
-        playerView = PlayerView.CLOSED
+        overlay = Overlay.NONE
         onLaunchHandled()
     }
 
@@ -265,11 +279,11 @@ fun AppNav(
             toggle = playerVm::toggle,
             toggleFavorite = { playerVm.toggleFavorite() },
             openSong = { id ->
-                playerView = PlayerView.CLOSED
+                overlay = Overlay.NONE
                 openSong(id)
             },
             openArtist = { name ->
-                playerView = PlayerView.CLOSED
+                overlay = Overlay.NONE
                 openArtist(name)
             },
             playAudio = playerVm::play,
@@ -278,7 +292,6 @@ fun AppNav(
 
     // Wide windows show panes as cards on a tinted background, with a handle to resize them.
     val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val wide = directive.maxHorizontalPartitions > 1
     val paneCard = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
     val cardDecorator = remember(wide, paneCard) {
         NavEntryDecorator<NavKey> { entry ->
@@ -328,7 +341,7 @@ fun AppNav(
     Box(Modifier.fillMaxSize().background(appBackground)) {
     NavigationSuiteScaffold(
         modifier = Modifier
-            .blockFocusWhen(playerView != PlayerView.CLOSED),
+            .blockFocusWhen(overlay != Overlay.NONE),
         containerColor = appBackground,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
             wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = Color.Transparent),
@@ -374,9 +387,9 @@ fun AppNav(
         // The mini player floats over the screens; they pad their content by its height so
         // lists scroll behind it but can still bring their last item above it.
         val density = LocalDensity.current
-        var overlay by remember { mutableStateOf(0.dp) }
+        var miniPlayerHeight by remember { mutableStateOf(0.dp) }
         Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalBottomOverlay provides overlay) {
+        CompositionLocalProvider(LocalBottomOverlay provides if (liveShown) 0.dp else miniPlayerHeight) {
         NavDisplay(
             backStack = backStack,
             onBack = back,
@@ -395,8 +408,21 @@ fun AppNav(
             ),
             sceneStrategies = listOf(listDetail),
             entryProvider = entryProvider {
-                entry<LiveRoute>(metadata = placeholder) {
-                    LiveScreen(onOpenSong = openSong, onOpenSearch = openSearch, onOpenSettings = openSettings)
+                // On its own the player has the whole window; a song opens beside it.
+                entry<LiveRoute>(metadata = if (backStack.lastOrNull() == LiveRoute) emptyMap<String, Any>() else placeholder) {
+                    LiveScreen(
+                        player = player,
+                        now = playerVm::now,
+                        video = video,
+                        videoElsewhere = overlay != Overlay.NONE,
+                        actions = actions,
+                        lyrics = lyrics,
+                        onOpenLyrics = { overlay = Overlay.LYRICS },
+                        onLivingRoom = { overlay = Overlay.LIVING_ROOM },
+                        onOpenList = { backStack.selectTab(Tab.LIST) },
+                        onOpenSearch = openSearch,
+                        onOpenSettings = openSettings,
+                    )
                 }
                 entry<ListRoute>(metadata = placeholder) {
                     TimelineScreen(onOpenSong = openSong, onOpenSearch = { year, filter -> search(SearchRoute(year = year, filter = filter, inEdition = true)) })
@@ -475,8 +501,11 @@ fun AppNav(
         )
         }
         // Wide: a compact card over the bottom of the list pane, instead of across both panes.
-        Box(
-            Modifier
+        AnimatedVisibility(
+            visible = !liveShown,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier
                 .align(if (wide) Alignment.BottomStart else Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .then(if (wide) Modifier.padding(bottom = 8.dp) else Modifier),
@@ -485,43 +514,47 @@ fun AppNav(
                 state = player,
                 now = playerVm::now,
                 onToggle = playerVm::toggle,
-                onOpen = { playerView = fullPlayer },
+                onOpen = openPlayer,
                 modifier = Modifier
                     .then(if (wide) Modifier.width(directive.defaultPanePreferredWidth.coerceAtLeast(320.dp)) else Modifier.fillMaxWidth())
-                    .onSizeChanged { overlay = with(density) { it.height.toDp() } },
+                    .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
             )
         }
         }
     }
 
     AnimatedVisibility(
-        visible = playerView == PlayerView.PLAYER,
+        visible = overlay == Overlay.LYRICS,
         enter = slideInVertically { it / 3 } + fadeIn(),
         exit = slideOutVertically { it / 3 } + fadeOut(),
     ) {
-        NowPlayingScreen(
+        LyricsScreen(
             state = player,
             now = playerVm::now,
             video = video,
             actions = actions,
-            onClose = { playerView = PlayerView.CLOSED },
-            onLivingRoom = { playerView = PlayerView.LIVING_ROOM },
+            lyrics = lyrics,
+            onClose = { overlay = Overlay.NONE },
         )
     }
-    AnimatedVisibility(visible = playerView == PlayerView.LIVING_ROOM, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(visible = overlay == Overlay.LIVING_ROOM, enter = fadeIn(), exit = fadeOut()) {
         LivingRoom(
             state = player,
             now = playerVm::now,
             video = video,
             actions = actions,
-            onExit = { playerView = if (tv) PlayerView.CLOSED else PlayerView.PLAYER },
+            lyrics = lyrics,
+            onExit = { overlay = Overlay.NONE },
         )
     }
     }
 }
 
-/** What covers the app: nothing (the mini player shows), the full-screen player or living-room mode. */
-private enum class PlayerView { CLOSED, PLAYER, LIVING_ROOM }
+/** What covers the app, if anything: the full-screen lyrics or living-room mode. */
+private enum class Overlay { NONE, LYRICS, LIVING_ROOM }
+
+/** Shows in the detail pane, beside the page it was opened from, when the window is wide. */
+private val NavKey.isDetail get() = this is SongRoute || this is CompareRoute || this is ShareRoute
 
 /** Neither pane can be dragged narrower than this: as wide as the mini player over the list pane. */
 private val MIN_PANE_WIDTH = 320.dp

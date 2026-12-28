@@ -34,7 +34,9 @@ Signing key certificate hash:
 
 ## Features
 
-- **Live**: the song on air now, with its position and what comes next, plus live audio and video in the app.
+- **Live**: a player for the song on air, with live audio and video, its position, lyrics and what
+  comes next. The mini player on the other pages brings you back to it. On tablets and in
+  landscape, the player and the cards sit side by side.
 - **The list**: every edition since 1999 as a timeline with day and hour headers, a "now" marker
   during the broadcast, and the planned time for each song.
 - **Favourites**: get a notification shortly before a favourite is played. Import favourites
@@ -43,15 +45,12 @@ Signing key certificate hash:
 - **Songs and artists**: release year, position over the years, best/worst/average, streaks, the story behind
   the song from nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
   apps.
-- **Player**: tap the mini player for a full-screen player with tabs for the live list, the
-  lyrics and more about the song. On tablets and in landscape, the player and the tabs sit side
-  by side.
 - **Media controls**: the notification and lock screen show the song's progress and a heart to
   add the song on air to your favourites. Tapping them opens the player.
 - **Living-room mode**: the song on air in large type with lyrics or what's next, for a tablet
   or TV across the room. It keeps the screen on and works with a remote.
 - **Lyrics** that follow along while you listen or watch live, synced to the moment the stream
-  switches songs; tap the line being sung to fine-tune.
+  switches songs, on the Live page or full screen; there, tap the line being sung to fine-tune.
 - **Statistics** per edition: risers and fallers, new songs and re-entries, drop-outs, the
   artists with the most songs, songs that were in every edition, and songs per decade. Compare multiple songs.
 - **Quick Settings tile** and **widgets** for now playing and a countdown to a song.
@@ -75,7 +74,7 @@ app, so it works offline and asks NPO for as little as possible:
 | Shared vote list                      | When you open one                                                                                                                                                                            |
 | Shared song or artist link            | When you share one: one request to that service, to learn which song or artist it is                                                                                                         |
 | Song preview                          | Only when you tap play on a song's cover                                                                                                                                                     |
-| Lyrics ([LRCLIB](https://lrclib.net)) | When the Lyrics tab or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
+| Lyrics ([LRCLIB](https://lrclib.net)) | When the Live page or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
 | Covers                                | Once, then cached on the device                                                                                                                                                              |
 
 Requests carry a generic `Top2000-Android/<version>` user agent. Playlist files you import are

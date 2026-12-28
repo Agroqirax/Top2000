@@ -44,7 +44,7 @@ enum class VideoQuality(val maxHeight: Int) {
 }
 
 /**
- * How lists of an edition's songs are put in order, the same in all of them (the List tabs, the
+ * How lists of an edition's songs are put in order, the same in all of them (the List page, the
  * search): [descending] from 2000 to 1 (as broadcast), and a header per 100 or per broadcast hour.
  */
 data class ListSort(val descending: Boolean = false, val byTime: Boolean = false)

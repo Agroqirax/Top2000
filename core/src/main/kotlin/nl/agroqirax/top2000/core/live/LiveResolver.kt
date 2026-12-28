@@ -18,12 +18,7 @@ data class Play(
     val end: Long?,
     val chartSlug: String?,
     val chartPosition: Int?,
-    /** NPO's id for this play (not the song): the same play listed again has the same id. */
-    val playId: String? = null,
 ) {
-    /** Tells plays apart, also one listed again with a corrected end. */
-    val key: String get() = playId ?: "$start|$artist|$title"
-
     companion object {
         /** Newest first. Entries without a start time are dropped. */
         fun from(response: MiniplayerResponse): List<Play> =
@@ -39,20 +34,8 @@ data class Play(
                     end = parseNpoLocalTime(p.until),
                     chartSlug = p.cmsChartEditionPositions?.cmsChartEditions?.slug,
                     chartPosition = p.cmsChartEditionPositions?.position?.toIntOrNull(),
-                    playId = p.id,
                 )
             }.sortedByDescending { it.start }
-
-        /**
-         * [old] with [new] merged in, newest first, at most [cap]: the miniplayer lists only the
-         * last few plays, so plays kept as they come in grow into a history. A play listed again
-         * replaces its earlier copy (NPO corrects the predicted end).
-         */
-        fun merge(old: List<Play>, new: List<Play>, cap: Int): List<Play> {
-            val byKey = LinkedHashMap<String, Play>()
-            (new + old).forEach { byKey.putIfAbsent(it.key, it) }
-            return byKey.values.sortedByDescending { it.start }.take(cap)
-        }
     }
 }
 

@@ -48,22 +48,16 @@
     <string name="sort_group">Groeperen</string>
     <string name="sort_group_position">Per 100</string>
     <string name="sort_group_time">Per uur</string>
-    <string name="sort_newest_first">Nieuwste eerst</string>
-    <string name="sort_oldest_first">Oudste eerst</string>
-    <string name="sort_group_none">Geen</string>
 
     <string name="live_up_next">Hierna</string>
-    <string name="live_your_favorites">Je favorieten (%1$d in %2$d)</string>
-    <string name="live_no_favorites">Geen favorieten meer te gaan. Tik op een hartje in de lijst.</string>
+    <string name="live_open_list">Hele lijst</string>
     <string name="live_starts_in">De Top 2000 van %1$d begint over</string>
     <string name="live_starts_at">%1$s op NPO Radio 2</string>
     <string name="live_next_broadcast">De volgende Top 2000 begint over</string>
     <string name="live_next_broadcast_caption">Eerste kerstdag om middernacht op NPO Radio 2</string>
     <string name="live_number_one">Nummer 1 van %1$d</string>
 
-    <string name="status_latest">Nieuwste lijst: %1$d</string>
     <string name="status_awaiting">Wachten op de lijst van %1$d</string>
-    <string name="status_awaiting_body">NPO publiceert de lijst rond 15 december. De app kijkt één keer per dag en haalt hem automatisch op.</string>
     <string name="status_checking">Bezig met zoeken…</string>
     <string name="status_new_edition">De lijst van %1$d is binnen!</string>
     <string name="status_failed">NPO is niet bereikbaar. Probeer het later opnieuw.</string>
@@ -281,6 +275,8 @@
     <string name="visual_radio_unavailable">Visual radio is nu niet beschikbaar.</string>
     <string name="no_app_to_open">Geen app op dit apparaat kan dit openen.</string>
     <string name="lyrics_title">Songtekst</string>
+    <string name="lyrics_fullscreen">Songtekst op volledig scherm</string>
+    <string name="lyrics_close">Songtekst sluiten</string>
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
     <string name="lyrics_unsynced">Deze songtekst heeft geen timing.</string>
@@ -334,13 +330,6 @@
     <string name="share_not_top2000">Dat nummer heeft nooit in de Top 2000 gestaan.</string>
     <string name="share_text_name">Gedeelde tekst</string>
     <!-- Speler (volledig scherm) en woonkamermodus -->
-    <string name="player_tab_list">Lijst</string>
-    <string name="player_tab_about">Over</string>
-    <string name="radio_empty_title">Onbekend wat er speelt</string>
-    <string name="radio_empty_body">NPO Radio 2 heeft niet laten weten wat er speelt. Controleer je verbinding.</string>
-    <string name="radio_older_failed">Eerdere nummers laden lukte niet</string>
-    <string name="player_close">Speler sluiten</string>
-    <string name="player_about_none">Details zijn er alleen voor nummers uit de Top 2000.</string>
     <string name="living_room_open">Woonkamermodus</string>
     <string name="living_room_exit">Woonkamermodus verlaten</string>
     <string name="living_room_next">Hierna</string>

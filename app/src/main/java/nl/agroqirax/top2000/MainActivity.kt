@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
 
         fun listenIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_LISTEN)
 
-        /** Opens the full-screen player (from the media notification and the now-playing widget). */
+        /** Opens the player (from the media notification and the now-playing widget). */
         fun playerIntent(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_PLAYER)
     }
 }

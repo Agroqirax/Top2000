@@ -1,0 +1,5 @@
+• Live is now the player: the song on air with its lyrics and what's next on one page
+• Tap the lyrics card for full-screen lyrics
+• The mini player on other pages takes you to Live
+• The player's drawer and tabs are gone, and so is the list of songs played outside the Top 2000
+• Check for a new list from Settings

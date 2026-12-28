@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.drawWithContent
@@ -64,10 +63,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
-import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.lyrics.Lyrics
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.FloatingPill
@@ -86,9 +83,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Lyrics for the song on air, without a header: the player's Lyrics tab and living-room mode put
- * it in their own frame. While the stream or the visual radio plays the lines follow along (see
- * [LyricsViewModel]); tapping the line being sung fine-tunes the timing.
+ * Lyrics for the song on air, without a header: the Live page's card, the full-screen lyrics and
+ * living-room mode put it in their own frame. While the stream or the visual radio plays the lines
+ * follow along (see [LyricsViewModel]); tapping the line being sung fine-tunes the timing.
  *
  * Unsynced lyrics glide by at an even pace when the song's length is known (see [drift]).
  *
@@ -96,12 +93,18 @@ import kotlin.math.sin
  * itself), a remote can't; its lines can be tapped but never take focus (the remote stays on the
  * controls).
  *
+ * [preview]: a glimpse for the Live page's card. It follows along but can't be scrolled or tapped
+ * itself, so the page scrolls and the card gets the taps.
+ *
  * Once #1 is over on New Year's Eve, the countdown to midnight takes its place (see [NewYearPanel]).
  */
 @Composable
-fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
-    val context = LocalContext.current
-    val vm: LyricsViewModel = viewModel { LyricsViewModel(context.container) }
+fun LyricsContent(
+    vm: LyricsViewModel,
+    modifier: Modifier = Modifier,
+    livingRoom: Boolean = false,
+    preview: Boolean = false,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lyrics = state.lyrics
     val newYear by rememberNewYearStage()
@@ -111,7 +114,7 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
     }
 
     Column(modifier) {
-        if (!livingRoom && lyrics != null) SyncStatus(state, lyrics, vm)
+        if (!livingRoom && !preview && lyrics != null) SyncStatus(state, lyrics, vm)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 state.loading -> LoadingIndicator()
@@ -122,10 +125,10 @@ fun LyricsContent(modifier: Modifier = Modifier, livingRoom: Boolean = false) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(32.dp),
                 )
-                else -> Lines(lyrics, state, livingRoom, onTap = { vm.syncTo(it) })
+                else -> Lines(lyrics, state, livingRoom, preview, onTap = { vm.syncTo(it) })
             }
         }
-        if (lyrics != null) Credit(if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp), livingRoom)
+        if (lyrics != null) Credit(if (livingRoom) PaddingValues(top = 4.dp) else PaddingValues(horizontal = 24.dp, vertical = 8.dp), focusable = !livingRoom && !preview)
     }
 }
 
@@ -169,7 +172,7 @@ private fun SyncStatus(state: LyricsUiState, lyrics: Lyrics, vm: LyricsViewModel
 private fun LyricsUiState.drifts(lyrics: Lyrics) = !lyrics.synced && anchorMillis != null && (durationMs ?: 0) > 0 && lyrics.lines.size > 1
 
 @Composable
-private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onTap: (Long) -> Unit) {
+private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, preview: Boolean, onTap: (Long) -> Unit) {
     val listState = rememberLazyListState()
     val following = state.anchorMillis != null && lyrics.synced
     val drifting = state.drifts(lyrics)
@@ -190,12 +193,13 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
     val self = remember { SelfScroll() }
     OnUserScroll(listState, self) { autoScroll = false }
     if (livingRoom) ReturnWhenLeftAlone(listState, away = !autoScroll) { autoScroll = true }
-    val scrollable = !livingRoom || !isTv()
+    val scrollable = !preview && (!livingRoom || !isTv())
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The current line sits a third of the way down, with what's coming below it. Scrolling to
         // an item puts it just below the top padding, so the offset makes up the rest of the third.
         // Below the lines there's room for the last ones to come up that far too.
-        val topPadding = if (livingRoom) maxHeight / 3 else 48.dp
+        val fade = if (livingRoom) maxHeight * LIVING_ROOM_FADE else if (preview) PREVIEW_FADE else FADE
+        val topPadding = if (livingRoom) maxHeight / 3 else fade
         val bottomPadding = maxHeight * 2 / 3
         val toThird = with(LocalDensity.current) { (maxHeight / 3 - topPadding).roundToPx() }
         LaunchedEffect(current, autoScroll, toThird) {
@@ -215,7 +219,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
             },
             verticalArrangement = Arrangement.spacedBy(if (livingRoom) 10.dp else 14.dp),
             userScrollEnabled = scrollable,
-            modifier = Modifier.fillMaxSize().fadingEdges(if (livingRoom) maxHeight * LIVING_ROOM_FADE else FADE),
+            modifier = Modifier.fillMaxSize().fadingEdges(fade),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->
                 val scheme = MaterialTheme.colorScheme
@@ -246,11 +250,18 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                         scaleY = scale
                         transformOrigin = TransformOrigin(start, 0.5f)
                     }
-                    .focusProperties { canFocus = !livingRoom }
-                    .clickable(enabled = lyrics.synced && state.playing) {
-                        onTap(line.startMs)
-                        autoScroll = true
-                    }
+                    .then(
+                        if (preview) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .focusProperties { canFocus = !livingRoom }
+                                .clickable(enabled = lyrics.synced && state.playing) {
+                                    onTap(line.startMs)
+                                    autoScroll = true
+                                }
+                        },
+                    )
                 when {
                     line.text.isNotBlank() -> Text(line.text, style = style, fontWeight = FontWeight.Bold, color = color, modifier = lineModifier)
                     // Unsynced lyrics: an empty line is only a break between verses, as on paper.
@@ -259,7 +270,7 @@ private fun Lines(lyrics: Lyrics, state: LyricsUiState, livingRoom: Boolean, onT
                 }
             }
         }
-        if (!livingRoom && !autoScroll && (following || drifting)) {
+        if (!livingRoom && !preview && !autoScroll && (following || drifting)) {
             FloatingPill(
                 R.drawable.ic_my_location,
                 stringResource(R.string.lyrics_follow),
@@ -371,6 +382,9 @@ private const val LIVING_ROOM_REST_SCALE = 0.8f
 /** How far the lines fade out at the top and the bottom: no further than the top padding, so the first line isn't faded at rest. */
 private val FADE = 48.dp
 
+/** The same in the Live page's card, which is small. */
+private val PREVIEW_FADE = 24.dp
+
 /** In living-room mode: how much of the height fades out at the top and at the bottom (the current line sits at a third). */
 private const val LIVING_ROOM_FADE = 0.2f
 
@@ -392,11 +406,12 @@ private fun Modifier.fadingEdges(edge: Dp): Modifier = this
     }
 
 /**
- * Credit with a link to the source. In [livingRoom] it can be tapped but never takes focus, like
- * the lines: the remote stays on the controls (and a TV may have no browser to open it in).
+ * Credit with a link to the source. In living-room mode and the Live page's card it's not
+ * [focusable]: it can be tapped but the remote stays on the controls or the card (and a TV may
+ * have no browser to open it in).
  */
 @Composable
-private fun Credit(padding: PaddingValues, livingRoom: Boolean) {
+private fun Credit(padding: PaddingValues, focusable: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val uriHandler = LocalUriHandler.current
     // Focused (by a keyboard) it's filled in, so it can be seen where focus went.
@@ -407,8 +422,8 @@ private fun Credit(padding: PaddingValues, livingRoom: Boolean) {
     val from = stringResource(R.string.lyrics_from)
     val text = buildAnnotatedString {
         append("$from ")
-        // A link in the text takes focus by itself, so in living-room mode the whole credit is the link.
-        if (livingRoom) {
+        // A link in the text takes focus by itself, so then the whole credit is the link.
+        if (!focusable) {
             withStyle(link.style!!) { append("LRCLIB") }
         } else {
             withLink(LinkAnnotation.Url(LRCLIB_URL, link)) { append("LRCLIB") }
@@ -418,7 +433,7 @@ private fun Credit(padding: PaddingValues, livingRoom: Boolean) {
         text,
         style = MaterialTheme.typography.labelMedium,
         color = scheme.onSurfaceVariant,
-        modifier = if (livingRoom) {
+        modifier = if (!focusable) {
             Modifier
                 .padding(padding)
                 .focusProperties { canFocus = false }

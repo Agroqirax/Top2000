@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FabPosition
 import nl.agroqirax.top2000.ui.components.FloatingPill
 import nl.agroqirax.top2000.ui.components.OnUserScroll
@@ -31,8 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,11 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -140,46 +135,6 @@ fun TimelineScreen(
                 onScrub = { follow.following = false },
             )
         }
-    }
-}
-
-/**
- * The edition on air, for the player's List tab: the same list as the List tab, in the same
- * order and groups (its sort button sets them for both), following the song on air, without the
- * year picker, search and filters.
- */
-@Composable
-fun LiveListContent(year: Int?, onOpenSong: (String) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val vm: TimelineViewModel = viewModel(key = "live-list-$year") { TimelineViewModel(context.container, year) }
-    val state by vm.state.collectAsStateWithLifecycle()
-    val byHour = state.sort.byTime && state.hasSchedule
-    val items = remember(state.rows, byHour) { buildItems(state.rows, grouped = true, byHour = byHour) }
-    val liveIndex = state.livePosition?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
-    val listState = rememberLazyListState()
-    val follow = rememberLiveFollow(listState, liveIndex, enabled = true)
-    if (items.isEmpty() && !state.loading) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(R.drawable.ic_list, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
-        }
-        return
-    }
-    Box(modifier.fillMaxSize()) {
-        TimelineList(
-            state, items, listState, onOpenSong, vm::toggleFavorite, PaddingValues(bottom = 80.dp),
-            byHour = byHour,
-            onScrub = { follow.following = false },
-        )
-        if (liveIndex >= 0 && !follow.following) {
-            FloatingPill(
-                R.drawable.ic_my_location,
-                stringResource(R.string.action_jump_to_now),
-                follow::jump,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            )
-        }
-        // No top bar here: the order and groups (shared with the List tab) float in the corner.
-        SortMenu(state.sort, vm::setSort, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp), filled = true)
     }
 }
 

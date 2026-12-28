@@ -112,7 +112,7 @@ internal fun nowLabel(np: NowPlaying): String = when {
     else -> stringResource(R.string.station_name)
 }
 
-/** Compact player above the navigation bar; the caller sets its width. */
+/** Compact player above the navigation bar, on every page but Live (the player itself); the caller sets its width. */
 @Composable
 fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val np = state.nowPlaying
@@ -125,7 +125,7 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            // Swipe up opens the player, like tapping it.
+            // Swipe up goes to the player, like tapping it.
             .onSwipe(Orientation.Vertical, directions = setOf(-1)) { onOpen() },
     ) {
         Column {
