@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -394,6 +395,15 @@ private fun SearchResults(
         IntArray(items.size) { i -> if (items[i] is SearchItem.Hundred || items[i] is SearchItem.Hour || items[i] is SearchItem.NotInList) header = i; header }
     }
     val list = rememberLazyListState()
+    // The list holds on to its first row by key, so what comes in above it (the artists, a moment
+    // after the songs) would stay out of sight. At the top, stay at the top.
+    val shown = remember { arrayOf(items) }
+    SideEffect {
+        if (shown[0] !== items) {
+            shown[0] = items
+            if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().clearFocusOnDrag()) {
             items.forEach { item ->
