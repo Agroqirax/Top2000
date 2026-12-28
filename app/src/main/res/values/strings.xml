@@ -213,6 +213,10 @@
     <string name="countdown_pick_next_body">Always the first favourite still to come</string>
 
     <!-- Artist -->
+    <plurals name="search_artist">
+        <item quantity="one">Artist · %d song</item>
+        <item quantity="other">Artist · %d songs</item>
+    </plurals>
     <plurals name="artist_subtitle">
         <item quantity="one">%1$d song · since %2$d</item>
         <item quantity="other">%1$d songs · since %2$d</item>

@@ -3,6 +3,7 @@
 • Landscape: the player stays beside the list, lyrics and songs
 • New filter: songs that dropped out
 • Set the lyrics timing (tap the line being sung) while listening on TV or radio too
-• Favourites is now a filter, importing is in Settings, and the Stats page is gone
+• Favourites is now a filter, importing is in Settings, the Stats page is gone
 • Living-room mode is now only on Android TV
 • Fixed the programme cover sometimes missing between songs
+• Search finds artists too

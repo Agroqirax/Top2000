@@ -351,7 +351,7 @@ private fun TouchApp(launchRequest: LaunchRequest?, onLaunchHandled: () -> Unit,
                                     VoteListScreen(DeepLink.Votes(route.round, route.id), onOpenSong = openSong, onBack = back)
                                 }
                                 entry<SearchRoute> { route ->
-                                    SearchScreen(onOpenSong = openSong, onBack = back, preset = SearchPreset(route.query, route.year, route.filter, route.inEdition))
+                                    SearchScreen(onOpenSong = openSong, onOpenArtist = openArtist, onBack = back, preset = SearchPreset(route.query, route.year, route.filter, route.inEdition))
                                 }
                                 entry<ArtistRoute> { route ->
                                     ArtistScreen(route.name, onOpenSong = openSong, onCompare = openCompare, onBack = back)

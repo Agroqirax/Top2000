@@ -185,6 +185,10 @@
     <string name="countdown_pick_next_body">Altijd de eerstvolgende favoriet</string>
 
     <!-- Artiest -->
+    <plurals name="search_artist">
+        <item quantity="one">Artiest · %d nummer</item>
+        <item quantity="other">Artiest · %d nummers</item>
+    </plurals>
     <plurals name="artist_subtitle">
         <item quantity="one">%1$d nummer · sinds %2$d</item>
         <item quantity="other">%1$d nummers · sinds %2$d</item>

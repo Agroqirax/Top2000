@@ -2,7 +2,8 @@
 • Tik op de hoes of video om af te spelen of te pauzeren
 • Liggend: de speler blijft naast lijst, songtekst en nummers staan
 • Nieuw filter: nummers die eruit zijn
-• Songtekst gelijkzetten (tik op de gezongen regel) kan ook als je tv of radio luistert
-• Favorieten is nu een filter, importeren zit bij Instellingen, Statistieken is weg
+• Songtekst gelijkzetten (tik op de regel) kan ook bij tv of radio
+• Favorieten is nu een filter, importeren zit bij Instellingen, Statistieken weg
 • Woonkamermodus is er alleen nog op Android TV
 • Programmahoes ontbreekt niet meer
+• Zoeken vindt ook artiesten
