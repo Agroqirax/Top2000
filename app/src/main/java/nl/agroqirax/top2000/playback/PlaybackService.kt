@@ -37,9 +37,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -177,16 +175,6 @@ class PlaybackService : MediaSessionService() {
             }
         }
         lifecycleScope.launch {
-            // For the debug screen: where the audio really is.
-            container.nowPlaying.playback.collectLatest { status ->
-                if (status != PlaybackStatus.PLAYING) return@collectLatest
-                while (isActive) {
-                    exo.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.let { container.nowPlaying.playerOffsetMs.value = it }
-                    delay(5_000)
-                }
-            }
-        }
-        lifecycleScope.launch {
             container.nowPlaying.state.map { now -> songTimes(now).let { it to metadataFor(now, it) } }
                 .distinctUntilChanged()
                 .collect { (song, metadata) ->
@@ -202,7 +190,6 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         container.nowPlaying.playback.value = PlaybackStatus.STOPPED
-        container.nowPlaying.playerOffsetMs.value = null
         session?.release()
         session = null
         exo.release()
@@ -221,7 +208,6 @@ class PlaybackService : MediaSessionService() {
                 player.playWhenReady && player.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.BUFFERING
                 else -> PlaybackStatus.STOPPED
             }
-            if (!player.isPlaying && !player.playWhenReady) container.nowPlaying.playerOffsetMs.value = null
             if (player.isPlaying) retries = 0
         }
 

@@ -9,7 +9,6 @@ import nl.agroqirax.top2000.ui.components.ListedSongs
 import android.content.ActivityNotFoundException
 import android.widget.Toast
 import androidx.compose.foundation.lazy.rememberLazyListState
-import nl.agroqirax.top2000.ui.components.dpadScroll
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.app.Application
@@ -134,7 +133,7 @@ private fun Choose(state: ImportState, vm: ImportViewModel, bottom: Dp) {
         state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize().dpadScroll(list),
+        modifier = Modifier.fillMaxSize(),
     ) {
         state.error?.let { error ->
             item { Text(stringResource(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
@@ -183,7 +182,7 @@ private fun ColumnPicker(state: ImportState, vm: ImportViewModel, bottom: Dp) {
     val columns = state.columns ?: return
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().dpadScroll(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(R.string.import_columns_title), style = MaterialTheme.typography.titleMedium)

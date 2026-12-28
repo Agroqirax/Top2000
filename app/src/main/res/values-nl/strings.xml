@@ -2,21 +2,17 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="preparing">27 edities uitpakken…</string>
 
-    <string name="nav_live">Live</string>
-    <string name="nav_list">Lijst</string>
-    <string name="nav_favorites">Favorieten</string>
-    <string name="nav_stats">Statistieken</string>
     <string name="nav_settings">Instellingen</string>
 
     <string name="action_back">Terug</string>
     <string name="action_search">Zoeken</string>
     <string name="action_clear">Wissen</string>
     <string name="action_sort">Volgorde wisselen</string>
+    <string name="action_filter">Filteren</string>
     <string name="action_jump_to_now">Nu</string>
     <string name="action_choose_edition">Editie kiezen</string>
     <string name="action_favorite">Toevoegen aan favorieten</string>
     <string name="action_unfavorite">Verwijderen uit favorieten</string>
-    <string name="action_undo">Ongedaan maken</string>
     <string name="action_check_now">Zoeken naar nieuwe lijst</string>
 
     <string name="delta_new">NIEUW</string>
@@ -37,6 +33,8 @@
     <string name="filter_risers">Stijgers</string>
     <string name="filter_fallers">Dalers</string>
     <string name="filter_unchanged">Gelijk gebleven</string>
+    <string name="filter_dropouts">Eruit</string>
+    <string name="list_dropped_out">In %1$d nog wel, in %2$d niet meer</string>
 
     <string name="search_all_hint">Nummer of artiest</string>
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
@@ -50,12 +48,10 @@
     <string name="sort_group_time">Per uur</string>
 
     <string name="live_up_next">Hierna</string>
-    <string name="live_open_list">Hele lijst</string>
     <string name="live_starts_in">De Top 2000 van %1$d begint over</string>
     <string name="live_starts_at">%1$s op NPO Radio 2</string>
     <string name="live_next_broadcast">De volgende Top 2000 begint over</string>
     <string name="live_next_broadcast_caption">Eerste kerstdag om middernacht op NPO Radio 2</string>
-    <string name="live_number_one">Nummer 1 van %1$d</string>
 
     <string name="status_awaiting">Wachten op de lijst van %1$d</string>
     <string name="status_checking">Bezig met zoeken…</string>
@@ -82,37 +78,11 @@
     <string name="stat_streak">Op rij</string>
     <string name="stat_streak_unit">edities</string>
     <string name="listen_ytm">YouTube Music</string>
-    <string name="detail_placeholder_title">Kies een nummer</string>
-    <string name="detail_placeholder_body">De geschiedenis en statistieken verschijnen hier.</string>
 
     <string name="favorites_empty_title">Nog geen favorieten</string>
-    <string name="favorites_empty_body">Tik op het hartje naast een nummer. Tijdens de uitzending zie je je favorieten op het tabblad Live.</string>
-    <string name="favorites_in_list">%1$d in de lijst van %2$d</string>
-    <string name="favorites_removed">“%1$s” verwijderd uit favorieten</string>
+    <string name="favorites_empty_body">Tik op het hartje naast een nummer, of importeer een afspeellijst bij Instellingen.</string>
     <string name="favorites_not_in_list">%1$d niet in de lijst van %2$d</string>
 
-    <string name="stats_compared_to">Vergeleken met %1$d</string>
-    <string name="stats_new">nieuw</string>
-    <string name="stats_reentries">terugkomers</string>
-    <string name="stats_risers">stijgers</string>
-    <string name="stats_fallers">dalers</string>
-    <string name="stats_unchanged">gelijk</string>
-    <string name="stats_dropouts">eruit</string>
-    <string name="stats_biggest_risers">Grootste stijgers</string>
-    <string name="stats_biggest_fallers">Grootste dalers</string>
-    <string name="stats_highest_new">Hoogste nieuwe binnenkomers</string>
-    <string name="stats_highest_reentries">Hoogste terugkomers</string>
-    <string name="stats_dropouts_title">Uit de lijst (positie in %1$d)</string>
-    <string name="stats_top_artists">Meeste nummers</string>
-    <string name="stats_artist_best">hoogste #%1$d</string>
-    <plurals name="stats_ever_present">
-        <item quantity="one">In elke editie (%1$d nummer, %2$d×)</item>
-        <item quantity="other">In elke editie (%1$d nummers, %2$d×)</item>
-    </plurals>
-    <plurals name="stats_songs">
-        <item quantity="one">%1$d nummer</item>
-        <item quantity="other">%1$d nummers</item>
-    </plurals>
 
     <string name="settings_appearance">Weergave</string>
     <string name="settings_theme">Thema</string>
@@ -132,11 +102,15 @@
     <string name="settings_language_body">Nederlands of Engels</string>
     <string name="settings_data">Gegevens</string>
     <string name="settings_check_body">De app kijkt één keer per dag, vaker tijdens de uitzending</string>
+    <string name="settings_import_body">Uit een afspeellijst, geëxporteerd naar een bestand</string>
     <plurals name="settings_editions">
         <item quantity="one">%1$d editie op dit apparaat</item>
         <item quantity="other">%1$d edities op dit apparaat</item>
     </plurals>
     <string name="settings_debug">Debug</string>
+    <string name="settings_player_in_list">Speler in de lijst</string>
+    <string name="settings_player_in_list_on">Bij het nummer dat nu speelt</string>
+    <string name="settings_player_in_list_off">Uit: boven de lijst</string>
     <string name="settings_time_travel">Tijdreizen</string>
     <string name="settings_time_travel_off">Uit: de app gebruikt de echte tijd</string>
     <string name="settings_time_travel_on">De app denkt dat het %1$s is</string>
@@ -248,8 +222,6 @@
 
     <!-- Importeren -->
     <string name="import_title">Favorieten importeren</string>
-    <string name="action_import">Importeren</string>
-    <string name="favorites_import">Playlist importeren</string>
     <string name="import_matching">Nummers opzoeken…</string>
     <string name="action_done">Klaar</string>
     <string name="import_file_title">Uit een bestand</string>
@@ -275,7 +247,6 @@
     <string name="visual_radio_unavailable">Visual radio is nu niet beschikbaar.</string>
     <string name="no_app_to_open">Geen app op dit apparaat kan dit openen.</string>
     <string name="lyrics_title">Songtekst</string>
-    <string name="lyrics_fullscreen">Songtekst op volledig scherm</string>
     <string name="lyrics_close">Songtekst sluiten</string>
     <string name="lyrics_none">Geen songtekst gevonden voor dit nummer.</string>
     <string name="lyrics_failed">Songtekst laden lukte niet. Controleer je verbinding.</string>
@@ -288,14 +259,7 @@
     <string name="lyrics_follow">Meelezen</string>
     <string name="lyrics_from">Songtekst van</string>
     <string name="song_released">Uitgebracht in %1$d</string>
-    <string name="stats_decades">Decennia</string>
-    <string name="stats_average_year">Gemiddeld jaar van uitgave %1$d</string>
-    <string name="stats_years_known">jaar bekend voor %1$d van %2$d nummers</string>
-    <string name="stats_oldest">Oudste nummer</string>
-    <string name="stats_newest">Nieuwste nummer</string>
     <!-- "jaren '70": only the 2-digit decade (argument 2); English uses argument 1 -->
-    <string name="decade_20th" tools:ignore="StringFormatCount">jaren \'%2$02d</string>
-    <string name="decade_21st">jaren %1$d</string>
 
     <!-- Gedeelde stemlijsten (npo.nl) -->
     <string name="votes_title">Stemlijst</string>
@@ -330,8 +294,6 @@
     <string name="share_not_top2000">Dat nummer heeft nooit in de Top 2000 gestaan.</string>
     <string name="share_text_name">Gedeelde tekst</string>
     <!-- Speler (volledig scherm) en woonkamermodus -->
-    <string name="living_room_open">Woonkamermodus</string>
-    <string name="living_room_exit">Woonkamermodus verlaten</string>
     <string name="living_room_next">Hierna</string>
     <!-- Verborgen debugopties en tijdreizen -->
     <plurals name="settings_debug_steps">
@@ -341,12 +303,12 @@
     <string name="settings_debug_shown">De debugopties staan nu in Instellingen</string>
     <string name="settings_debug_already">De debugopties staan al aan</string>
     <string name="settings_debug_hide">Debugopties verbergen</string>
-    <string name="settings_debug_hide_body">Zet ook tijdreizen uit</string>
+    <string name="settings_debug_hide_body">Zet hier ook alles terug naar normaal</string>
     <string name="time_travel_body">De app doet alsof het dit moment is (Nederlandse tijd) en de klok loopt vanaf daar gewoon door.</string>
     <string name="time_travel_set">Reizen</string>
-    <string name="time_travel_preset_before">Voor 2025</string>
-    <string name="time_travel_preset_live">Tijdens 2025</string>
-    <string name="time_travel_preset_new_year">Jaarwisseling 2026</string>
+    <string name="time_travel_preset_before">Voor %1$d</string>
+    <string name="time_travel_preset_live">Tijdens %1$d</string>
+    <string name="time_travel_preset_new_year">Jaarwisseling %1$d</string>
     <string name="new_year_countdown">Aftellen naar %1$d</string>
     <string name="new_year_happy">Gelukkig nieuwjaar!</string>
     <string name="action_cancel">Annuleren</string>

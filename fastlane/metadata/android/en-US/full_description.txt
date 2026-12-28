@@ -1,15 +1,15 @@
 An unofficial, open-source companion for the <b>NPO Radio 2 Top 2000</b>: the yearly countdown of 2000 songs, broadcast from Christmas Day to New Year's Eve.
 
 <b>Live</b>
-• The song on air now, with its position, what's next and what just played
+• The song on air now, with its position, at its place in the list
 • Listen to the live stream, also in the background, or watch the visual radio
-• Lyrics that follow along with the song
+• Lyrics that follow along with the song, also while you listen on a TV or radio
 • Media controls with a heart to add the song on air to your favourites
-• Living-room mode: the song on air in large type, for a tablet or TV across the room
+• On Android TV: living-room mode, the song on air in large type
 
 <b>The list</b>
 • Every edition since 1999, with day and hour headers and the planned time for each song
-• Filter on favourites, new songs, re-entries, risers and fallers
+• Filter on favourites, new songs, re-entries, risers, fallers and songs that dropped out
 
 <b>Favourites</b>
 • A notification shortly before a favourite is played
@@ -18,10 +18,6 @@ An unofficial, open-source companion for the <b>NPO Radio 2 Top 2000</b>: the ye
 <b>Songs and artists</b>
 • Position over the years, best, worst and average, and the story behind the song
 • A 30-second preview and links to YouTube Music, Spotify and other apps
-
-<b>Statistics</b>
-• Risers and fallers, new songs, re-entries and drop-outs per edition
-• Artists with the most songs, songs in every edition and songs per decade
 
 <b>And more</b>
 • Quick Settings tile, and widgets for now playing and a countdown to a song

@@ -17,16 +17,25 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
+import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.core.schedule.SchedulePredictor
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
+import java.time.Instant
+import java.time.LocalDate
 
-enum class ListFilter { ALL, FAVORITES, NEW, REENTRIES, RISERS, FALLERS, UNCHANGED }
+/** [DROPOUTS] are songs of the year before that aren't in the edition; the rest narrow its own list. */
+enum class ListFilter { ALL, FAVORITES, NEW, REENTRIES, RISERS, FALLERS, UNCHANGED, DROPOUTS }
+
+/** The start ([target], epoch seconds) of the broadcast of [year], or of the next one while its list isn't known (null). */
+data class Countdown(val year: Int?, val target: Long)
 
 data class TimelineState(
     val years: List<Int> = emptyList(),
     val year: Int? = null,
+    /** The edition before [year], null for the first: what [ListFilter.DROPOUTS] were in. */
+    val previousYear: Int? = null,
     val rows: List<TimelineRow> = emptyList(),
     val filter: ListFilter = ListFilter.ALL,
     /** The order (descending: as broadcast, 2000 → 1) and groups, shared by all lists. */
@@ -37,25 +46,27 @@ data class TimelineState(
     val livePosition: Int? = null,
     val now: Long = 0L,
     val loading: Boolean = true,
+    /** Outside the broadcast, with the newest edition shown whole. */
+    val countdown: Countdown? = null,
 )
 
 private class LoadedEdition(val year: Int?, val rows: List<TimelineRow>, val schedule: Schedule)
 
+/** How the list is shown; [previousRows] are only loaded for [ListFilter.DROPOUTS]. */
+private class Options(val filter: ListFilter, val sort: ListSort, val previousYear: Int?, val previousRows: List<TimelineRow>)
+
 @OptIn(ExperimentalCoroutinesApi::class)
-class TimelineViewModel(
-    container: AppContainer,
-    initialYear: Int? = null,
-    initialFilter: ListFilter = ListFilter.ALL,
-) : ViewModel() {
+class TimelineViewModel(container: AppContainer) : ViewModel() {
     private val db = container.db
     private val clock = container.clock
     private val favorites = FavoritesRepository(db, clock)
 
-    private val year = MutableStateFlow(initialYear)
-    private val filter = MutableStateFlow(initialFilter)
+    /** The edition chosen; null: the newest. */
+    private val year = MutableStateFlow<Int?>(null)
+    private val filter = MutableStateFlow(ListFilter.ALL)
 
     private val editions = db.editions().observeAll()
-    private val selectedYear = combine(year, editions) { y, eds -> y ?: eds.firstOrNull()?.year }.distinctUntilChanged()
+    private val selectedYear = combine(year, editions) { y, eds -> y?.takeIf { chosen -> eds.any { it.year == chosen } } ?: eds.firstOrNull()?.year }.distinctUntilChanged()
 
     private val loaded = selectedYear.flatMapLatest { y ->
         if (y == null) {
@@ -70,21 +81,46 @@ class TimelineViewModel(
     }
 
     private val settings = container.settings
-    private val options = combine(filter, settings.listSort) { f, o -> f to o }
+    private val previousYear = combine(selectedYear, editions) { y, eds -> eds.map { it.year }.filter { y != null && it < y }.maxOrNull() }.distinctUntilChanged()
+    private val previousRows = combine(filter, previousYear) { f, y -> y.takeIf { f == ListFilter.DROPOUTS } }
+        .distinctUntilChanged()
+        .flatMapLatest { y -> if (y == null) flowOf(emptyList<TimelineRow>()) else db.charts().timeline(y) }
+    private val options = combine(filter, settings.listSort, previousYear, previousRows) { f, o, y, rows ->
+        // Nothing can have dropped out of the first edition.
+        Options(if (f == ListFilter.DROPOUTS && y == null) ListFilter.ALL else f, o, y, rows)
+    }
+
+    /** Null during the broadcast. Until a schedule is known, it's for Christmas Day at midnight. */
+    private val countdown = combine(container.nowPlaying.liveEdition, clock.ticks(5_000)) { le, now ->
+        val phase = le?.schedule?.phaseAt(now) ?: Schedule.Phase.UNSCHEDULED
+        when (phase) {
+            Schedule.Phase.LIVE -> null
+            Schedule.Phase.BEFORE -> le?.edition?.let { e -> e.plannedStart?.let { Countdown(e.year, it) } }
+            else -> {
+                val date = Instant.ofEpochSecond(now).atZone(AMSTERDAM).toLocalDate()
+                val next = if (date.isBefore(LocalDate.of(date.year, 12, 25))) date.year else date.year + 1
+                Countdown(null, LocalDate.of(next, 12, 25).atStartOfDay(AMSTERDAM).toEpochSecond())
+            }
+        }
+    }.distinctUntilChanged()
 
     private val livePosition = container.nowPlaying.state
         .map { np -> np.edition?.year?.let { year -> np.position?.let { year to it } } }
         .distinctUntilChanged()
 
-    val state: StateFlow<TimelineState> = combine(editions, loaded, options, clock.ticks(30_000), livePosition) { eds, ed, (f, o), now, livePos ->
+    private val list = combine(editions, loaded, options, clock.ticks(30_000), livePosition) { eds, ed, options, now, livePos ->
+        val f = options.filter
+        val o = options.sort
         val phase = ed.schedule.phaseAt(now)
         val live = if (phase == Schedule.Phase.LIVE) {
             livePos?.takeIf { it.first == ed.year }?.second ?: SchedulePredictor(ed.schedule).positionAt(now)
         } else {
             null
         }
-        val rows = ed.rows.filter { r ->
+        val current = if (f == ListFilter.DROPOUTS) ed.rows.mapTo(HashSet()) { it.trackId } else emptySet()
+        val rows = (if (f == ListFilter.DROPOUTS) options.previousRows else ed.rows).filter { r ->
             when (f) {
+                ListFilter.DROPOUTS -> r.trackId !in current
                 ListFilter.ALL -> true
                 ListFilter.FAVORITES -> r.isFavorite
                 ListFilter.NEW -> r.previousPosition == null && !r.isReentry
@@ -103,6 +139,7 @@ class TimelineViewModel(
         TimelineState(
             years = eds.map { it.year },
             year = ed.year,
+            previousYear = options.previousYear,
             rows = rows,
             filter = f,
             sort = o,
@@ -113,6 +150,10 @@ class TimelineViewModel(
             loading = ed.year == null && eds.isEmpty(),
         )
     }
+
+    val state: StateFlow<TimelineState> = combine(list, countdown) { s, c ->
+        s.copy(countdown = c.takeIf { s.filter == ListFilter.ALL && s.year == s.years.firstOrNull() })
+    }
         // Off the main thread: a change (a like) redoes the whole list, which a TV box took a
         // couple of seconds over.
         .flowOn(Dispatchers.Default)
@@ -120,6 +161,12 @@ class TimelineViewModel(
 
     fun selectYear(value: Int) {
         year.value = value
+    }
+
+    /** The newest edition's whole list: where the song on air is. */
+    fun showNewest() {
+        year.value = null
+        filter.value = ListFilter.ALL
     }
 
     fun setFilter(value: ListFilter) {

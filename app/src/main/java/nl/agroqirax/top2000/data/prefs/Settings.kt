@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import nl.agroqirax.top2000.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -59,7 +60,7 @@ data class AppSettings(
     val notifyFavorites: Boolean = true,
     /** Minutes before the planned start. */
     val leadMinutes: Int = 10,
-    /** Debug only: seconds added to the real clock to replay a past broadcast. */
+    /** Debug option: seconds added to the real clock to replay a past broadcast. */
     val timeTravelOffset: Long,
 )
 
@@ -83,9 +84,11 @@ class SettingsRepository(private val context: Context) {
         // Learned against NPO's start times; the older keys (lyrics_offset_ms, against the
         // Icecast titles, and lyrics_video_offset_ms) measured something else.
         val lyricsOffset = longPreferencesKey("lyrics_npo_offset_ms")
+        val lyricsOffsetElsewhere = longPreferencesKey("lyrics_elsewhere_offset_ms")
         val debugUnlocked = booleanPreferencesKey("debug_unlocked")
         val listDescending = booleanPreferencesKey("list_descending")
         val listByTime = booleanPreferencesKey("list_by_time")
+        val playerInList = booleanPreferencesKey("player_in_list")
     }
 
     /** The cover on air (NPO red until there is one). */
@@ -123,8 +126,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAskedNotificationPermission() = edit { it[Keys.askedNotificationPermission] = true }
     suspend fun setTimeTravelOffset(value: Long) = edit { it[Keys.timeTravelOffset] = value }
 
-    /** Whether the debug options show in Settings (revealed by tapping About a few times). */
-    val debugUnlocked: Flow<Boolean> = context.dataStore.data.map { it[Keys.debugUnlocked] ?: false }.distinctUntilChanged()
+    /** Whether the debug options show in Settings: from the start in debug builds, otherwise by tapping About a few times. */
+    val debugUnlocked: Flow<Boolean> = context.dataStore.data.map { it[Keys.debugUnlocked] ?: BuildConfig.DEBUG }.distinctUntilChanged()
     suspend fun setDebugUnlocked(value: Boolean) = edit { it[Keys.debugUnlocked] = value }
 
     /**
@@ -134,6 +137,13 @@ class SettingsRepository(private val context: Context) {
     val lyricsOffset: Flow<Long> = context.dataStore.data.map { it[Keys.lyricsOffset] ?: 0L }.distinctUntilChanged()
     suspend fun setLyricsOffset(value: Long) = edit { it[Keys.lyricsOffset] = value }
 
+    /**
+     * The same for a listener who hears the broadcast elsewhere (a TV, a radio), which runs more or
+     * less behind than the app's own streams. Null until it's set.
+     */
+    val lyricsOffsetElsewhere: Flow<Long?> = context.dataStore.data.map { it[Keys.lyricsOffsetElsewhere] }.distinctUntilChanged()
+    suspend fun setLyricsOffsetElsewhere(value: Long) = edit { it[Keys.lyricsOffsetElsewhere] = value }
+
     /** The lists' order and groups, as last set. Kept out of [settings], like [lyricsOffset]. */
     val listSort: Flow<ListSort> = context.dataStore.data
         .map { ListSort(it[Keys.listDescending] ?: false, it[Keys.listByTime] ?: false) }
@@ -142,6 +152,10 @@ class SettingsRepository(private val context: Context) {
         it[Keys.listDescending] = value.descending
         it[Keys.listByTime] = value.byTime
     }
+
+    /** Debug: the player is an item of the list, at the song on air; otherwise it's pinned above the list. */
+    val playerInList: Flow<Boolean> = context.dataStore.data.map { it[Keys.playerInList] ?: true }.distinctUntilChanged()
+    suspend fun setPlayerInList(value: Boolean) = edit { it[Keys.playerInList] = value }
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }

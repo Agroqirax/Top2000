@@ -9,15 +9,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import nl.agroqirax.top2000.ui.components.HoldAt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +30,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalLocale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import nl.agroqirax.top2000.ui.components.isTv
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -88,12 +84,11 @@ import nl.agroqirax.top2000.ui.theme.Top2000Theme
 import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
 
 /**
- * Living-room mode: the song on air big enough to read from the couch, on a tablet or a TV.
- * Always dark, coloured after the cover; keeps the screen on and hides the system bars.
+ * Living-room mode: the song on air big enough to read from the couch. It's all of the app there is
+ * on a TV. Always dark, coloured after the cover; keeps the screen on and hides the system bars.
  *
- * Works with a remote: the controls (on a TV also the lyrics' timing buttons) are the only things
- * that take focus, play has it to start, and the media keys play and pause. [onExit] is Back and the exit control: on a TV that goes to
- * the rest of the app.
+ * Works with a remote: the controls and the lyrics' timing buttons are the only things that take
+ * focus, play has it to start, and the media keys play and pause. Back leaves the app.
  */
 @Composable
 fun LivingRoom(
@@ -103,21 +98,19 @@ fun LivingRoom(
     video: VisualRadioPlayer,
     actions: PlayerActions,
     lyrics: LyricsViewModel,
-    onExit: () -> Unit,
 ) {
     val np = state.nowPlaying
     val settings = LocalAppSettings.current
     val seed = rememberCoverSeed(np.coverUrl)
-    BackHandler(onBack = onExit)
     ImmersiveAndAwake()
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
     var lyricsOn by rememberSaveable { mutableStateOf(true) }
     val togglePlay = { if (video.on) video.toggle() else actions.toggle() }
 
-    // On a TV the lyrics' timing is set with buttons (elsewhere by tapping the line being sung).
+    // The lyrics' timing is set with buttons (elsewhere by tapping the line being sung).
     val lyricsState by lyrics.state.collectAsStateWithLifecycle()
-    val canTime = isTv() && lyricsOn && lyricsState.lyrics?.synced == true && lyricsState.anchorMillis != null
+    val canTime = lyricsOn && lyricsState.lyrics?.synced == true && lyricsState.anchorMillis != null
     var timingOpen by rememberSaveable { mutableStateOf(false) }
     val closeTiming = {
         timingOpen = false
@@ -143,9 +136,8 @@ fun LivingRoom(
                 },
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                val portrait = maxHeight > maxWidth
-                // Designed at 1280 × 720 (landscape) or 720 × 1280 (portrait), scaled to the screen.
-                val scale = if (portrait) minOf(maxWidth / 720.dp, maxHeight / 1280.dp) else minOf(maxWidth / 1280.dp, maxHeight / 720.dp)
+                // Designed at 1280 × 720, scaled to the screen.
+                val scale = minOf(maxWidth / 1280.dp, maxHeight / 720.dp)
                 val ui = LivingRoomUi(
                     state = state,
                     video = video,
@@ -158,12 +150,11 @@ fun LivingRoom(
                     } else {
                         null
                     },
-                    onExit = onExit,
                     playFocus = playFocus,
                     s = scale.coerceIn(0.5f, 1.6f),
                     now = now,
                 )
-                if (portrait) ui.Portrait() else ui.Landscape()
+                ui.Content()
             }
         }
     }
@@ -206,7 +197,6 @@ private class LivingRoomUi(
     val onLyrics: () -> Unit,
     /** Null when the lyrics' timing can't be set here (see [LyricsTiming]). */
     val timing: LyricsTiming?,
-    val onExit: (() -> Unit)?,
     val playFocus: FocusRequester,
     /** Scale from the design size. */
     val s: Float,
@@ -218,12 +208,12 @@ private class LivingRoomUi(
 
     /**
      * Line height for text of design size [size] sp. The theme's line heights are fixed, so a
-     * scaled-down font (a phone in landscape: about 0.57) would sit in lines far too tall for it.
+     * scaled-down font would sit in lines far too tall for it.
      */
     private fun lineHeight(size: Int): TextUnit = (size * LINE_HEIGHT * s).sp
 
     @Composable
-    fun Landscape() {
+    fun Content() {
         Box(Modifier.fillMaxSize().padding(horizontal = d(64), vertical = d(36))) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(d(22))) {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(end = d(96)), horizontalArrangement = Arrangement.spacedBy(d(48)), verticalAlignment = Alignment.CenterVertically) {
@@ -241,26 +231,6 @@ private class LivingRoomUi(
                 if (lyricsOn) NextStrip()
             }
             Clock(Modifier.align(Alignment.TopEnd))
-        }
-    }
-
-    @Composable
-    fun Portrait() {
-        Column(Modifier.fillMaxSize().padding(horizontal = d(40), vertical = d(40)), verticalArrangement = Arrangement.spacedBy(d(24))) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Clock()
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(d(520)), contentAlignment = Alignment.Center) {
-                Artwork(maxWidth, maxHeight)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(20))) {
-                Position()
-                Info(Modifier.weight(1f))
-            }
-            Progress()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Controls() }
-            Side(Modifier.weight(1f).fillMaxWidth())
         }
     }
 
@@ -291,8 +261,7 @@ private class LivingRoomUi(
 
     /**
      * The broadcast around now, filling the height: the last songs played (dimmed), the song on
-     * air (highlighted) and as many coming up as fit. Touch can scroll it to see more either way,
-     * and it comes back by itself.
+     * air (highlighted) and as many coming up as fit.
      */
     @Composable
     private fun Playlist(modifier: Modifier) {
@@ -311,11 +280,11 @@ private class LivingRoomUi(
             // Its kind too: about to start, the song on air can also be the first coming up.
             fun key(item: Pair<TimelineRow, PlaylistRowKind>) = "${item.second}${item.first.position}"
             val list = rememberLazyListState(initialFirstVisibleItemIndex = anchor)
-            HoldAt(list, anchor, rows.map(::key))
+            LaunchedEffect(anchor, rows.map(::key)) { list.animateScrollToItem(anchor) }
             // Exactly the rows that fit, so none is cut off at rest; centred when there are fewer.
             LazyColumn(
                 state = list,
-                userScrollEnabled = !isTv(),
+                userScrollEnabled = false,
                 verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
                 modifier = Modifier.fillMaxWidth().height(rowHeight * fits + gap * (fits - 1)),
             ) {
@@ -407,9 +376,8 @@ private class LivingRoomUi(
                 switchVisualRadio(video, actions)
             }
             PlayButton(state.playback, video, actions, (80 * s).toInt().coerceAtLeast(56), focusRequester = playFocus)
-            Toggle(R.drawable.ic_music_note, stringResource(R.string.lyrics_title), lyricsOn, onLyrics)
+            Toggle(R.drawable.ic_lyrics, stringResource(R.string.lyrics_title), lyricsOn, onLyrics)
             timing?.let { Toggle(R.drawable.ic_timer, stringResource(R.string.lyrics_timing), it.open, it.onToggle) }
-            onExit?.let { exit -> Toggle(R.drawable.ic_fullscreen_exit, stringResource(R.string.living_room_exit), false, exit) }
         }
     }
 
@@ -469,21 +437,18 @@ private class LivingRoomUi(
         LinearWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().height(d(16).coerceAtLeast(10.dp)))
     }
 
-    /** The next three songs, under the lyrics; touch can scroll on to later ones (it comes back by itself). */
+    /** The next three songs, under the lyrics. */
     @Composable
     private fun NextStrip() {
-        val next = np.upNext
+        val next = np.upNext.take(3)
         if (next.isEmpty()) return
         val gap = d(16)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             Text(stringResource(R.string.living_room_next).uppercase(), fontSize = (16 * s).sp, lineHeight = lineHeight(16), fontWeight = FontWeight.ExtraBold, letterSpacing = (1 * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.weight(1f)) {
-                val shown = next.size.coerceAtMost(3)
-                val width = (maxWidth - gap * (shown - 1)) / shown
-                val list = rememberLazyListState()
-                HoldAt(list, 0, next.map { it.position })
-                LazyRow(state = list, userScrollEnabled = !isTv(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    items(next, key = { it.position }) { row -> NextCard(row, Modifier.width(width)) }
+                val width = (maxWidth - gap * (next.size - 1)) / next.size
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    next.forEach { row -> NextCard(row, Modifier.width(width)) }
                 }
             }
         }

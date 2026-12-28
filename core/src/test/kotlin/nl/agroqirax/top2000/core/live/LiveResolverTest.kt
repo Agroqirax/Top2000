@@ -113,4 +113,22 @@ class LiveResolverTest {
         assertTrue(now.imageUrl!!.endsWith("width=1200"))
         assertEquals(at("2025-12-27 14:00:00"), programmes[1].start)
     }
+
+    @Test
+    fun `a programme stays known until the listener has heard it end`() {
+        fun programme(name: String, from: String, until: String) = Programme(name, emptyList(), null, at(from), at(until))
+        val night = programme("Night", "2026-12-28 00:00:00", "2026-12-28 02:00:00")
+        val early = programme("Early", "2026-12-28 02:00:00", "2026-12-28 04:00:00")
+        val morning = programme("Morning", "2026-12-28 04:00:00", "2026-12-28 06:00:00")
+        val known = listOf(night, early)
+
+        // NPO is past the change, the listener isn't yet.
+        assertEquals(listOf(night, early, morning), Programme.merge(known, listOf(early, morning), at("2026-12-28 01:59:35")))
+        assertEquals(listOf(early, morning), Programme.merge(known, listOf(early, morning), at("2026-12-28 02:00:05")))
+        // The one on now is missing from the answer.
+        assertEquals(listOf(early, morning), Programme.merge(known, listOf(morning), at("2026-12-28 02:00:30")))
+        // Changed times: the latest answer counts.
+        val longer = programme("Night", "2026-12-28 00:00:00", "2026-12-28 03:00:00")
+        assertEquals(listOf(longer), Programme.merge(known, listOf(longer), at("2026-12-28 01:00:00")))
+    }
 }

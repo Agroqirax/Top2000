@@ -9,17 +9,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.data.db.AlertRow
 import nl.agroqirax.top2000.data.db.EditionEntity
 import nl.agroqirax.top2000.data.live.FetchInfo
 import nl.agroqirax.top2000.data.live.NowPlaying
-import nl.agroqirax.top2000.data.live.PlaybackStatus
-import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.live.Play
-import nl.agroqirax.top2000.data.prefs.AppSettings
+import nl.agroqirax.top2000.core.live.Programme
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -29,26 +26,21 @@ data class DebugSection(val title: String, val rows: List<Pair<String, String>>)
 /** Things read from the database and settings, refreshed every few seconds. */
 private class Stored(
     val edition: EditionEntity?,
-    val settings: AppSettings,
     val lastSync: Long,
-    val notifiedUntil: Long,
-    val lyricsOffsetMs: Long,
+    val leadMinutes: Int,
     val nextAlert: AlertRow?,
-    val canPost: Boolean,
-    val canScheduleExact: Boolean,
 )
 
 private class Live(
     val np: NowPlaying,
     val plays: List<Play>,
-    val videoPlaying: Boolean,
-    val playback: PlaybackStatus,
+    val programmes: List<Programme>,
     val fetch: FetchInfo?,
 )
 
 /**
- * Broadcast-week diagnostics: what the app thinks is on air and why. Labels are English only;
- * this screen exists in debug builds alone. All times are Amsterdam time.
+ * What the app thinks is on air and why, to copy into a bug report. Labels are English only, like
+ * the report. All times are Amsterdam time.
  */
 class DebugViewModel(private val container: AppContainer) : ViewModel() {
     private val np = container.nowPlaying
@@ -60,30 +52,12 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private val live = combine(np.state, np.plays, np.videoPlaying, np.playback, np.lastFetch) { state, plays, video, playback, fetch ->
-        Live(state, plays, video, playback, fetch)
+    private val live = combine(np.state, np.plays, np.programmes, np.lastFetch) { state, plays, programmes, fetch ->
+        Live(state, plays, programmes, fetch)
     }
 
-    val sections: StateFlow<List<DebugSection>> = combine(live, stored, container.clock.ticks(1_000)) { l, s, now -> build(l, s, now) }
+    val sections: StateFlow<List<DebugSection>> = combine(live, stored, container.clock.ticks(1_000)) { l, s, _ -> build(l, s) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    fun checkNow() = np.checkNow()
-
-    fun postNextAlert() = viewModelScope.launch { container.alarms.notifyNextNow() }
-
-    fun updateWidgets() = viewModelScope.launch { container.widgets.updateAll() }
-
-    /** Set while a New Year try-out runs. */
-    val newYearTest = np.newYearTest
-
-    /** Midnight in 70 s, as heard: a minute of countdown, the last ten seconds, then the celebration. */
-    fun testNewYear() {
-        np.newYearTest.value = container.clock.heardMillis() + 70_000
-    }
-
-    fun stopNewYearTest() {
-        np.newYearTest.value = null
-    }
 
     /** The same as on screen, as plain text to paste into a bug report. */
     fun asText(): String = sections.value.joinToString("\n\n") { section ->
@@ -93,98 +67,49 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
     private suspend fun load(): Stored {
         val prefs = container.settings
         val edition = container.db.editions().latest()
-        val now = container.clock.now()
         return Stored(
             edition = edition,
-            settings = prefs.settings.first(),
             lastSync = prefs.lastSync(),
-            notifiedUntil = prefs.notifiedUntil(),
-            lyricsOffsetMs = prefs.lyricsOffset.first(),
-            nextAlert = edition?.let { container.db.favorites().upcomingAlerts(it.year, now).firstOrNull() },
-            canPost = container.notifications.canPost(),
-            canScheduleExact = container.alarms.canScheduleExact(),
+            leadMinutes = prefs.settings.first().leadMinutes,
+            nextAlert = edition?.let { container.db.favorites().upcomingAlerts(it.year, container.clock.now()).firstOrNull() },
         )
     }
 
-    private fun build(l: Live, s: Stored, now: Long): List<DebugSection> {
-        val realNow = System.currentTimeMillis() / 1000
-        val schedule = np.liveEdition.value?.schedule
-        val resolver = np.liveEdition.value?.resolver
+    private fun build(l: Live, s: Stored): List<DebugSection> {
         val onAir = l.np.onAir
-        val anchor = onAir?.anchor
-        val anchorPlanned = anchor?.let { schedule?.planned(it.position) }
         return listOf(
             DebugSection(
-                "Clock",
+                "On air",
                 listOf(
-                    "Real time" to time(realNow),
-                    "App time" to time(now),
-                    "Heard (app time − ${LiveDelay.LISTENER_MS / 1000} s)" to time(container.clock.heard()),
-                    "Time travel" to if (s.settings.timeTravelOffset == 0L) "off" else seconds(s.settings.timeTravelOffset),
-                ),
-            ),
-            DebugSection(
-                "Edition",
-                listOf(
-                    "Latest" to (s.edition?.let { "${it.year} (${it.slug})" } ?: "—"),
-                    "Phase" to l.np.phase.name,
-                    "Planned" to "${time(s.edition?.plannedStart)} → ${time(s.edition?.plannedLastStart)}",
-                    "Source" to (s.edition?.let { if (it.fromSeed) "seed" else "network" } ?: "—"),
-                    "Active (NPO)" to (s.edition?.isActive?.toString() ?: "—"),
-                    "Last fetched" to time(s.edition?.lastFetched),
-                    "ETag" to (s.edition?.etag ?: "—"),
-                    "Last sync check" to time(s.lastSync.takeIf { it > 0 }),
-                ),
-            ),
-            DebugSection(
-                "On air (resolved)",
-                listOf(
-                    "Source" to (onAir?.source?.name ?: "—"),
-                    "Position" to (onAir?.position?.let { "#$it" } ?: "—"),
-                    "Next (between songs)" to (onAir?.upcoming?.let { "#$it" } ?: "—"),
+                    "Time heard" to time(container.clock.heard()),
                     "Shown" to (l.np.title?.let { "${l.np.artist} – $it" + if (l.np.isProgramme) " (programme)" else "" } ?: "—"),
-                    "Programme" to (l.np.programme?.let { "${it.name} ${time(it.start)}–${time(it.end)}" } ?: "—"),
-                    "Confirmed by NPO" to (onAir?.confirmed?.toString() ?: "—"),
-                    "Pending (about to start)" to (onAir?.pending?.toString() ?: "—"),
-                    "Expected" to "${time(onAir?.start)} → ${time(onAir?.end)}",
-                    "Planned" to time(onAir?.position?.let { schedule?.planned(it) }),
-                    "Anchor" to (anchor?.let { "#${it.position} started ${time(it.actualStart)}" } ?: "—"),
-                    "Drift" to (if (anchor != null && anchorPlanned != null) seconds(anchor.actualStart - anchorPlanned) else "—"),
-                    "Up next" to l.np.upNext.joinToString { "#${it.position}" }.ifEmpty { "—" },
+                    "Cover" to (l.np.coverUrl ?: "—"),
+                    "Position" to (onAir?.position?.let { "#$it" } ?: "—"),
+                    "Next" to (l.np.upNext.firstOrNull()?.let { "#${it.position}" } ?: "—"),
+                    "Times" to "${time(onAir?.start)} → ${time(onAir?.end)}",
+                    "Known from" to (onAir?.source?.name ?: "—"),
                 ),
             ),
             DebugSection(
-                "NPO miniplayer (raw)",
+                "NPO's answer",
                 buildList {
-                    add("Last request" to (l.fetch?.let { time(it.atMillis / 1000) + (it.error?.let { e -> " FAILED: $e" } ?: " ok") } ?: "none yet"))
-                    if (l.plays.isEmpty()) add("Plays" to "—")
-                    l.plays.forEachIndexed { i, p ->
-                        val chart = p.chartPosition?.let { " · chart #$it (${p.chartSlug})" }.orEmpty()
-                        val ours = resolver?.positionOf(p)?.let { " · ours #$it" }.orEmpty()
-                        add("Play ${i + 1}" to "${time(p.start)} → ${time(p.end)}  ${p.artist} – ${p.title}$chart$ours")
+                    add("Last asked" to (l.fetch?.let { time(it.atMillis / 1000) + (it.error?.let { e -> " FAILED: $e" } ?: " ok") } ?: "not yet"))
+                    l.programmes.forEach { p ->
+                        add("Programme" to "${time(p.start)} → ${time(p.end)}  ${p.name}, ${p.presenters.joinToString().ifEmpty { "no presenter" }}, ${if (p.imageUrl != null) "with" else "no"} picture")
+                    }
+                    l.plays.forEach { p ->
+                        add("Song" to "${time(p.start)} → ${time(p.end)}  ${p.artist} – ${p.title}" + p.chartPosition?.let { " (#$it)" }.orEmpty())
                     }
                 },
             ),
             DebugSection(
-                "Stream",
+                "List and alerts",
                 listOf(
-                    "Audio" to l.playback.name,
-                    "Visual radio" to if (l.videoPlaying) "PLAYING" else "—",
-                    "Player behind timestamps" to (np.playerOffsetMs.value?.let { "$it ms (target ${LiveDelay.PLAYER_MS})" } ?: "—"),
-                    "Listener behind NPO" to "${LiveDelay.LISTENER_MS} ms (timestamps ${LiveDelay.STAMPS_BEHIND_NPO_MS} ms behind NPO)",
-                    "Lyrics offset" to "${s.lyricsOffsetMs} ms",
-                ),
-            ),
-            DebugSection(
-                "Favourite alerts",
-                listOf(
-                    "Enabled" to s.settings.notifyFavorites.toString(),
-                    "Lead time" to "${s.settings.leadMinutes} min",
-                    "Notifications allowed" to s.canPost.toString(),
-                    "Exact alarms allowed" to s.canScheduleExact.toString(),
-                    "Alerted up to" to time(s.notifiedUntil.takeIf { it > 0 }),
+                    "Newest list" to (s.edition?.year?.toString() ?: "—"),
+                    "Phase" to l.np.phase.name,
+                    "Last checked" to time(s.lastSync.takeIf { it > 0 }),
                     "Next favourite" to (s.nextAlert?.let { "#${it.position} ${it.title} at ${time(it.plannedTime)}" } ?: "—"),
-                    "Its alert at" to time(s.nextAlert?.let { it.plannedTime - s.settings.leadMinutes * 60L }),
+                    "Its alert" to time(s.nextAlert?.let { it.plannedTime - s.leadMinutes * 60L }),
                 ),
             ),
         )
@@ -192,17 +117,6 @@ class DebugViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun time(epochSeconds: Long?): String =
         epochSeconds?.let { Instant.ofEpochSecond(it).atZone(AMSTERDAM).format(FORMAT) } ?: "—"
-
-    private fun seconds(value: Long): String {
-        val sign = if (value < 0) "−" else "+"
-        val a = kotlin.math.abs(value)
-        return when {
-            a >= 86_400 -> "$sign${a / 86_400} d ${a % 86_400 / 3_600} h"
-            a >= 3_600 -> "$sign${a / 3_600} h ${a % 3_600 / 60} min"
-            a >= 60 -> "$sign${a / 60} min ${a % 60} s"
-            else -> "$sign$a s"
-        }
-    }
 
     private companion object {
         val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm:ss", Locale.ROOT)

@@ -1,5 +1,8 @@
-• Live is now the player: the song on air with its lyrics and what's next on one page
-• Tap the lyrics card for full-screen lyrics
-• The mini player on other pages takes you to Live
-• The player's drawer and tabs are gone, and so is the list of songs played outside the Top 2000
-• Check for a new list from Settings
+• One page: the player is in the list, at the song on air
+• Tap the cover or video to play or pause
+• Landscape: the player stays beside the list, lyrics and songs
+• New filter: songs that dropped out
+• Set the lyrics timing (tap the line being sung) while listening on TV or radio too
+• Favourites is now a filter, importing is in Settings, and the Stats page is gone
+• Living-room mode is now only on Android TV
+• Fixed the programme cover sometimes missing between songs

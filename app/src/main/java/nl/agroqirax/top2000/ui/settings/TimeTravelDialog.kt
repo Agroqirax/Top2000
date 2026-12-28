@@ -63,11 +63,16 @@ private fun timeColors(): TimeInputColors {
     )
 }
 
-/** Moments worth replaying: just before, during and at the end of the 2025 broadcast. */
-private val Presets = listOf(
-    R.string.time_travel_preset_before to LocalDateTime.of(2025, 12, 24, 20, 0),
-    R.string.time_travel_preset_live to LocalDateTime.of(2025, 12, 27, 13, 55),
-    R.string.time_travel_preset_new_year to LocalDateTime.of(2025, 12, 31, 23, 56),
+/**
+ * Moments worth trying: just before, during and at the end of the broadcast of [editionYear], the
+ * newest list (the player and the New Year countdown go by that one). The last is a minute and a
+ * half before midnight as it's heard.
+ */
+@Composable
+private fun presetsFor(editionYear: Int): List<Pair<String, LocalDateTime>> = listOf(
+    stringResource(R.string.time_travel_preset_before, editionYear) to LocalDateTime.of(editionYear, 12, 24, 20, 0),
+    stringResource(R.string.time_travel_preset_live, editionYear) to LocalDateTime.of(editionYear, 12, 27, 13, 55),
+    stringResource(R.string.time_travel_preset_new_year, editionYear + 1) to LocalDateTime.of(editionYear, 12, 31, 23, 59),
 )
 
 /**
@@ -76,17 +81,19 @@ private val Presets = listOf(
  */
 @Composable
 fun TimeTravelDialog(
+    editionYear: Int,
     offsetSeconds: Long,
     onSet: (LocalDateTime) -> Unit,
     onOff: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val on = offsetSeconds != 0L
+    val presets = presetsFor(editionYear)
     val start = remember {
         if (on) {
             Instant.ofEpochSecond(System.currentTimeMillis() / 1000 + offsetSeconds).atZone(AMSTERDAM).toLocalDateTime()
         } else {
-            Presets.last().second
+            presets.last().second
         }
     }
     var date by remember { mutableStateOf(start.toLocalDate()) }
@@ -113,13 +120,13 @@ fun TimeTravelDialog(
                     key(timeState) { TimeInput(timeState, colors = timeColors()) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Presets.forEach { (label, moment) ->
+                    presets.forEach { (label, moment) ->
                         SuggestionChip(
                             onClick = {
                                 date = moment.toLocalDate()
                                 time = moment.hour to moment.minute
                             },
-                            label = { Text(stringResource(label)) },
+                            label = { Text(label) },
                         )
                     }
                 }

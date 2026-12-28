@@ -1,7 +1,7 @@
 package nl.agroqirax.top2000.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +50,7 @@ fun TrackRow(
 ) {
     val colors = MaterialTheme.colorScheme
     // The heart answers at once, and the list catches up: it takes a moment to come back with
-    // the change (on a TV box well after the remote's OK is let go). Reset when it does.
+    // the change. Reset when it does.
     var favorite by remember(row.isFavorite) { mutableStateOf(row.isFavorite) }
     val toggleFavorite = onToggleFavorite?.let { toggle ->
         {
@@ -60,8 +60,7 @@ fun TrackRow(
     }
     Row(
         modifier
-            // On a TV, holding OK likes the song: quicker than moving over to the heart.
-            .combinedClickable(onClick = onClick, onLongClick = toggleFavorite?.takeIf { isTv() })
+            .clickable(onClick = onClick)
             .background(if (highlighted) colors.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
             .padding(start = if (row.position > 0) 12.dp else 16.dp, end = if (toggleFavorite != null) 4.dp else 16.dp, top = 6.dp, bottom = 6.dp)
             .alpha(if (played) 0.55f else 1f),

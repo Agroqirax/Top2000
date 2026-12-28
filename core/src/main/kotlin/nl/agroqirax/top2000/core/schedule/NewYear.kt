@@ -49,11 +49,9 @@ object NewYear {
      *   the plan's end is assumed: [PLANNED_END_BEFORE_MS] before midnight.
      * @return null when it's not the time for any of it.
      */
-    fun stage(heardMillis: Long, editionYear: Int, numberOneEndMillis: Long? = null): Stage? =
-        stageAt(heardMillis, midnightMillis(editionYear), editionYear + 1, numberOneEndMillis)
-
-    /** [stage] towards any [midnight] (epoch ms) that starts [year]: also to try it out. */
-    fun stageAt(heardMillis: Long, midnight: Long, year: Int, numberOneEndMillis: Long? = null): Stage? {
+    fun stage(heardMillis: Long, editionYear: Int, numberOneEndMillis: Long? = null): Stage? {
+        val midnight = midnightMillis(editionYear)
+        val year = editionYear + 1
         val left = midnight - heardMillis
         return when {
             left in 1..FINAL_MS -> Stage.Final(year, ((left + 999) / 1000).toInt())

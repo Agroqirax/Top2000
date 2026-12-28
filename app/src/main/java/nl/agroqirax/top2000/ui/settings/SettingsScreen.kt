@@ -4,9 +4,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import android.content.Intent
-import nl.agroqirax.top2000.ui.components.isTv
 import nl.agroqirax.top2000.startOrSay
-import nl.agroqirax.top2000.ui.components.dpadScroll
 import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import android.content.pm.verify.domain.DomainVerificationManager
@@ -115,11 +113,17 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     val debugUnlocked = prefs.debugUnlocked
+    val playerInList = prefs.playerInList
+
+    fun setPlayerInList(value: Boolean) = launch { prefs.setPlayerInList(value) }
 
     fun setDebugUnlocked(value: Boolean) = launch {
         prefs.setDebugUnlocked(value)
-        // Hidden options shouldn't keep changing the app: hiding them returns to real time.
-        if (!value) prefs.setTimeTravelOffset(0L)
+        // Hidden options shouldn't keep changing the app.
+        if (!value) {
+            prefs.setTimeTravelOffset(0L)
+            prefs.setPlayerInList(true)
+        }
     }
 
     fun checkNow() {
@@ -140,13 +144,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 private const val DEBUG_TAPS = 7
 
 @Composable
-fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
+fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () -> Unit = {}) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val vm: SettingsViewModel = viewModel { SettingsViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state.settings
     val debugUnlocked by vm.debugUnlocked.collectAsStateWithLifecycle(false)
+    val playerInList by vm.playerInList.collectAsStateWithLifecycle(true)
     var timeTravelOpen by remember { mutableStateOf(false) }
     var aboutTaps by remember { mutableIntStateOf(0) }
     var toast by remember { mutableStateOf<Toast?>(null) }
@@ -166,7 +171,6 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
             Modifier
                 .padding(top = padding.calculateTopPadding())
                 .fillMaxSize()
-                .dpadScroll(scroll)
                 .verticalScroll(scroll)
                 .padding(bottom = padding.bottomWithOverlay(16.dp)),
         ) {
@@ -270,8 +274,12 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 },
                 leadingContent = { AppIcon(R.drawable.ic_refresh, null) },
             ) { Text(stringResource(R.string.action_check_now)) }
-            // Links open in a browser, which a TV rarely has.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isTv()) LinkSettings()
+            ListItem(
+                onClick = onImport,
+                supportingContent = { Text(stringResource(R.string.settings_import_body)) },
+                leadingContent = { AppIcon(R.drawable.ic_upload, null) },
+            ) { Text(stringResource(R.string.import_title)) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LinkSettings()
             if (state.editions.isNotEmpty()) {
                 ListItem(
                     supportingContent = { Text("${state.editions.min()}–${state.editions.max()}") },
@@ -279,8 +287,14 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 ) { Text(pluralStringResource(R.plurals.settings_editions, state.editions.size, state.editions.size)) }
             }
 
-            if (BuildConfig.DEBUG && debugUnlocked) {
+            if (debugUnlocked) {
                 SectionTitle(stringResource(R.string.settings_debug))
+                ListItem(
+                    onClick = { vm.setPlayerInList(!playerInList) },
+                    supportingContent = { Text(stringResource(if (playerInList) R.string.settings_player_in_list_on else R.string.settings_player_in_list_off)) },
+                    leadingContent = { AppIcon(R.drawable.ic_music_note, null) },
+                    trailingContent = { Switch(checked = playerInList, onCheckedChange = null) },
+                ) { Text(stringResource(R.string.settings_player_in_list)) }
                 ListItem(
                     onClick = { timeTravelOpen = true },
                     supportingContent = {
@@ -306,6 +320,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
                 ) { Text(stringResource(R.string.settings_debug_hide)) }
                 if (timeTravelOpen) {
                     TimeTravelDialog(
+                        editionYear = state.editions.maxOrNull() ?: LocalDateTime.now().year,
                         offsetSeconds = s.timeTravelOffset,
                         onSet = { vm.timeTravel(it); timeTravelOpen = false },
                         onOff = { vm.timeTravel(null); timeTravelOpen = false },
@@ -318,7 +333,6 @@ fun SettingsScreen(onBack: (() -> Unit)?, onOpenDebug: () -> Unit = {}) {
             ListItem(
                 // Like Android's developer options: tapping the version a few times shows the debug options.
                 onClick = {
-                    if (!BuildConfig.DEBUG) return@ListItem
                     toast?.cancel()
                     if (debugUnlocked) {
                         toast = Toast.makeText(context, R.string.settings_debug_already, Toast.LENGTH_SHORT).also { it.show() }

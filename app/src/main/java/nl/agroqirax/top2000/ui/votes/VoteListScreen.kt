@@ -2,7 +2,6 @@ package nl.agroqirax.top2000.ui.votes
 
 import nl.agroqirax.top2000.ui.components.ListedSongs
 import androidx.compose.foundation.lazy.rememberLazyListState
-import nl.agroqirax.top2000.ui.components.dpadScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

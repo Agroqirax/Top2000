@@ -67,6 +67,22 @@ data class Programme(
                 )
             }
         }
+
+        /**
+         * [latest] with what [known] adds to it: programmes that aren't over at [at] and that
+         * [latest] has nothing for. The listener is behind NPO, so at a change they still hear a
+         * programme NPO no longer lists; and one it listed as upcoming isn't lost if it's missing
+         * from an answer.
+         */
+        fun merge(known: List<Programme>, latest: List<Programme>, at: Long): List<Programme> {
+            val kept = known.filter { p ->
+                val start = p.start
+                val end = p.end
+                start != null && end != null && end > at &&
+                    latest.none { (it.start ?: Long.MIN_VALUE) < end && start < (it.end ?: Long.MAX_VALUE) }
+            }
+            return (kept + latest).sortedBy { it.start ?: Long.MIN_VALUE }
+        }
     }
 }
 

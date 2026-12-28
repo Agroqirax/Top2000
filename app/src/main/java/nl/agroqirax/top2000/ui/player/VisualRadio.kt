@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.Lifecycle
@@ -50,7 +51,6 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -65,7 +65,7 @@ import nl.agroqirax.top2000.playback.LiveJoin
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
- * Fetched only when someone taps Watch, and never played in the background: leaving the Live page
+ * Fetched only when someone taps Watch, and never played in the background: leaving the player
  * or the app switches to the audio stream. It takes audio focus, so the audio stream pauses.
  *
  * Switching between the two doesn't drop the sound: the video starts muted, without the audio focus,
@@ -108,7 +108,6 @@ class VisualRadioPlayer(
     /** A video being switched away from, still heard until the audio stream plays. */
     private var leaving: ExoPlayer? = null
     private var leavingJob: Job? = null
-    private var offsetJob: Job? = null
     private var join: LiveJoin? = null
     private var tracks: DefaultTrackSelector? = null
 
@@ -136,21 +135,12 @@ class VisualRadioPlayer(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            offsetJob?.cancel()
-            offsetJob = null
             container.nowPlaying.videoPlaying.value = isPlaying
             val p = player
             if (isPlaying && p != null) {
                 if (!hasSound) takeSound(p)
                 // Playing again by itself: a call ended, or a stall cleared.
                 join?.takeIf { it.stale }?.rejoin()
-                // For the debug screen: where the video really is.
-                offsetJob = scope.launch {
-                    while (true) {
-                        p.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.let { container.nowPlaying.playerOffsetMs.value = it }
-                        delay(OFFSET_INTERVAL_MS)
-                    }
-                }
             }
         }
 
@@ -255,7 +245,6 @@ class VisualRadioPlayer(
         leaving = p
         // Off the screen, but not released: release() leaves it alone once it's no longer [player].
         player = null
-        container.nowPlaying.playerOffsetMs.value = null
         stop()
         leavingJob = scope.launch {
             try {
@@ -324,11 +313,8 @@ class VisualRadioPlayer(
     private fun release() {
         job?.cancel()
         job = null
-        offsetJob?.cancel()
-        offsetJob = null
         if (player != null) {
             container.nowPlaying.videoPlaying.value = false
-            container.nowPlaying.playerOffsetMs.value = null
         }
         player?.release()
         player = null
@@ -359,7 +345,6 @@ class VisualRadioPlayer(
     }
 
     private companion object {
-        const val OFFSET_INTERVAL_MS = 5_000L
 
         /** How long the video's sound waits for the audio stream to play, at most. */
         const val HANDOVER_TIMEOUT_MS = 15_000L
@@ -400,18 +385,18 @@ fun rememberVisualRadio(onHandOver: () -> Unit): VisualRadioPlayer {
 
 /**
  * The video in a 16:9 frame, with a loading indicator until the first frame and a message on
- * failure. Without [surface] the frame stays empty: something over it (the full-screen lyrics,
- * living-room mode) shows the video, which can only be drawn in one place at a time.
+ * failure. Without [surface] the frame stays empty: the full-screen lyrics over it show the video,
+ * which can only be drawn in one place at a time.
  */
 @Composable
 @OptIn(UnstableApi::class)
-fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, surface: Boolean = true) {
+fun VisualRadioFrame(video: VisualRadioPlayer, modifier: Modifier = Modifier, surface: Boolean = true, corner: Dp = 24.dp) {
     Box(
         modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
             .onSizeChanged { if (surface) video.setViewport(it.width, it.height) }
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(corner))
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {

@@ -5,7 +5,6 @@ import android.util.Log
 import nl.agroqirax.top2000.data.repo.TrackLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -125,15 +124,6 @@ class NowPlayingRepository(
     /** Set by the visual radio while it plays (the audio stream is paused then). */
     val videoPlaying = MutableStateFlow(false)
 
-    /**
-     * For diagnostics, set by whichever player plays: how far (ms) behind the stream's timestamps
-     * it plays, which should be [LiveDelay.PLAYER_MS]. Null while neither plays.
-     */
-    val playerOffsetMs = MutableStateFlow<Long?>(null)
-
-    /** Debug builds: a pretend midnight (epoch ms, as heard) to try the New Year countdown with. */
-    val newYearTest = MutableStateFlow<Long?>(null)
-
     private val _plays = MutableStateFlow<List<Play>>(emptyList())
 
     /** NPO's recent plays as last fetched, newest first. */
@@ -141,12 +131,11 @@ class NowPlayingRepository(
 
     private val _programmes = MutableStateFlow<List<Programme>>(emptyList())
 
-    /** The current and upcoming programmes as last fetched. */
+    /** The current and upcoming programmes, as last fetched and still known from before (see [Programme.merge]). */
     val programmes: StateFlow<List<Programme>> = _programmes.asStateFlow()
 
     /** When the miniplayer was last asked and what went wrong, if anything (for diagnostics). */
     val lastFetch = MutableStateFlow<FetchInfo?>(null)
-    private val wake = Channel<Unit>(Channel.CONFLATED)
     private var lastFetchElapsed = 0L
 
     /** When NPO last answered (elapsedRealtime), 0 never: without a recent answer the plan fills in. */
@@ -205,11 +194,6 @@ class NowPlayingRepository(
     suspend fun edition(): LiveEdition? =
         liveEdition.value ?: withTimeoutOrNull(5_000) { liveEdition.filterNotNull().first() }
 
-    /** Asks NPO again now (still no more often than every [MIN_INTERVAL_MS]); only while polling is active. */
-    fun checkNow() {
-        wake.trySend(Unit)
-    }
-
     private suspend fun pollLoop() {
         var failures = 0
         while (true) {
@@ -221,7 +205,7 @@ class NowPlayingRepository(
                 runCatching { npo.miniplayer() }
                     .onSuccess {
                         lastSuccessElapsed = SystemClock.elapsedRealtime()
-                        _programmes.value = Programme.from(it)
+                        _programmes.value = Programme.merge(_programmes.value, Programme.from(it), clock.heard())
                         _plays.value = Play.from(it)
                         failures = 0
                         lastFetch.value = FetchInfo(System.currentTimeMillis(), null)
@@ -232,7 +216,7 @@ class NowPlayingRepository(
                         Log.w(TAG, "Miniplayer failed ($failures)", it)
                     }
             }
-            withTimeoutOrNull(nextDelayMs(failures)) { wake.receive() }
+            delay(nextDelayMs(failures))
         }
     }
 

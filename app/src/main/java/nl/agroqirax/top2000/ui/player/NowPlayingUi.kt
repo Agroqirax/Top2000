@@ -112,7 +112,7 @@ internal fun nowLabel(np: NowPlaying): String = when {
     else -> stringResource(R.string.station_name)
 }
 
-/** Compact player above the navigation bar, on every page but Live (the player itself); the caller sets its width. */
+/** Compact player floating over the pages opened from the list, leading back to it; the caller sets its width. */
 @Composable
 fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val np = state.nowPlaying

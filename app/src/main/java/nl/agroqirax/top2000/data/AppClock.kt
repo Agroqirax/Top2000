@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.core.live.LiveDelay
 
 /**
- * The app's notion of "now" in epoch seconds. In debug builds a time-travel offset can be set
+ * The app's notion of "now" in epoch seconds. With the debug options a time-travel offset can be set
  * to replay a past broadcast (e.g. 2025) as if it were live.
  */
 class AppClock {

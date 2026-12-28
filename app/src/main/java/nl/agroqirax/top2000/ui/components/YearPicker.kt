@@ -26,10 +26,9 @@ fun YearPicker(year: Int?, years: List<Int>, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) {
-            Text(
-                if (year == null) stringResource(R.string.app_name) else stringResource(R.string.list_title_year, year),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            // Just the year where the buttons beside it leave no room for more.
+            val title = if (year == null) stringResource(R.string.app_name) else stringResource(R.string.list_title_year, year)
+            FitText(title, year?.toString() ?: title, MaterialTheme.typography.titleLarge, Modifier.weight(1f, fill = false))
             AppIcon(R.drawable.ic_expand_more, stringResource(R.string.action_choose_edition))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

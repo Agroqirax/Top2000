@@ -1,7 +1,6 @@
 package nl.agroqirax.top2000.ui.debug
 
 import androidx.compose.foundation.lazy.rememberLazyListState
-import nl.agroqirax.top2000.ui.components.dpadScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -17,10 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,13 +36,12 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 
-/** Debug builds only: live diagnostics for the broadcast week, copyable as text. */
+/** Live diagnostics (see [DebugViewModel]), copyable as text. */
 @Composable
 fun DebugScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val vm: DebugViewModel = viewModel { DebugViewModel(context.container) }
     val sections by vm.sections.collectAsStateWithLifecycle()
-    val newYearTest by vm.newYearTest.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -71,25 +67,8 @@ fun DebugScreen(onBack: () -> Unit) {
             state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.bottomWithOverlay(16.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize(),
         ) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = vm::checkNow) { Text("Ask NPO now") }
-                    OutlinedButton(onClick = { vm.postNextAlert() }) { Text("Post alert") }
-                    OutlinedButton(onClick = { vm.updateWidgets() }) { Text("Widgets") }
-                }
-            }
-            item {
-                // Shows on the Live page's lyrics card, in the full-screen lyrics and living-room mode; the fireworks over any screen.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (newYearTest == null) {
-                        OutlinedButton(onClick = vm::testNewYear) { Text("New Year in 70 s") }
-                    } else {
-                        FilledTonalButton(onClick = vm::stopNewYearTest) { Text("Stop New Year test") }
-                    }
-                }
-            }
             items(sections, key = { it.title }) { section ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),

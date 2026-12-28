@@ -34,25 +34,24 @@ Signing key certificate hash:
 
 ## Features
 
-- **Live**: a player for the song on air, with live audio and video, its position, lyrics and what
-  comes next. The mini player on the other pages brings you back to it. On tablets and in
-  landscape, the player and the cards sit side by side.
-- **The list**: every edition since 1999 as a timeline with day and hour headers, a "now" marker
-  during the broadcast, and the planned time for each song.
+- **One page**: the list with the player in it, at the song on air, with live audio and video; tap
+  the cover to play or pause. Scrolled away, it stays in reach as one row at the bottom. In
+  landscape, on phones and tablets, it sits beside the list.
+- **The list**: every edition since 1999 as a timeline with day and hour headers, following the
+  song on air during the broadcast, and the planned time for each song. Filter it on favourites,
+  new songs, re-entries, risers, fallers and songs that dropped out.
 - **Favourites**: get a notification shortly before a favourite is played. Import favourites
-  from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
+  (in Settings) from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
   spreadsheet) or paste a list.
 - **Songs and artists**: release year, position over the years, best/worst/average, streaks, the story behind
   the song from nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
-  apps.
+  apps. Compare multiple songs.
 - **Media controls**: the notification and lock screen show the song's progress and a heart to
   add the song on air to your favourites. Tapping them opens the player.
-- **Living-room mode**: the song on air in large type with lyrics or what's next, for a tablet
-  or TV across the room. It keeps the screen on and works with a remote.
-- **Lyrics** that follow along while you listen or watch live, synced to the moment the stream
-  switches songs, on the Live page or full screen; there, tap the line being sung to fine-tune.
-- **Statistics** per edition: risers and fallers, new songs and re-entries, drop-outs, the
-  artists with the most songs, songs that were in every edition, and songs per decade. Compare multiple songs.
+- **Android TV**: living-room mode, with the song on air in large type and lyrics or what's next. It
+  keeps the screen on and works with a remote.
+- **Lyrics** that follow along with the broadcast. Tap the line being sung to fine-tune the timing,
+  also when you're listening on a TV or radio instead of in the app: that timing is kept separately.
 - **Quick Settings tile** and **widgets** for now playing and a countdown to a song.
 - **Material You** design for phones and tablets.
 - **Links**: Top 2000 statistics pages and song pages on nporadio2.nl, and vote lists shared
@@ -74,7 +73,7 @@ app, so it works offline and asks NPO for as little as possible:
 | Shared vote list                      | When you open one                                                                                                                                                                            |
 | Shared song or artist link            | When you share one: one request to that service, to learn which song or artist it is                                                                                                         |
 | Song preview                          | Only when you tap play on a song's cover                                                                                                                                                     |
-| Lyrics ([LRCLIB](https://lrclib.net)) | When the Live page or living-room mode shows them; only the song's title, artist and length are sent                                                                                        |
+| Lyrics ([LRCLIB](https://lrclib.net)) | When you open them, or living-room mode shows them; only the song's title, artist and length are sent                                                                                       |
 | Covers                                | Once, then cached on the device                                                                                                                                                              |
 
 Requests carry a generic `Top2000-Android/<version>` user agent. Playlist files you import are
@@ -106,16 +105,16 @@ Store listing texts and graphics live in `fastlane/metadata/android` (the F-Droi
 feature graphic and TV banner are drawn in `fastlane/src`; `fastlane/src/render.sh` renders them
 (it needs `rsvg-convert` and ImageMagick).
 
-Debug builds have hidden debug options: tap _About_ in Settings seven times to show them. They
-include _time travel_, which makes the app act as if it's a moment you pick (e.g. during the 2025
-broadcast) to test the live screen, notifications and widgets outside of December.
+Settings has debug options, shown from the start in debug builds; in a release, tap _About_ at the
+bottom of Settings seven times to show them. They include _time travel_, which makes the app act as if it's a moment you pick (e.g. during the
+broadcast) to test the player, notifications and widgets outside of December.
 
 ## License
 
 [GNU General Public License v3.0 or later](LICENSE).
 
 Icons are [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), except the
-app icon, the full-screen icons and the TV banner, which were drawn for this app. The logos of
+app icon and the TV banner, which were drawn for this app. The logos of
 streaming services come from [Simple Icons](https://simpleicons.org) (CC0 1.0) and are trademarks
 of their owners. The "Get it on GitHub" badge is by flocke for F-Droid
 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)); the "Get it on Obtainium" badge comes

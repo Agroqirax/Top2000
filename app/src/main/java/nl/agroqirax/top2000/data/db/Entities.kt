@@ -105,8 +105,6 @@ data class TrackHistoryPoint(val trackId: String, val year: Int, val position: I
 
 data class TrackIndexRow(val id: String, val artist: String, val title: String, val slug: String?)
 
-data class ArtistCount(val artist: String, val songs: Int, val best: Int)
-
 /** Any song, with where it stands in [year] (often the latest edition; nulls when it's not in it). */
 data class SearchRow(
     val year: Int,
@@ -130,8 +128,6 @@ data class SearchRow(
 }
 
 data class MatchRow(val id: String, val artist: String, val title: String, val coverUrl: String?, val best: Int?)
-
-data class TrackEditionCount(val trackId: String, val editions: Int)
 
 data class NpoPosition(val npoId: String, val position: Int)
 

@@ -1,9 +1,7 @@
 package nl.agroqirax.top2000.ui.artist
 
-import nl.agroqirax.top2000.ui.components.tvFocusStop
 import nl.agroqirax.top2000.ui.components.TrackRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import nl.agroqirax.top2000.ui.components.dpadScroll
 
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.foundation.Canvas
@@ -79,7 +77,7 @@ fun ArtistScreen(
             state = list,
             contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(24.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize().dpadScroll(list),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize(),
         ) {
             item { Header(state) }
             if (state.all.isNotEmpty()) {
@@ -157,7 +155,7 @@ private fun Tiles(state: ArtistState) {
 private fun PerEditionCard(state: ArtistState) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.padding(horizontal = 16.dp).tvFocusStop(CardDefaults.shape),
+        modifier = Modifier.padding(horizontal = 16.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.artist_per_edition), style = MaterialTheme.typography.titleMedium)

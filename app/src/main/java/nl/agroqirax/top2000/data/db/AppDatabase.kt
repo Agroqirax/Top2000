@@ -153,21 +153,9 @@ interface ChartDao {
     @Query("SELECT EXISTS(SELECT 1 FROM chart_entry WHERE trackId = :trackId AND year < :year)")
     suspend fun appearedBefore(trackId: String, year: Int): Boolean
 
-    @Query(
-        """
-        SELECT t.artist AS artist, COUNT(*) AS songs, MIN(c.position) AS best
-        FROM chart_entry c JOIN track t ON t.id = c.trackId
-        WHERE c.year = :year GROUP BY t.artist ORDER BY songs DESC, best ASC LIMIT :limit
-        """,
-    )
-    fun topArtists(year: Int, limit: Int): Flow<List<ArtistCount>>
-
     /** Every NPO track id of every song in [year], with its position (to place miniplayer plays). */
     @Query("SELECT a.npoId AS npoId, c.position AS position FROM track_alias a JOIN chart_entry c ON c.trackId = a.trackId WHERE c.year = :year")
     suspend fun npoPositions(year: Int): List<NpoPosition>
-
-    @Query("SELECT trackId, COUNT(*) AS editions FROM chart_entry GROUP BY trackId")
-    fun editionCounts(): Flow<List<TrackEditionCount>>
 }
 
 data class PlannedSlot(val position: Int, val plannedTime: Long)
@@ -211,18 +199,6 @@ interface FavoriteDao {
 
     @Query("SELECT COUNT(*) FROM favorite")
     fun observeCount(): Flow<Int>
-
-    @Query(
-        """
-        SELECT :year AS year, COALESCE(c.position, 0) AS position, t.id AS trackId, c.plannedTime AS plannedTime,
-               c.previousPosition AS previousPosition, COALESCE(c.isReentry, 0) AS isReentry,
-               t.artist AS artist, t.title AS title, t.coverUrl AS coverUrl, t.releaseYear AS releaseYear, 1 AS isFavorite
-        FROM favorite f JOIN track t ON t.id = f.trackId
-        LEFT JOIN chart_entry c ON c.trackId = f.trackId AND c.year = :year
-        ORDER BY c.position IS NULL, c.position, t.artist
-        """,
-    )
-    fun favoritesIn(year: Int): Flow<List<TimelineRow>>
 }
 
 /** Covers looked up for songs NPO has none for (see CoverRepository). */

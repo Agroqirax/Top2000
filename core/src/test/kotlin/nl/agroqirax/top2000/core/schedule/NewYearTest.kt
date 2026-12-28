@@ -61,14 +61,6 @@ class NewYearTest {
     }
 
     @Test
-    fun anyMidnightForATryOut() {
-        val pretend = at(15, 0, day = 8)
-        assertEquals(Stage.Waiting(2027, 60_000), NewYear.stageAt(pretend - 60_000, pretend, 2027))
-        assertEquals(Stage.Final(2027, 3), NewYear.stageAt(pretend - 2_500, pretend, 2027))
-        assertEquals(Stage.Celebrate(2027, 5_000), NewYear.stageAt(pretend + 5_000, pretend, 2027))
-    }
-
-    @Test
     fun onlyEditionsEndingAtMidnight() {
         val plannedNumberOne = at(23, 51, 3) / 1000
         assertTrue(NewYear.endsAtMidnight(Schedule(longArrayOf(plannedNumberOne, plannedNumberOne - 400)), 2025))

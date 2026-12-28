@@ -27,7 +27,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
-import nl.agroqirax.top2000.ui.components.isTv
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,12 +95,11 @@ import nl.agroqirax.top2000.ui.components.EmptyState
 import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
-import nl.agroqirax.top2000.ui.components.dpadScroll
 import nl.agroqirax.top2000.ui.list.ListFilter
 
 /**
- * How a search starts: where it's opened from sets its chips (the List tab its edition and
- * filter, the Likes tab Favourites). [inEdition]: only songs in [year]'s list (latest if null).
+ * How a search starts: the list it's opened from sets its chips (its edition and filter).
+ * [inEdition]: only songs in [year]'s list (latest if null).
  */
 data class SearchPreset(
     val query: String = "",
@@ -315,7 +313,7 @@ private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onTo
     }
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().clearFocusOnDrag().dpadScroll(list)) {
+        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().clearFocusOnDrag()) {
             items.forEach { item ->
                 when (item) {
                     is SearchItem.Song -> item(key = item.key) {
@@ -334,7 +332,7 @@ private fun SearchResults(state: SearchState, onOpenSong: (String) -> Unit, onTo
                 sections.getOrNull(i)?.takeIf { it >= 0 }?.let { title(items[it]) }
                     ?: (items.getOrNull(i) as? SearchItem.Song)?.row?.position?.let { "#$it" }.orEmpty()
             },
-            // By the hour it goes from hour to hour, as in the List tab.
+            // By the hour it goes from hour to hour, as in the edition's list.
             target = { i -> sections[i].takeIf { state.sort.byTime && it >= 0 } ?: i },
             onScrub = {},
             modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
@@ -361,8 +359,7 @@ private fun GroupHeader(title: String) {
  * [initial] is the text it starts with; [autoFocus] focuses it once, when it first shows (not
  * again on coming back to it).
  *
- * It lets go of focus (and the keyboard goes) on the keyboard's search key, on Escape, and on a
- * phone or tablet also when the keyboard is closed some other way (Back): otherwise the cursor
+ * It lets go of focus (and the keyboard goes) on the keyboard's search key, on Escape, and also when the keyboard is closed some other way (Back): otherwise the cursor
  * stayed in it and the keyboard came back at the next tap anywhere. Lists under it can do the
  * same while they're dragged: see [clearFocusOnDrag].
  */
@@ -384,14 +381,11 @@ fun SearchField(initial: String, onValueChange: (String) -> Unit, modifier: Modi
             runCatching { focus.requestFocus() }
         }
     }
-    // On a TV focus is where the remote is: closing the keyboard leaves it on the box.
-    if (!isTv()) {
-        val ime = WindowInsets.isImeVisible
-        var imeWasVisible by remember { mutableStateOf(false) }
-        LaunchedEffect(ime) {
-            if (imeWasVisible && !ime && focused) focusManager.clearFocus()
-            imeWasVisible = ime
-        }
+    val ime = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(ime) {
+        if (imeWasVisible && !ime && focused) focusManager.clearFocus()
+        imeWasVisible = ime
     }
     OutlinedTextField(
         value = text,
@@ -520,6 +514,7 @@ fun filterIcon(f: ListFilter): Int = when (f) {
     ListFilter.RISERS -> R.drawable.ic_trending_up
     ListFilter.FALLERS -> R.drawable.ic_trending_down
     ListFilter.UNCHANGED -> R.drawable.ic_trending_flat
+    ListFilter.DROPOUTS -> R.drawable.ic_dropped_out
 }
 
 /** [f]'s icon, sized for a chip. */
@@ -534,4 +529,5 @@ fun filterLabel(f: ListFilter): Int = when (f) {
     ListFilter.RISERS -> R.string.filter_risers
     ListFilter.FALLERS -> R.string.filter_fallers
     ListFilter.UNCHANGED -> R.string.filter_unchanged
+    ListFilter.DROPOUTS -> R.string.filter_dropouts
 }

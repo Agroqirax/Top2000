@@ -96,7 +96,7 @@ class AppContainer(private val app: Application) {
     fun start() {
         notifications.createChannels()
         scope.launch {
-            settings.settings.collect { clock.offsetSeconds = if (BuildConfig.DEBUG) it.timeTravelOffset else 0L }
+            settings.settings.collect { clock.offsetSeconds = it.timeTravelOffset }
         }
         scope.launch {
             val seeded = runCatching { seedImporter.importIfNeeded() }

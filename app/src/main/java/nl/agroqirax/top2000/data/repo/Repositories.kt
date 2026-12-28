@@ -7,7 +7,6 @@ import nl.agroqirax.top2000.data.db.FavoriteEntity
 class FavoritesRepository(private val db: AppDatabase, private val clock: AppClock) {
     fun observeIds() = db.favorites().observeIds()
     fun observeIsFavorite(trackId: String) = db.favorites().observeIsFavorite(trackId)
-    fun favoritesIn(year: Int) = db.favorites().favoritesIn(year)
 
     suspend fun setFavorite(trackId: String, favorite: Boolean) {
         if (favorite) {

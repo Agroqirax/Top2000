@@ -69,7 +69,7 @@ fun ListedSongs(
     val others = if (listOut) known.filter { it.position == null } else known
     var showUnknown by rememberSaveable { mutableStateOf(unknownOpen) }
     val list = rememberLazyListState()
-    LazyColumn(state = list, contentPadding = contentPadding, modifier = modifier.fillMaxSize().dpadScroll(list)) {
+    LazyColumn(state = list, contentPadding = contentPadding, modifier = modifier.fillMaxSize()) {
         item { Header(songs.size, inList.size, year.takeIf { listOut }, known.isNotEmpty(), songs.notYetFavorites().size, onLikeAll) }
         if (inList.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.votes_in_list_title, year ?: 0)) }

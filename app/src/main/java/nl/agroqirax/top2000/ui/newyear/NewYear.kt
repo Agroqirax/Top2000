@@ -45,9 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
-import nl.agroqirax.top2000.core.npo.AMSTERDAM
 import nl.agroqirax.top2000.core.schedule.NewYear
-import java.time.Instant
 import nl.agroqirax.top2000.ui.components.tabular
 import kotlin.math.cos
 import kotlin.math.min
@@ -58,6 +56,7 @@ import kotlin.random.Random
 /** Fireworks go off this long after midnight; what's in the air then still finishes. */
 private const val FIREWORKS_MS = 30_000L
 private const val FIREWORKS_TAIL_MS = 3_000L
+private const val MAX_WAIT_MS = 5_000L
 
 /**
  * The New Year moment at the end of the Top 2000 (see [NewYear]), or null the rest of the year. It
@@ -71,21 +70,18 @@ fun rememberNewYearStage(): State<NewYear.Stage?> {
     val edition = live?.takeIf { NewYear.endsAtMidnight(it.schedule, it.edition.year) }
     // NPO's end of #1, once the miniplayer lists it: it may run a little late.
     val numberOneEnd = edition?.let { e -> plays.firstOrNull { e.resolver.positionOf(it) == 1 }?.end?.times(1000) }
-    val test by container.nowPlaying.newYearTest.collectAsStateWithLifecycle()
     val editionYear = edition?.edition?.year
-    return produceState<NewYear.Stage?>(null, editionYear, numberOneEnd, test) {
-        // A try-out from the debug screen, or the real thing.
-        val midnight = test ?: editionYear?.let(NewYear::midnightMillis)
-        if (midnight == null) {
+    return produceState<NewYear.Stage?>(null, editionYear, numberOneEnd) {
+        if (editionYear == null) {
             value = null
             return@produceState
         }
-        val year = Instant.ofEpochMilli(midnight).atZone(AMSTERDAM).year.let { if (test != null) it + 1 else it }
-        val songEnd = numberOneEnd.takeIf { test == null }
+        val midnight = NewYear.midnightMillis(editionYear)
         while (true) {
             val heard = container.clock.heardMillis()
-            value = NewYear.stageAt(heard, midnight, year, songEnd)
-            delay(NewYear.nextChangeMs(heard, midnight))
+            value = NewYear.stage(heard, editionYear, numberOneEnd)
+            // Not the whole way at once: time travel can move the clock meanwhile.
+            delay(minOf(NewYear.nextChangeMs(heard, midnight), MAX_WAIT_MS))
         }
     }
 }
