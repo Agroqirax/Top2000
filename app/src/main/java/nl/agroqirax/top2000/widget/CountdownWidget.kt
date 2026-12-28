@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.glance.layout.width
 import androidx.glance.layout.height
 import android.view.Gravity
-import androidx.glance.ColorFilter
 import androidx.compose.ui.unit.Dp
 import android.util.TypedValue
 import android.content.Context
@@ -24,8 +23,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -42,13 +39,10 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -77,7 +71,10 @@ data class CountdownTarget(
 /** Counts down to a chosen song, or to the next favourite. Configured by [CountdownConfigActivity]. */
 class CountdownWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
-    override val sizeMode = SizeMode.Responsive(Layout.entries.mapTo(HashSet()) { it.size })
+
+    /** Exact: the cover behind it is cut and faded to fit the widget's own size. */
+    override val sizeMode = SizeMode.Exact
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 180.dp)))
 
     /** Everything one rendering needs, loaded outside composition. */
     private class Data(val target: CountdownTarget, val cover: Bitmap?, val colors: ColorProviders?, val now: Long, val elapsedBase: Long?)
@@ -103,34 +100,63 @@ class CountdownWidget : GlanceAppWidget() {
             // widget is pointed at another song (the config screen changes the state).
             val trackId = currentState(TRACK_ID)
             val data by produceState(initial, trackId) { c.widgets.revisions.collect { value = load(context, trackId) } }
-            val d = data
-            if (d.colors != null) {
-                GlanceTheme(d.colors) { Content(d.target, d.cover, d.now, d.elapsedBase) }
-            } else {
-                GlanceTheme { Content(d.target, d.cover, d.now, d.elapsedBase) }
-            }
+            Themed(data)
+        }
+    }
+
+    /** For the widget picker (Android 15 and up): the newest list's number one, some days away. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val c = context.container
+        c.awaitReady()
+        val song = previewSong(context)
+        val planned = song?.plannedTime ?: c.clock.now()
+        val target = if (song == null) {
+            CountdownTarget(CountdownTarget.State.NO_FAVORITES)
+        } else {
+            CountdownTarget(CountdownTarget.State.COUNTING, song.position, song.title, song.artist, song.coverUrl, song.trackId, planned, song.year)
+        }
+        val data = Data(target, widgetCover(context, target.coverUrl), widgetColors(context, target.coverUrl), planned - PREVIEW_DAYS * DAY, null)
+        provideContent { Themed(data) }
+    }
+
+    @Composable
+    private fun Themed(d: Data) {
+        if (d.colors != null) {
+            GlanceTheme(d.colors) { Content(d.target, d.cover, d.now, d.elapsedBase) }
+        } else {
+            GlanceTheme { Content(d.target, d.cover, d.now, d.elapsedBase) }
         }
     }
 
     /**
-     * One layout per size; the launcher shows the biggest that fits. Wide ones put the countdown
-     * beside the song, so a one-row strip still has room for the cover.
+     * The biggest that fits is used. Wide ones put the countdown beside the song, and both beside
+     * the cover, so a one-row strip still has room for all; in the others they're below it, [text] high.
      */
     private enum class Layout(
         val size: DpSize,
         val wide: Boolean,
-        val cover: Dp,
+        val text: Dp,
         val bigSp: Int,
         val padding: Dp,
         val artist: Boolean,
         val detail: Boolean,
         val titleLines: Int,
     ) {
-        SMALL(DpSize(110.dp, 70.dp), wide = false, cover = 0.dp, bigSp = 24, padding = 10.dp, artist = false, detail = false, titleLines = 1),
-        MEDIUM(DpSize(150.dp, 100.dp), wide = false, cover = 0.dp, bigSp = 26, padding = 12.dp, artist = true, detail = false, titleLines = 1),
-        TALL(DpSize(150.dp, 130.dp), wide = false, cover = 48.dp, bigSp = 28, padding = 12.dp, artist = true, detail = true, titleLines = 2),
-        WIDE(DpSize(280.dp, 70.dp), wide = true, cover = 50.dp, bigSp = 26, padding = 10.dp, artist = true, detail = false, titleLines = 1),
-        WIDE_TALL(DpSize(340.dp, 104.dp), wide = true, cover = 72.dp, bigSp = 30, padding = 12.dp, artist = true, detail = true, titleLines = 1),
+        SMALL(DpSize(110.dp, 70.dp), wide = false, text = 62.dp, bigSp = 24, padding = 10.dp, artist = false, detail = false, titleLines = 1),
+        MEDIUM(DpSize(150.dp, 100.dp), wide = false, text = 82.dp, bigSp = 26, padding = 12.dp, artist = true, detail = false, titleLines = 1),
+        TALL(DpSize(150.dp, 130.dp), wide = false, text = 104.dp, bigSp = 28, padding = 12.dp, artist = true, detail = true, titleLines = 1),
+        WIDE(DpSize(280.dp, 70.dp), wide = true, text = 0.dp, bigSp = 26, padding = 10.dp, artist = true, detail = false, titleLines = 1),
+        WIDE_TALL(DpSize(340.dp, 104.dp), wide = true, text = 0.dp, bigSp = 30, padding = 12.dp, artist = true, detail = true, titleLines = 1),
+        ;
+
+        companion object {
+            /** Wide ones only for a widget that's low too: a higher one shows more of the cover the other way. */
+            fun of(size: DpSize): Layout {
+                val fitting = entries.filter { it.size.width <= size.width && it.size.height <= size.height }
+                val low = size.width > size.height * 2
+                return fitting.lastOrNull { it.wide == low } ?: fitting.lastOrNull { !it.wide } ?: SMALL
+            }
+        }
     }
 
     /** The big line ([big] text or a ticking chronometer), a smaller [detail], or just a [message]. */
@@ -167,64 +193,46 @@ class CountdownWidget : GlanceAppWidget() {
     private fun Content(target: CountdownTarget, cover: Bitmap?, now: Long, elapsedBase: Long?) {
         val context = LocalContext.current
         val colors = GlanceTheme.colors
-        val layout = Layout.entries.firstOrNull { it.size == LocalSize.current } ?: Layout.SMALL
+        val size = LocalSize.current
+        val layout = Layout.of(size)
         val status = status(context, target, now)
         val open = target.trackId?.let { MainActivity.songIntent(context, it) } ?: MainActivity.listIntent(context)
-        val root = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .cornerRadius(24.dp)
-            .background(colors.widgetBackground)
-            .clickable(actionStartActivity(open))
-            .padding(layout.padding)
-        val showCover = layout.cover > 0.dp && target.title != null
-        // Gaps are padding, not Spacers: a Spacer without a height stretches to fill a Column.
-        if (layout.wide) {
-            Row(root, verticalAlignment = Alignment.CenterVertically) {
-                if (showCover) Cover(cover, layout.cover)
-                Column(GlanceModifier.defaultWeight().padding(start = if (showCover) 12.dp else 0.dp, end = 8.dp)) {
-                    Title(target, layout.titleLines)
-                    target.artist?.let { Secondary(it, 1) }
-                    status.message?.let { Secondary(it, 2) }
-                    if (layout.detail) status.detail?.let { Secondary(it, 1) }
-                }
-                if (status.hasBig) Big(status, layout, elapsedBase)
-            }
-        } else {
-            Column(root, verticalAlignment = Alignment.CenterVertically) {
-                if (showCover) {
-                    Row(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(cover, layout.cover)
-                        Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
-                            Title(target, layout.titleLines)
-                            target.artist?.let { Secondary(it, 1) }
-                        }
+        Box(
+            GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .cornerRadius(24.dp)
+                .background(colors.widgetBackground)
+                .clickable(actionStartActivity(open)),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            if (cover != null) CoverBackground(cover, layout.wide, layout.text * context.resources.configuration.fontScale)
+            // Gaps are padding, not Spacers: a Spacer without a height stretches to fill a Column.
+            if (layout.wide) {
+                val start = if (cover != null) textStart(size) else layout.padding
+                Row(
+                    GlanceModifier.fillMaxSize().padding(start = start, top = layout.padding, end = layout.padding, bottom = layout.padding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(GlanceModifier.defaultWeight().padding(end = 8.dp)) {
+                        Title(target, layout.titleLines)
+                        target.artist?.let { Secondary(it, 1) }
+                        status.message?.let { Secondary(it, 2) }
+                        if (layout.detail) status.detail?.let { Secondary(it, 1) }
                     }
-                } else {
+                    if (status.hasBig) Big(status, layout, elapsedBase)
+                }
+            } else {
+                Column(
+                    GlanceModifier.fillMaxSize().padding(layout.padding),
+                    verticalAlignment = if (cover != null) Alignment.Bottom else Alignment.CenterVertically,
+                ) {
                     Title(target, layout.titleLines)
                     if (layout.artist) target.artist?.let { Secondary(it, 1) }
+                    status.message?.let { Secondary(it, 2) }
+                    if (status.hasBig) Big(status, layout, elapsedBase)
+                    if (layout.detail) status.detail?.let { Secondary(it, 1) }
                 }
-                status.message?.let { Secondary(it, 2) }
-                if (status.hasBig) Big(status, layout, elapsedBase)
-                if (layout.detail) status.detail?.let { Secondary(it, 1) }
-            }
-        }
-    }
-
-    @Composable
-    private fun Cover(cover: Bitmap?, size: Dp) {
-        val colors = GlanceTheme.colors
-        Box(GlanceModifier.size(size).cornerRadius(12.dp).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-            if (cover != null) {
-                Image(ImageProvider(cover), null, contentScale = ContentScale.Crop, modifier = GlanceModifier.size(size))
-            } else {
-                // NPO has no cover for some songs (none in any edition).
-                Image(
-                    ImageProvider(R.drawable.ic_music_note),
-                    null,
-                    colorFilter = ColorFilter.tint(colors.onSurfaceVariant),
-                    modifier = GlanceModifier.size(size * 0.45f),
-                )
             }
         }
     }
@@ -273,6 +281,7 @@ class CountdownWidget : GlanceAppWidget() {
     companion object {
         val TRACK_ID = stringPreferencesKey("track_id")
         private const val DAY = 86_400L
+        private const val PREVIEW_DAYS = 3
 
         /**
          * Below a day the countdown is a ticking chronometer (H:MM:SS). Further out a day count is

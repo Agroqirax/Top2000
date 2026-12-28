@@ -115,6 +115,7 @@ class AppContainer(private val app: Application) {
                     .debounce(1_000)
                     .collect { runCatching { alarms.reschedule() }.onFailure { Log.e(TAG, "Alarm scheduling failed", it) } }
             }
+            launch { runCatching { widgets.publishPreviews() }.onFailure { Log.w(TAG, "Widget previews failed", it) } }
             // Without the seed the database is empty; don't let sync try to fill it from NPO.
             if (seeded.isSuccess) editions.syncIfStale()
         }

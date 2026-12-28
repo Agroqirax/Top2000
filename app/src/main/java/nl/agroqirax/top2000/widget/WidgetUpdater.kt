@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -64,6 +66,23 @@ class WidgetUpdater(
         CountdownWidget().updateAll(context)
         // Running sessions don't call provideGlance again, so keep the refresh chain going here.
         scheduleNext()
+    }
+
+    /**
+     * Gives the widget picker real pictures of the widgets (Android 15 and up; older versions show
+     * the drawable from the widget's info). The system keeps them and only takes a few an hour, so
+     * they're made again only when they'd look different: a new version, list, language or colours.
+     */
+    suspend fun publishPreviews() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val song = previewSong(context) ?: return
+        val installed = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        val made = listOf(installed, song.year, context.resources.configuration.locales.toLanguageTags(), settings.settings.first().colorSource).joinToString("|")
+        // Without its cover it isn't much of a preview: try again at the next start.
+        if (settings.widgetPreviews() == made || widgetCover(context, song.coverUrl) == null) return
+        val manager = GlanceAppWidgetManager(context)
+        val results = listOf(manager.setWidgetPreviews(NowPlayingWidgetReceiver::class), manager.setWidgetPreviews(CountdownWidgetReceiver::class))
+        if (results.all { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }) settings.setWidgetPreviews(made)
     }
 
     /** Arms the next refresh; widgets call this whenever they render. */

@@ -80,6 +80,7 @@ class SettingsRepository(private val context: Context) {
         val timeTravelOffset = longPreferencesKey("time_travel_offset")
         val seedVersion = intPreferencesKey("seed_version")
         val lastSync = longPreferencesKey("last_sync")
+        val widgetPreviews = stringPreferencesKey("widget_previews")
         val lastScrape = longPreferencesKey("last_scrape")
         // Learned against NPO's start times; the older keys (lyrics_offset_ms, against the
         // Icecast titles, and lyrics_video_offset_ms) measured something else.
@@ -159,6 +160,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun seedVersion(): Int = context.dataStore.data.first()[Keys.seedVersion] ?: 0
     suspend fun setSeedVersion(value: Int) = edit { it[Keys.seedVersion] = value }
+    /** What the widget picker's previews were last made for (see WidgetUpdater.publishPreviews). */
+    suspend fun widgetPreviews(): String? = context.dataStore.data.first()[Keys.widgetPreviews]
+    suspend fun setWidgetPreviews(value: String) = edit { it[Keys.widgetPreviews] = value }
     suspend fun lastSync(): Long = context.dataStore.data.first()[Keys.lastSync] ?: 0L
     suspend fun setLastSync(value: Long) = edit { it[Keys.lastSync] = value }
     suspend fun lastScrape(): Long = context.dataStore.data.first()[Keys.lastScrape] ?: 0L

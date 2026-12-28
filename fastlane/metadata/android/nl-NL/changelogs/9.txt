@@ -1,1 +1,3 @@
 • Zoeken: artiesten staan niet meer verstopt boven het eerste nummer
+• Widgets: de hoes is nu de achtergrond
+• Voorbeelden in de widgetkiezer

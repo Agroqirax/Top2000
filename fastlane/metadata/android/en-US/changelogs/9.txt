@@ -1,1 +1,3 @@
 • Search: artists no longer hidden above the first song
+• Widgets: the cover is now the background
+• Previews in the widget picker

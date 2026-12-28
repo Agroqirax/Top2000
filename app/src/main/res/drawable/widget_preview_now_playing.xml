@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For widget pickers that don't show real previews (Android 15 and up can): the app's logo for a cover. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:width="300dp"
+    android:height="110dp"
+    android:viewportWidth="300"
+    android:viewportHeight="110"
+    tools:ignore="VectorRaster">
+    <path
+        android:fillColor="#FF231919"
+        android:pathData="M24,0h252a24,24 0 0 1 24,24v62a24,24 0 0 1 -24,24h-252a24,24 0 0 1 -24,-24v-62a24,24 0 0 1 24,-24z" />
+    <path android:pathData="M24,0h252a24,24 0 0 1 24,24v62a24,24 0 0 1 -24,24h-252a24,24 0 0 1 -24,-24v-62a24,24 0 0 1 24,-24z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="190"
+                android:endY="0"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FFD9271C" android:offset="0" />
+                <item android:color="#FFD9271C" android:offset="0.5" />
+                <item android:color="#00D9271C" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:translateX="12" android:translateY="1">
+        <path
+            android:pathData="M38.5,38H46.5M42.5,38V48M50,41.5A4,3.5 0 0 1 58,41.5V44.5A4,3.5 0 0 1 50,44.5ZM61.5,48V38H65.5A2.75,2.75 0 0 1 65.5,43.5H61.5"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M27.25,56.5C27.25,53.5 29.75,52 32.25,52C35.25,52 37.75,54 37.75,57C37.75,62 27.25,65 27.25,70H37.75M41.25,57.5A5.5,5.5 0 0 1 52.25,57.5V64.5A5.5,5.5 0 0 1 41.25,64.5ZM55.75,57.5A5.5,5.5 0 0 1 66.75,57.5V64.5A5.5,5.5 0 0 1 55.75,64.5ZM70.25,57.5A5.5,5.5 0 0 1 81.25,57.5V64.5A5.5,5.5 0 0 1 70.25,64.5Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <path
+        android:fillColor="#FFFFB3AC"
+        android:pathData="M218,55a28,28 0 1 1 56,0a28,28 0 1 1 -56,0z" />
+    <path
+        android:fillColor="#FF231919"
+        android:pathData="M239,44v22l18,-11z" />
+</vector>
