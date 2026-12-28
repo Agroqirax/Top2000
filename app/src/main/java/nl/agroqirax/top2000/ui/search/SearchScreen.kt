@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.ui.components.tryRequestFocus
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
@@ -481,7 +482,7 @@ fun SearchField(initial: String, onValueChange: (String) -> Unit, modifier: Modi
     if (autoFocus && !focusedOnce) {
         LaunchedEffect(Unit) {
             focusedOnce = true
-            runCatching { focus.requestFocus() }
+            focus.tryRequestFocus()
         }
     }
     val ime = WindowInsets.isImeVisible

@@ -25,7 +25,11 @@ fun Context.openInBrowser(url: String) {
         val others = Intent.createChooser(view, null)
             .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
             .addFlags(newTask)
-        runCatching { startActivity(others) }
+        try {
+            startActivity(others)
+        } catch (_: Exception) {
+            // Nothing can show it.
+        }
     }
 }
 

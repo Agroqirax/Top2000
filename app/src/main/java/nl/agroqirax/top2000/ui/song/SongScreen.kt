@@ -141,6 +141,7 @@ fun SongScreen(
     }
 }
 
+@Suppress("ModifierParameter") // It's for the title, not for the whole header.
 @Composable
 private fun SongHeader(
     state: SongState,

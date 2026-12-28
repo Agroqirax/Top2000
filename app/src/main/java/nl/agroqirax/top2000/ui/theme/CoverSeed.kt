@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.scale
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -74,8 +75,8 @@ private suspend fun computeSeed(context: Context, url: String): Color? {
 private fun Bitmap.downscaled(): Bitmap {
     val longest = max(width, height)
     if (longest <= SEED_PX) return this
-    val scale = SEED_PX.toFloat() / longest
-    return Bitmap.createScaledBitmap(this, (width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1), true)
+    val factor = SEED_PX.toFloat() / longest
+    return scale((width * factor).roundToInt().coerceAtLeast(1), (height * factor).roundToInt().coerceAtLeast(1))
 }
 
 private const val SEED_PX = 112

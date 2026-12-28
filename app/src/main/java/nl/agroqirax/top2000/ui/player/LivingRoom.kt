@@ -1,6 +1,7 @@
 package nl.agroqirax.top2000.ui.player
 
 import androidx.compose.ui.text.TextStyle
+import nl.agroqirax.top2000.ui.components.tryRequestFocus
 import nl.agroqirax.top2000.ui.components.FitText
 import nl.agroqirax.top2000.core.text.SongTitle
 import nl.agroqirax.top2000.ui.components.marquee
@@ -104,7 +105,7 @@ fun LivingRoom(
     val seed = rememberCoverSeed(np.coverUrl)
     ImmersiveAndAwake()
     val playFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    LaunchedEffect(Unit) { playFocus.tryRequestFocus() }
     var lyricsOn by rememberSaveable { mutableStateOf(true) }
     val togglePlay = { if (video.on) video.toggle() else actions.toggle() }
 
@@ -114,7 +115,7 @@ fun LivingRoom(
     var timingOpen by rememberSaveable { mutableStateOf(false) }
     val closeTiming = {
         timingOpen = false
-        runCatching { playFocus.requestFocus() }
+        playFocus.tryRequestFocus()
     }
     LaunchedEffect(canTime) { if (!canTime && timingOpen) closeTiming() }
     BackHandler(enabled = timingOpen) { closeTiming() }
@@ -398,7 +399,7 @@ private class LivingRoomUi(
     private fun TimingBar(timing: LyricsTiming) {
         val first = remember { FocusRequester() }
         val later = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        LaunchedEffect(Unit) { first.tryRequestFocus() }
         val offset = timing.state.offsetMs.takeIf { timing.state.sync == LyricsSync.NPO }
         Row(Modifier.padding(top = d(12)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(16))) {
             TimingButton(R.drawable.ic_history, stringResource(R.string.lyrics_earlier), Modifier.focusRequester(first)) { timing.vm.nudge(TIMING_STEP_MS) }
@@ -415,7 +416,7 @@ private class LivingRoomUi(
                 // nothing focused and can't move until Back.
                 if (offset != 0L) {
                     TimingButton(R.drawable.ic_close, stringResource(R.string.lyrics_reset_offset)) {
-                        runCatching { later.requestFocus() }
+                        later.tryRequestFocus()
                         timing.vm.resetOffset()
                     }
                 }

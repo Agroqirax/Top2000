@@ -55,7 +55,16 @@ fun rememberSelectedFocus(): FocusRequester {
     LaunchedEffect(requester) {
         // A frame first: the menu's window has to be up to take focus.
         withFrameNanos { }
-        runCatching { requester.requestFocus() }
+        requester.tryRequestFocus()
     }
     return requester
+}
+
+/** Focuses what this is on, if that's on screen (it throws when it isn't). */
+fun FocusRequester.tryRequestFocus() {
+    try {
+        requestFocus()
+    } catch (_: IllegalStateException) {
+        // Gone, or not there yet: focus stays where it is.
+    }
 }

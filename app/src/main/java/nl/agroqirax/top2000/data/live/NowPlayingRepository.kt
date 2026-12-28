@@ -248,7 +248,7 @@ class NowPlayingRepository(
         val programme = programmes.firstOrNull { it.isOnAt(at) }.takeIf { realTime }
         val isProgramme = !resolved.hasSong && programme != null
         // The programme poses as a song: its times fill the progress bar.
-        val onAir = if (isProgramme) resolved.copy(start = programme!!.start, end = programme.end) else resolved
+        val onAir = if (isProgramme) resolved.copy(start = programme.start, end = programme.end) else resolved
         // Forgotten when the data changes: on a first start the song on air is looked up before the
         // seed is in, and would stay unknown until the app restarted.
         if (le?.edition != tracksOf) {

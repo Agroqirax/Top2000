@@ -92,6 +92,7 @@ fun ArtistScreen(
     }
 }
 
+@Suppress("ModifierParameter") // It's for the title, not for the whole header.
 @Composable
 private fun Header(state: ArtistState, titleModifier: Modifier) {
     Text(state.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = titleModifier)
