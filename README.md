@@ -43,8 +43,8 @@ Signing key certificate hash:
 - **Favourites**: get a notification shortly before a favourite is played. Import favourites
   (in Settings) from a playlist export (CSV from Spotify/Exportify, YouTube Music, TuneMyMusic or any
   spreadsheet) or paste a list.
-- **Songs and artists**: release year, position over the years, best/worst/average, streaks, the story behind
-  the song from nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
+- **Songs and artists**: release year, position over the years, the story behind the song from
+  nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
   apps. Compare multiple songs.
 - **Media controls**: the notification and lock screen show the song's progress and a heart to
   add the song on air to your favourites. Tapping them opens the player.

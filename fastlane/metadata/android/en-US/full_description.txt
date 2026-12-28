@@ -16,7 +16,7 @@ An unofficial, open-source companion for the <b>NPO Radio 2 Top 2000</b>: the ye
 • Import favourites from a playlist export (Spotify, YouTube Music, TuneMyMusic or any spreadsheet)
 
 <b>Songs and artists</b>
-• Position over the years, best, worst and average, and the story behind the song
+• Position over the years, and the story behind the song
 • A 30-second preview and links to YouTube Music, Spotify and other apps
 
 <b>And more</b>

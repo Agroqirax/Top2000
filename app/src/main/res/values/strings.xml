@@ -73,16 +73,10 @@
 
     <!-- Song -->
     <string name="song_history">Position over the years</string>
-    <string name="song_per_edition">Per edition</string>
     <string name="song_in_edition">In %1$d</string>
     <string name="stat_best">Highest</string>
-    <string name="stat_lowest">Lowest</string>
     <string name="stat_editions">Editions</string>
-    <string name="stat_since">since %1$d</string>
     <string name="stat_average">Average</string>
-    <string name="stat_biggest_rise">Biggest rise</string>
-    <string name="stat_biggest_fall">Biggest fall</string>
-    <string name="stat_streak" tools:ignore="PluralsCandidate">last %1$d in a row</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <!-- Favourites -->

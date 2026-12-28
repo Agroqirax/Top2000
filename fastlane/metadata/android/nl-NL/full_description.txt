@@ -16,7 +16,7 @@ Een onofficiële, open-source app bij de <b>NPO Radio 2 Top 2000</b>: het jaarli
 • Importeer favorieten uit een export van een afspeellijst (Spotify, YouTube Music, TuneMyMusic of een spreadsheet)
 
 <b>Nummers en artiesten</b>
-• Positie door de jaren heen, hoogste, laagste en gemiddelde notering en het verhaal achter het nummer
+• Positie door de jaren heen en het verhaal achter het nummer
 • Een fragment van 30 seconden en links naar YouTube Music, Spotify en andere apps
 
 <b>En verder</b>

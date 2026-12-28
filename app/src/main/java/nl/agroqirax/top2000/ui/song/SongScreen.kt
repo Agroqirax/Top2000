@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +26,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -59,6 +59,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -81,10 +82,7 @@ import nl.agroqirax.top2000.ui.components.CoverPage
 import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.DeltaChip
 import nl.agroqirax.top2000.ui.components.PageCover
-import nl.agroqirax.top2000.ui.components.PositionNumber
 import nl.agroqirax.top2000.ui.components.PageSectionTitle
-import nl.agroqirax.top2000.ui.components.Stat
-import nl.agroqirax.top2000.ui.components.StatRow
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.rememberCoverPageState
 import nl.agroqirax.top2000.ui.components.tabular
@@ -258,75 +256,58 @@ private const val STORY_KEY = "story"
 private fun LazyListScope.songBody(state: SongState, onCollapseStory: (() -> Unit) -> Unit) {
     val track = state.track ?: return
     item { ListenButtons(track.artist, track.title, state.details) }
-    // Of a single edition they'd all be the same number.
-    state.stats?.takeIf { it.editions > 1 }?.let { stats -> item { Stats(stats, Modifier.padding(horizontal = SIDE)) } }
-    if (state.history.isNotEmpty()) {
-        item {
-            Column(Modifier.padding(start = SIDE, end = SIDE, top = 8.dp)) {
-                PageSectionTitle(stringResource(R.string.song_history))
-                Spacer(Modifier.height(8.dp))
-                RankChart(state.history, state.years)
-            }
-        }
-    }
     state.details?.summary?.let { summary ->
         item(key = STORY_KEY) { StoryCard(summary, onCollapseStory, Modifier.padding(horizontal = SIDE)) }
     }
     if (state.history.isNotEmpty()) {
-        item { PageSectionTitle(stringResource(R.string.song_per_edition), Modifier.padding(start = SIDE, end = SIDE, top = 8.dp)) }
-        val byYear = state.history.associateBy { it.year }
-        items(state.history.asReversed(), key = { it.year }) { point ->
-            val prevYear = state.years.lastOrNull { it < point.year }
-            val prev = prevYear?.let(byYear::get)?.position
-            val reentry = prev == null && state.history.any { it.year < point.year }
-            Column(Modifier.padding(horizontal = SIDE)) {
-                Row(Modifier.fillMaxWidth().padding(bottom = ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
-                    Text(point.year.toString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    DeltaChip(point.position, prev, reentry)
-                    Spacer(Modifier.size(12.dp))
-                    PositionNumber(point.position, Modifier.widthIn(min = 56.dp))
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
+        item { History(state, Modifier.padding(start = SIDE, end = SIDE, top = 8.dp)) }
     }
 }
 
-/** The space between the song page's items. */
-private val ITEM_GAP = 16.dp
+/**
+ * The song's position over the years. The line above the graph has the details of the edition
+ * selected in it: always in the same place, where no finger covers it. The latest one at first.
+ */
+@Composable
+private fun History(state: SongState, modifier: Modifier = Modifier) {
+    val latest = state.years.lastOrNull() ?: return
+    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
+    val year = chosen ?: latest
+    val index = state.history.indexOfFirst { it.year == year }
+    val point = state.history.getOrNull(index)
+    val absent = stringResource(R.string.widget_not_in_list, year)
+    Column(modifier) {
+        PageSectionTitle(stringResource(R.string.song_history))
+        // As tall without a position as with one, so the graph stays put under the finger.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (point == null) {
+                Text(absent, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val previousYear = state.years.lastOrNull { it < year }
+                val previous = state.history.firstOrNull { it.year == previousYear }?.position
+                Text(year.toString(), style = MaterialTheme.typography.titleLarge.tabular(), modifier = Modifier.weight(1f))
+                DeltaChip(point.position, previous, isReentry = previous == null && index > 0)
+                Text(
+                    "#${point.position}",
+                    style = MaterialTheme.typography.headlineSmall.tabular(),
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(start = 12.dp).widthIn(min = 80.dp),
+                )
+            }
+        }
+        RankChart(
+            state.history,
+            state.years,
+            selected = year,
+            onSelect = { chosen = it },
+            description = if (point == null) absent else "$year: #${point.position}",
+        )
+    }
+}
 
 /** Beside the page's content; the header and the row of links go edge to edge. */
 private val SIDE = 16.dp
-
-/** Always the same six in the same places, so each is found without reading the others. */
-@Composable
-private fun Stats(stats: SongStats, modifier: Modifier = Modifier) {
-    val none = "–"
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        StatRow(
-            listOf(
-                Stat("#${stats.best.position}", stringResource(R.string.stat_best), stats.best.year.toString()),
-                Stat("#${stats.average}", stringResource(R.string.stat_average)),
-                Stat("#${stats.worst.position}", stringResource(R.string.stat_lowest), stats.worst.year.toString()),
-            ),
-        )
-        StatRow(
-            listOf(
-                Stat(
-                    "${stats.editions}/${stats.totalEditions}",
-                    stringResource(R.string.stat_editions),
-                    if (stats.currentStreak in 2..<stats.editions) {
-                        stringResource(R.string.stat_streak, stats.currentStreak)
-                    } else {
-                        stringResource(R.string.stat_since, stats.firstYear)
-                    },
-                ),
-                Stat(stats.biggestRise?.let { "▲${it.second}" } ?: none, stringResource(R.string.stat_biggest_rise), stats.biggestRise?.first?.toString()),
-                Stat(stats.biggestFall?.let { "▼${it.second}" } ?: none, stringResource(R.string.stat_biggest_fall), stats.biggestFall?.first?.toString()),
-            ),
-        )
-    }
-}
 
 /** A place to listen to the song: [direct] when NPO's song page links to it, else a [search] there. */
 private class ListenService(val name: String, @DrawableRes val icon: Int, val tint: Color?, val direct: String?, val search: String)

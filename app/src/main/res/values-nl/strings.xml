@@ -60,16 +60,10 @@
     <string name="status_last_checked">Laatst gecontroleerd %1$s</string>
 
     <string name="song_history">Positie door de jaren heen</string>
-    <string name="song_per_edition">Per editie</string>
     <string name="song_in_edition">In %1$d</string>
     <string name="stat_best">Hoogste</string>
-    <string name="stat_lowest">Laagste</string>
     <string name="stat_editions">Edities</string>
-    <string name="stat_since">sinds %1$d</string>
     <string name="stat_average">Gemiddeld</string>
-    <string name="stat_biggest_rise">Grootste stijging</string>
-    <string name="stat_biggest_fall">Grootste daling</string>
-    <string name="stat_streak">laatste %1$d op rij</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <string name="favorites_empty_title">Nog geen favorieten</string>

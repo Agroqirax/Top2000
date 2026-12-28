@@ -16,21 +16,6 @@ import nl.agroqirax.top2000.data.db.HistoryPoint
 import nl.agroqirax.top2000.data.db.TrackDetailsEntity
 import nl.agroqirax.top2000.data.db.TrackEntity
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
-import kotlin.math.roundToInt
-
-data class SongStats(
-    val best: HistoryPoint,
-    val worst: HistoryPoint,
-    val editions: Int,
-    val totalEditions: Int,
-    val average: Int,
-    val firstYear: Int,
-    /** (year, places) of the biggest climb between consecutive editions. */
-    val biggestRise: Pair<Int, Int>?,
-    val biggestFall: Pair<Int, Int>?,
-    /** Consecutive editions up to and including the latest one. */
-    val currentStreak: Int,
-)
 
 data class SongState(
     val track: TrackEntity? = null,
@@ -40,7 +25,6 @@ data class SongState(
     val latestYear: Int? = null,
     val latest: HistoryPoint? = null,
     val previousOfLatest: Int? = null,
-    val stats: SongStats? = null,
     /** Links and story from the NPO song page, once fetched. */
     val details: TrackDetailsEntity? = null,
 )
@@ -74,7 +58,6 @@ class SongViewModel(container: AppContainer, private val trackId: String) : View
             latestYear = latestYear,
             latest = latest,
             previousOfLatest = prevYear?.let(byYear::get)?.position,
-            stats = stats(history, years),
             details = extra,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongState())
@@ -88,31 +71,5 @@ class SongViewModel(container: AppContainer, private val trackId: String) : View
 
     fun toggleFavorite() {
         viewModelScope.launch { favorites.toggle(trackId, state.value.isFavorite) }
-    }
-
-    private fun stats(history: List<HistoryPoint>, years: List<Int>): SongStats? {
-        if (history.isEmpty()) return null
-        val byYear = history.associateBy { it.year }
-        var rise: Pair<Int, Int>? = null
-        var fall: Pair<Int, Int>? = null
-        years.zipWithNext().forEach { (a, b) ->
-            val pa = byYear[a] ?: return@forEach
-            val pb = byYear[b] ?: return@forEach
-            val delta = pa.position - pb.position
-            if (delta > 0 && delta > (rise?.second ?: 0)) rise = b to delta
-            if (delta < 0 && -delta > (fall?.second ?: 0)) fall = b to -delta
-        }
-        val streak = years.asReversed().takeWhile { it in byYear }.size
-        return SongStats(
-            best = history.minBy { it.position },
-            worst = history.maxBy { it.position },
-            editions = history.size,
-            totalEditions = years.size,
-            average = history.map { it.position }.average().roundToInt(),
-            firstYear = history.minOf { it.year },
-            biggestRise = rise,
-            biggestFall = fall,
-            currentStreak = streak,
-        )
     }
 }
