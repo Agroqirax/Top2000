@@ -74,7 +74,7 @@ import nl.agroqirax.top2000.ui.components.blockFocusWhen
 import nl.agroqirax.top2000.ui.components.isTv
 import nl.agroqirax.top2000.ui.debug.DebugScreen
 import nl.agroqirax.top2000.ui.importer.ImportScreen
-import nl.agroqirax.top2000.ui.list.ListFilter
+import nl.agroqirax.top2000.ui.list.Filters
 import nl.agroqirax.top2000.ui.list.ListRequest
 import nl.agroqirax.top2000.ui.list.TimelineScreen
 import nl.agroqirax.top2000.ui.player.LivingRoom
@@ -101,7 +101,7 @@ import nl.agroqirax.top2000.ui.votes.VoteListScreen
 @Serializable data class SearchRoute(
     val query: String = "",
     val year: Int? = null,
-    val filter: ListFilter = ListFilter.ALL,
+    val filters: Filters = Filters(),
     val inEdition: Boolean = false,
 ) : NavKey
 @Serializable data class SongRoute(val trackId: String) : NavKey
@@ -337,11 +337,7 @@ private fun TouchApp(launchRequest: LaunchRequest?, onLaunchHandled: () -> Unit,
                                     TimelineScreen(
                                         player = ui.takeIf { !sideBySide },
                                         onOpenSong = openSong,
-                                        // Songs that dropped out aren't in the edition: then the search is of every song.
-                                        onOpenSearch = { year, filter ->
-                                            val dropouts = filter == ListFilter.DROPOUTS
-                                            search(SearchRoute(year = year, filter = if (dropouts) ListFilter.ALL else filter, inEdition = !dropouts))
-                                        },
+                                        onOpenSearch = { year, filters -> search(SearchRoute(year = year, filters = filters, inEdition = true)) },
                                         onOpenSettings = { if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute) },
                                         request = listRequest,
                                         onRequestShown = { listRequest = null },
@@ -351,7 +347,7 @@ private fun TouchApp(launchRequest: LaunchRequest?, onLaunchHandled: () -> Unit,
                                     VoteListScreen(DeepLink.Votes(route.round, route.id), onOpenSong = openSong, onBack = back)
                                 }
                                 entry<SearchRoute> { route ->
-                                    SearchScreen(onOpenSong = openSong, onOpenArtist = openArtist, onBack = back, preset = SearchPreset(route.query, route.year, route.filter, route.inEdition))
+                                    SearchScreen(onOpenSong = openSong, onOpenArtist = openArtist, onBack = back, preset = SearchPreset(route.query, route.year, route.filters, route.inEdition))
                                 }
                                 entry<ArtistRoute> { route ->
                                     ArtistScreen(route.name, onOpenSong = openSong, onCompare = openCompare, onBack = back)

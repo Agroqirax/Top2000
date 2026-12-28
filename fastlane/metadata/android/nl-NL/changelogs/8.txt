@@ -1,10 +1,10 @@
 • Eén pagina: de speler staat in de lijst, bij het nummer van nu
 • Tik op hoes of video voor afspelen/pauze
-• Liggend: de speler blijft naast lijst, songtekst en nummers staan
+• Liggend: de speler blijft naast lijst, songtekst en nummers
 • Nieuw filter: nummers die eruit zijn
 • Songtekst gelijkzetten kan ook bij tv of radio
 • Favorieten is nu een filter, importeren zit bij Instellingen, Statistieken weg
 • Woonkamermodus is er alleen nog op Android TV
 • Programmahoes ontbreekt niet meer
-• Zoeken vindt ook artiesten
+• Zoeken: artiesten, filters als lijst
 • Nieuwe nummer- en artiestpagina's

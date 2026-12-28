@@ -214,11 +214,11 @@ private fun AddSongSheet(exclude: Set<String>, onPick: (String) -> Unit, onDismi
     ) {
         SearchField("", search::setQuery, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
-        SearchChips(state, search)
+        SearchChips(search)
         Spacer(Modifier.height(4.dp))
         LazyColumn(Modifier.fillMaxWidth().height(420.dp).clearFocusOnDrag()) {
             items(state.results.filter { it.trackId !in exclude }, key = { it.trackId }) { row ->
-                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
+                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null, showTime = !state.droppedOut, showDelta = !state.droppedOut)
             }
         }
     }

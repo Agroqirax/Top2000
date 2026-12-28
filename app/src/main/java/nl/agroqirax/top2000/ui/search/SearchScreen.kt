@@ -1,21 +1,50 @@
 package nl.agroqirax.top2000.ui.search
 
-import nl.agroqirax.top2000.ui.list.FastScroller
-import nl.agroqirax.top2000.ui.components.SortMenu
-import nl.agroqirax.top2000.data.prefs.ListSort
-import nl.agroqirax.top2000.ui.components.TimeFormat
-import androidx.compose.material3.Surface
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.ui.text.font.FontWeight
-import nl.agroqirax.top2000.ui.components.rememberSelectedFocus
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -26,43 +55,12 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +68,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,40 +80,45 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.res.pluralStringResource
-import kotlinx.coroutines.flow.onStart
-import java.util.concurrent.ConcurrentHashMap
 import nl.agroqirax.top2000.core.text.ArtistCredits
 import nl.agroqirax.top2000.core.text.ArtistIndex
 import nl.agroqirax.top2000.core.text.CreditArtist
-import nl.agroqirax.top2000.ui.components.CoverImage
-import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.core.text.TextNormalizer
 import nl.agroqirax.top2000.data.db.SearchRow
+import nl.agroqirax.top2000.data.prefs.ListSort
 import nl.agroqirax.top2000.data.repo.FavoritesRepository
 import nl.agroqirax.top2000.ui.components.AppIcon
+import nl.agroqirax.top2000.ui.components.CoverImage
+import nl.agroqirax.top2000.ui.components.CoverSong
 import nl.agroqirax.top2000.ui.components.EmptyState
+import nl.agroqirax.top2000.ui.components.LEAD_WIDTH
+import nl.agroqirax.top2000.ui.components.SortMenu
+import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
+import nl.agroqirax.top2000.ui.components.rememberSelectedFocus
+import nl.agroqirax.top2000.ui.list.FastScroller
+import nl.agroqirax.top2000.ui.list.FilterRow
+import nl.agroqirax.top2000.ui.list.Filters
 import nl.agroqirax.top2000.ui.list.ListFilter
+import nl.agroqirax.top2000.ui.list.SectionHeader
 
 /**
- * How a search starts: the list it's opened from sets its chips (its edition and filter).
+ * How a search starts: the list it's opened from sets its chips (its edition and filters).
  * [inEdition]: only songs in [year]'s list (latest if null).
  */
 data class SearchPreset(
     val query: String = "",
     val year: Int? = null,
-    val filter: ListFilter = ListFilter.ALL,
+    val filters: Filters = Filters(),
     val inEdition: Boolean = false,
 )
 
@@ -124,10 +128,23 @@ private const val MIN_PER_GROUP = 3
 /** Artists shown at most, above the songs: typing on narrows them down. */
 private const val MAX_ARTISTS = 3
 
-/** The chips that work within one edition: they imply "in that edition". */
-private val MOVEMENT = listOf(ListFilter.NEW, ListFilter.REENTRIES, ListFilter.RISERS, ListFilter.FALLERS, ListFilter.UNCHANGED)
+/** What the chips are set to. [inEdition]: only songs in the chosen edition's list. */
+private data class Chips(val filters: Filters, val inEdition: Boolean)
 
-private data class Chips(val favorites: Boolean, val inEdition: Boolean, val movement: ListFilter?)
+/** What the chips show. They don't wait for the songs, which take a moment to load. */
+data class SearchBar(
+    val filters: Filters = Filters(),
+    val inEdition: Boolean = false,
+    /** The edition [inEdition] and most of [filters] are about. */
+    val year: Int? = null,
+    /** The edition before [year], null for the first. */
+    val previousYear: Int? = null,
+    /** Every edition, newest first; empty until loaded. */
+    val years: List<Int> = emptyList(),
+)
+
+/** The chips in force, with the rows of [SearchBar.previousYear]'s list for [ListFilter.DROPOUTS] only. */
+private class Selection(val bar: SearchBar, val previousRows: List<SearchRow>)
 
 /** A line of the results: an artist, a song, or the header of a group. */
 sealed interface SearchItem {
@@ -150,6 +167,11 @@ sealed interface SearchItem {
         override val key: Any get() = "h$time"
     }
 
+    /** The songs after it were in the edition before, and have their position in that. */
+    data object DroppedOut : SearchItem {
+        override val key: Any get() = "dropped"
+    }
+
     /** The [count] songs after it aren't in the edition's list. */
     data class NotInList(val count: Int) : SearchItem {
         override val key: Any get() = "out"
@@ -158,23 +180,22 @@ sealed interface SearchItem {
 
 data class SearchState(
     val query: String = "",
-    val years: List<Int> = emptyList(),
-    /** The edition rows show their position in, and [inEdition] and [movement] are about. */
-    val year: Int? = null,
-    val favorites: Boolean = false,
-    val inEdition: Boolean = false,
-    /** One of [MOVEMENT], or null. */
-    val movement: ListFilter? = null,
+    /** The chips [results] are for. */
+    val bar: SearchBar = SearchBar(),
+    val loading: Boolean = true,
     val sort: ListSort = ListSort(),
     /** The songs found, in order. */
     val results: List<SearchRow> = emptyList(),
     /** The artists found, then [results] with their group headers. */
     val items: List<SearchItem> = emptyList(),
-)
+) {
+    /** The songs' positions are from the edition before: their movement and time would mislead. */
+    val droppedOut: Boolean get() = bar.filters.list == ListFilter.DROPOUTS
+}
 
 /**
  * Searches every song that was ever in the Top 2000, in memory (≈5k rows), by words or position,
- * narrowed by the chips: favourites, in an edition's list, and that list's movers. With nothing
+ * narrowed by the chips: an edition's list or every song, and the list's own filters. With nothing
  * typed it lists all the chips let through. Songs in the edition's list come first, by position
  * and grouped ([ListSort]); the rest after them, best-placed ever first. Risers and fallers go
  * by how far they moved instead, without groups.
@@ -188,11 +209,7 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
     private val settings = container.settings
     private val query = MutableStateFlow(preset.query)
     private val chosenYear = MutableStateFlow(preset.year)
-    private val chips = MutableStateFlow(
-        preset.filter.takeIf { it in MOVEMENT }.let { movement ->
-            Chips(favorites = preset.filter == ListFilter.FAVORITES, inEdition = preset.inEdition || movement != null, movement = movement)
-        },
-    )
+    private val chips = MutableStateFlow(Chips(preset.filters, preset.inEdition || preset.filters.list != null))
     private val years = container.db.editions().observeAll().map { eds -> eds.map { it.year } }.distinctUntilChanged()
     private val year = combine(chosenYear, years) { y, all -> y?.takeIf { it in all } ?: all.firstOrNull() }.distinctUntilChanged()
     private val rows = year.flatMapLatest { y -> if (y == null) flowOf(emptyList()) else container.db.tracks().searchRows(y) }
@@ -202,27 +219,54 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
         rs to split?.let { ArtistIndex(rs, SearchRow::artist, it) }
     }.flowOn(Dispatchers.Default)
 
-    // Remembered: the order and groups last chosen, in any search.
-    private val options = combine(chips, settings.listSort) { c, o -> c to o }
+    private val chosen = combine(chips, year, years) { c, y, all ->
+        val previous = all.filter { y != null && it < y }.maxOrNull()
+        // Nothing can have dropped out of the first edition.
+        val filters = if (c.filters.list == ListFilter.DROPOUTS && previous == null) c.filters.copy(list = null) else c.filters
+        SearchBar(filters, c.inEdition, y, previous, all)
+    }.distinctUntilChanged()
 
-    val state: StateFlow<SearchState> = combine(query, options, years, year, library) { q, (c, o), all, y, (rs, artists) ->
+    val bar: StateFlow<SearchBar> = chosen.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        SearchBar(preset.filters, chips.value.inEdition, preset.year),
+    )
+
+    // Together with the previous edition's songs, so there's no moment without results while those load.
+    private val selection = chosen.flatMapLatest { b ->
+        val previous = b.previousYear.takeIf { b.filters.list == ListFilter.DROPOUTS }
+        if (previous == null) flowOf(Selection(b, emptyList())) else container.db.tracks().searchRows(previous).map { Selection(b, it) }
+    }
+
+    // Remembered: the order and groups last chosen, in any search.
+    private val options = combine(selection, settings.listSort) { s, o -> s to o }
+
+    val state: StateFlow<SearchState> = combine(query, options, library) { q, (selection, o), (rs, artists) ->
+        val bar = selection.bar
+        val filters = bar.filters
         val words = TextNormalizer.tokens(TextNormalizer.title(q))
         val number = q.trim().toIntOrNull()
-        fun chosen(r: SearchRow) = (!c.favorites || r.isFavorite) &&
-            (!c.inEdition || r.position != null) &&
-            (c.movement == null || r.moved(c.movement))
-        val found = rs.filter { r ->
-            (words.isEmpty() || (number != null && r.position == number) || words.all { r.searchText.contains(it) }) && chosen(r)
+        val candidates = if (filters.list == ListFilter.DROPOUTS) {
+            val current = rs.mapNotNullTo(HashSet()) { r -> r.trackId.takeIf { r.position != null } }
+            selection.previousRows.filter { it.position != null && it.trackId !in current && (!filters.favorites || it.isFavorite) }
+        } else {
+            rs.filter { r -> (!bar.inEdition || r.position != null) && r.passes(filters) }
         }
-        val artistItems = artists?.find(q).orEmpty().asSequence().filter { it.songs.any(::chosen) }.take(MAX_ARTISTS).map { a ->
+        val found = candidates.filter { r ->
+            words.isEmpty() || (number != null && r.position == number) || words.all { r.searchText.contains(it) }
+        }
+        val ids = candidates.mapTo(HashSet()) { it.trackId }
+        val artistItems = artists?.find(q).orEmpty().asSequence().filter { a -> a.songs.any { it.trackId in ids } }.take(MAX_ARTISTS).map { a ->
             SearchItem.Artist(a.name, a.songs.size, a.songs.firstOrNull { it.best != null } ?: a.songs.first(), "artist:${a.key}")
         }.toList()
-        val items = when (c.movement) {
-            ListFilter.RISERS -> found.sortedByDescending { it.previousPosition!! - it.position!! }.ordered(o).map(SearchItem::Song)
-            ListFilter.FALLERS -> found.sortedByDescending { it.position!! - it.previousPosition!! }.ordered(o).map(SearchItem::Song)
+        val items = when (filters.list) {
+            // The biggest movers first, whatever the order, as in the edition's list.
+            ListFilter.RISERS -> found.sortedByDescending { it.previousPosition!! - it.position!! }.map(SearchItem::Song)
+            ListFilter.FALLERS -> found.sortedByDescending { it.position!! - it.previousPosition!! }.map(SearchItem::Song)
+            ListFilter.DROPOUTS -> found.sortedBy { it.position }.ordered(o).map(SearchItem::Song).let { if (it.isEmpty()) it else listOf(SearchItem.DroppedOut) + it }
             else -> grouped(found, o)
         }
-        SearchState(q, all, y, c.favorites, c.inEdition, c.movement, o, items.mapNotNull { (it as? SearchItem.Song)?.row }, artistItems + items)
+        SearchState(q, bar, loading = false, o, items.mapNotNull { (it as? SearchItem.Song)?.row }, artistItems + items)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchState())
@@ -231,8 +275,6 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
         query.value = value
     }
 
-    fun toggleFavorites() = chips.update { it.copy(favorites = !it.favorites) }
-
     fun setSort(value: ListSort) {
         viewModelScope.launch { settings.setListSort(value) }
     }
@@ -240,12 +282,11 @@ class SearchViewModel(container: AppContainer, preset: SearchPreset = SearchPres
     /** Only songs in [value]'s list; null: every song (positions still shown for the edition chosen last). */
     fun setEdition(value: Int?) {
         if (value != null) chosenYear.value = value
-        chips.update { if (value == null) it.copy(inEdition = false, movement = null) else it.copy(inEdition = true) }
+        chips.update { if (value != null) it.copy(inEdition = true) else Chips(it.filters.copy(list = null), inEdition = false) }
     }
 
-    fun toggleMovement(value: ListFilter) = chips.update {
-        if (it.movement == value) it.copy(movement = null) else it.copy(movement = value, inEdition = true)
-    }
+    /** All but favourites are about an edition's list: those go to the edition chosen last. */
+    fun setFilters(value: Filters) = chips.update { Chips(value, it.inEdition || value.list != null) }
 
     fun toggleFavorite(row: SearchRow) = viewModelScope.launch { favorites.toggle(row.trackId, row.isFavorite) }
 }
@@ -287,16 +328,15 @@ private fun grouped(found: List<SearchRow>, sort: ListSort): List<SearchItem> {
     }
 }
 
-private fun SearchRow.moved(filter: ListFilter): Boolean {
-    val position = position ?: return false
-    return when (filter) {
-        ListFilter.NEW -> previousPosition == null && !isReentry
-        ListFilter.REENTRIES -> isReentry
-        ListFilter.RISERS -> previousPosition != null && previousPosition > position
-        ListFilter.FALLERS -> previousPosition != null && previousPosition < position
-        ListFilter.UNCHANGED -> previousPosition == position
-        else -> true
-    }
+private fun SearchRow.passes(filters: Filters): Boolean = (!filters.favorites || isFavorite) && when (filters.list) {
+    null -> true
+    ListFilter.NEW -> position != null && previousPosition == null && !isReentry
+    ListFilter.REENTRIES -> isReentry
+    ListFilter.RISERS -> position != null && previousPosition != null && previousPosition > position
+    ListFilter.FALLERS -> position != null && previousPosition != null && previousPosition < position
+    ListFilter.UNCHANGED -> position != null && previousPosition == position
+    // Not in this edition's rows: see SearchViewModel.
+    ListFilter.DROPOUTS -> false
 }
 
 @Composable
@@ -317,10 +357,10 @@ fun SearchScreen(onOpenSong: (String) -> Unit, onOpenArtist: (String) -> Unit, o
         },
     ) { padding ->
         Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
-            SearchChips(state, vm)
-            if (state.items.isEmpty() && state.years.isNotEmpty()) {
+            SearchChips(vm)
+            if (state.items.isEmpty() && !state.loading) {
                 Box(Modifier.aboveMiniPlayer().fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.search_all_empty))
+                    EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(if (state.bar.inEdition || state.bar.filters.active) R.string.list_empty_body else R.string.search_all_empty))
                 }
             }
             SearchResults(state, onOpenSong, onOpenArtist, vm::toggleFavorite, PaddingValues(top = 4.dp, bottom = padding.bottomWithOverlay()))
@@ -338,17 +378,19 @@ private fun SearchResults(
     contentPadding: PaddingValues,
 ) {
     val items = state.items
-    val notInList = items.firstNotNullOfOrNull { it as? SearchItem.NotInList }?.let { stringResource(R.string.favorites_not_in_list, it.count, state.year ?: 0) }
+    val notInList = items.firstNotNullOfOrNull { it as? SearchItem.NotInList }?.let { stringResource(R.string.favorites_not_in_list, it.count, state.bar.year ?: 0) }
+    val droppedOut = stringResource(R.string.list_dropped_out, state.bar.previousYear ?: 0, state.bar.year ?: 0)
     fun title(item: SearchItem): String? = when (item) {
         is SearchItem.Hundred -> "${item.start}–${item.start + 99}"
         is SearchItem.Hour -> "${TimeFormat.day(item.time)} · ${TimeFormat.time(item.time)}"
         is SearchItem.NotInList -> notInList
+        SearchItem.DroppedOut -> droppedOut
         is SearchItem.Song, is SearchItem.Artist -> null
     }
-    // For each item, the index of the header of its group; -1 before any (risers, fallers and few results have none).
+    // For each item, the index of the header of its group; -1 where there are none (risers, fallers, few results), or just one for all.
     val sections = remember(items) {
         var header = -1
-        IntArray(items.size) { i -> if (items[i] !is SearchItem.Song && items[i] !is SearchItem.Artist) header = i; header }
+        IntArray(items.size) { i -> if (items[i] is SearchItem.Hundred || items[i] is SearchItem.Hour || items[i] is SearchItem.NotInList) header = i; header }
     }
     val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
@@ -357,12 +399,19 @@ private fun SearchResults(
                 when (item) {
                     is SearchItem.Song -> item(key = item.key) {
                         val row = item.row
-                        TrackRow(row.toTimelineRow(), onClick = { onOpenSong(row.trackId) }, onToggleFavorite = { onToggleFavorite(row) }, modifier = Modifier.animateItem())
+                        TrackRow(
+                            row.toTimelineRow(),
+                            onClick = { onOpenSong(row.trackId) },
+                            onToggleFavorite = { onToggleFavorite(row) },
+                            showTime = !state.droppedOut,
+                            showDelta = !state.droppedOut,
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                     is SearchItem.Artist -> item(key = item.key) {
                         ArtistRow(item, onClick = { onOpenArtist(item.name) }, modifier = Modifier.animateItem())
                     }
-                    else -> stickyHeader(key = item.key) { GroupHeader(title(item).orEmpty()) }
+                    else -> stickyHeader(key = item.key) { SectionHeader(title(item).orEmpty()) }
                 }
             }
         }
@@ -383,14 +432,17 @@ private fun SearchResults(
     }
 }
 
-/** An artist, told apart from the songs by the round picture. */
+/** An artist, told apart from the songs by the round picture, and a person where those have their position. */
 @Composable
 private fun ArtistRow(artist: SearchItem.Artist, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Box(Modifier.width(LEAD_WIDTH), contentAlignment = Alignment.CenterEnd) {
+            Icon(painterResource(R.drawable.ic_person), null, tint = MaterialTheme.colorScheme.outline)
+        }
         CoverImage(artist.best.coverUrl, 48.dp, corner = 24.dp, song = CoverSong(artist.best.artist, artist.best.title))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(artist.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -401,19 +453,6 @@ private fun ArtistRow(artist: SearchItem.Artist, onClick: () -> Unit, modifier: 
                 maxLines = 1,
             )
         }
-    }
-}
-
-@Composable
-private fun GroupHeader(title: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
     }
 }
 
@@ -500,98 +539,48 @@ fun Modifier.clearFocusOnDrag(): Modifier = composed {
 }
 
 /**
- * The chips under the [SearchField], the same everywhere: Favourites, then apart from it the
- * edition (a menu of years, or every song) and that edition's movers.
+ * The chips under the [SearchField], the same everywhere: the edition (a menu of years, or all of
+ * them), then the filters of the edition's list.
  */
 @Composable
-fun SearchChips(state: SearchState, vm: SearchViewModel, modifier: Modifier = Modifier) {
-    // Centred: a chip is drawn in the middle of its taller touch area, the divider isn't.
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier,
-    ) {
+fun SearchChips(vm: SearchViewModel, modifier: Modifier = Modifier) {
+    val bar by vm.bar.collectAsStateWithLifecycle()
+    FilterRow(bar.filters, firstEdition = bar.years.isNotEmpty() && bar.previousYear == null, vm::setFilters, modifier) {
+        item { EditionChip(bar, vm::setEdition) }
         item {
-            FilterChip(
-                selected = state.favorites,
-                onClick = vm::toggleFavorites,
-                label = { Text(stringResource(R.string.filter_favorites)) },
-                leadingIcon = { ChipIcon(ListFilter.FAVORITES) },
-            )
-        }
-        // Favourites is about you, the rest about an edition's list.
-        item {
-            Box(Modifier.height(FilterChipDefaults.Height), contentAlignment = Alignment.Center) {
-                VerticalDivider(Modifier.height(FilterChipDefaults.Height * 0.75f), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
-        item { EditionChip(state, vm) }
-        items(MOVEMENT) { f ->
-            FilterChip(
-                selected = state.movement == f,
-                onClick = { vm.toggleMovement(f) },
-                label = { Text(stringResource(filterLabel(f))) },
-                leadingIcon = { ChipIcon(f) },
-            )
+            VerticalDivider(Modifier.height(FilterChipDefaults.Height * 0.75f), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
 
-/** "In 2025 ▾": a menu to pick the edition, or every song. */
+/** "In 2025 ▾" or "All years ▾": a menu to pick the edition, or every song. */
 @Composable
-private fun EditionChip(state: SearchState, vm: SearchViewModel) {
-    val year = state.year ?: return
+private fun EditionChip(bar: SearchBar, onChoose: (Int?) -> Unit) {
+    val year = bar.year.takeIf { bar.inEdition }
     var open by remember { mutableStateOf(false) }
     Box {
         FilterChip(
-            selected = state.inEdition,
+            selected = bar.inEdition,
             onClick = { open = true },
-            label = { Text(stringResource(R.string.search_in_edition, year)) },
+            label = { Text(if (year != null) stringResource(R.string.search_in_edition, year) else stringResource(R.string.search_all_years)) },
             leadingIcon = { AppIcon(R.drawable.ic_calendar, null, Modifier.size(FilterChipDefaults.IconSize)) },
             trailingIcon = { AppIcon(R.drawable.ic_expand_more, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val selected = rememberSelectedFocus()
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.search_all_songs), fontWeight = if (!state.inEdition) FontWeight.Bold else null) },
-                onClick = { vm.setEdition(null); open = false },
-                modifier = if (!state.inEdition) Modifier.focusRequester(selected) else Modifier,
+                text = { Text(stringResource(R.string.search_all_years), fontWeight = if (!bar.inEdition) FontWeight.Bold else null) },
+                onClick = { onChoose(null); open = false },
+                modifier = if (!bar.inEdition) Modifier.focusRequester(selected) else Modifier,
             )
-            state.years.forEach { y ->
-                val chosen = state.inEdition && y == year
+            bar.years.forEach { y ->
+                val chosen = y == year
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.search_in_edition, y), fontWeight = if (chosen) FontWeight.Bold else null) },
-                    onClick = { vm.setEdition(y); open = false },
+                    onClick = { onChoose(y); open = false },
                     modifier = if (chosen) Modifier.focusRequester(selected) else Modifier,
                 )
             }
         }
     }
-}
-
-fun filterIcon(f: ListFilter): Int = when (f) {
-    ListFilter.ALL -> R.drawable.ic_list
-    ListFilter.FAVORITES -> R.drawable.ic_favorite
-    ListFilter.NEW -> R.drawable.ic_new
-    ListFilter.REENTRIES -> R.drawable.ic_replay
-    ListFilter.RISERS -> R.drawable.ic_trending_up
-    ListFilter.FALLERS -> R.drawable.ic_trending_down
-    ListFilter.UNCHANGED -> R.drawable.ic_trending_flat
-    ListFilter.DROPOUTS -> R.drawable.ic_dropped_out
-}
-
-/** [f]'s icon, sized for a chip. */
-@Composable
-fun ChipIcon(f: ListFilter) = AppIcon(filterIcon(f), null, Modifier.size(FilterChipDefaults.IconSize))
-
-fun filterLabel(f: ListFilter): Int = when (f) {
-    ListFilter.ALL -> R.string.filter_all
-    ListFilter.FAVORITES -> R.string.filter_favorites
-    ListFilter.NEW -> R.string.filter_new
-    ListFilter.REENTRIES -> R.string.filter_reentries
-    ListFilter.RISERS -> R.string.filter_risers
-    ListFilter.FALLERS -> R.string.filter_fallers
-    ListFilter.UNCHANGED -> R.string.filter_unchanged
-    ListFilter.DROPOUTS -> R.string.filter_dropouts
 }

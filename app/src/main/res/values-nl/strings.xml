@@ -39,7 +39,7 @@
     <string name="search_all_hint">Nummer of artiest</string>
     <string name="search_all_empty">Geen enkel nummer uit welke editie dan ook komt overeen.</string>
     <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
-    <string name="search_all_songs">Alle nummers</string>
+    <string name="search_all_years">Alle jaren</string>
     <string name="sort_order">Volgorde</string>
     <string name="sort_ascending">Oplopend</string>
     <string name="sort_descending">Aflopend</string>

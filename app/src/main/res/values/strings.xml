@@ -49,7 +49,7 @@
     <string name="search_all_hint">Song or artist</string>
     <string name="search_all_empty">No song in any edition matches.</string>
     <string name="search_in_edition" tools:ignore="PluralsCandidate">In %1$d</string>
-    <string name="search_all_songs">All songs</string>
+    <string name="search_all_years">All years</string>
     <string name="sort_order">Order</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>

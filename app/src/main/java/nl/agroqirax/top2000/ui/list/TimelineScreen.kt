@@ -1,19 +1,10 @@
 package nl.agroqirax.top2000.ui.list
 
-import nl.agroqirax.top2000.ui.components.SortMenu
-import nl.agroqirax.top2000.ui.search.ChipIcon
-import nl.agroqirax.top2000.ui.search.filterLabel
-import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
-import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Stable
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,14 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FabPosition
-import nl.agroqirax.top2000.ui.components.FloatingPill
-import nl.agroqirax.top2000.ui.components.OnUserScroll
-import nl.agroqirax.top2000.ui.components.SelfScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,15 +48,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.EmptyState
+import nl.agroqirax.top2000.ui.components.FloatingPill
+import nl.agroqirax.top2000.ui.components.OnUserScroll
+import nl.agroqirax.top2000.ui.components.SelfScroll
+import nl.agroqirax.top2000.ui.components.SortMenu
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import nl.agroqirax.top2000.ui.components.TrackRow
 import nl.agroqirax.top2000.ui.components.YearPicker
+import nl.agroqirax.top2000.ui.components.aboveMiniPlayer
+import nl.agroqirax.top2000.ui.components.bottomWithOverlay
 import nl.agroqirax.top2000.ui.player.CompactPlayer
 import nl.agroqirax.top2000.ui.player.PlayerTheme
 import nl.agroqirax.top2000.ui.player.PlayerUi
@@ -108,7 +103,7 @@ internal fun TimelineScreen(
     player: PlayerUi?,
     onOpenSong: (String) -> Unit,
     /** Opens the search, starting with this list's edition and filter. */
-    onOpenSearch: (year: Int?, filter: ListFilter) -> Unit,
+    onOpenSearch: (year: Int?, filters: Filters) -> Unit,
     onOpenSettings: () -> Unit,
     request: Int? = null,
     onRequestShown: () -> Unit = {},
@@ -116,10 +111,11 @@ internal fun TimelineScreen(
     val context = LocalContext.current
     val vm: TimelineViewModel = viewModel { TimelineViewModel(context.container) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val filters by vm.filters.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val grouped = state.filter == ListFilter.ALL
+    val grouped = !state.filters.active
     val byHour = state.sort.byTime && state.hasSchedule
-    val droppedOut = if (state.filter == ListFilter.DROPOUTS && state.rows.isNotEmpty()) {
+    val droppedOut = if (state.filters.list == ListFilter.DROPOUTS && state.rows.isNotEmpty()) {
         stringResource(R.string.list_dropped_out, state.previousYear ?: 0, state.year ?: 0)
     } else {
         null
@@ -142,7 +138,7 @@ internal fun TimelineScreen(
     val playerIndex = if (inList == null) -1 else items.indexOf(ListItem.Player)
     val liveIndex = when {
         playerIndex >= 0 -> if (live) playerIndex else -1
-        else -> state.livePosition?.takeIf { state.filter != ListFilter.DROPOUTS }
+        else -> state.livePosition?.takeIf { state.filters.list != ListFilter.DROPOUTS }
             ?.let { pos -> items.indexOfFirst { it is ListItem.Song && it.row.position == pos } } ?: -1
     }
 
@@ -173,7 +169,7 @@ internal fun TimelineScreen(
         if (request == ListRequest.NOW) {
             showNow()
         } else {
-            vm.setFilter(ListFilter.ALL)
+            vm.setFilters(Filters())
             vm.selectYear(request)
         }
         requestShown()
@@ -194,7 +190,7 @@ internal fun TimelineScreen(
                         }
                     }
                     SortMenu(state.sort, vm::setSort)
-                    IconButton(onClick = { onOpenSearch(state.year, state.filter) }) {
+                    IconButton(onClick = { onOpenSearch(state.year, state.filters) }) {
                         AppIcon(R.drawable.ic_search, stringResource(R.string.action_search))
                     }
                     IconButton(onClick = onOpenSettings) { AppIcon(R.drawable.ic_settings, stringResource(R.string.nav_settings)) }
@@ -220,19 +216,17 @@ internal fun TimelineScreen(
                     CollapsingPlayer(pinned, collapse, playerWidth, onExpand = ::showNow, Modifier.padding(horizontal = PLAYER_MARGIN))
                 }
                 if (!low || filtersOpen || !grouped) {
-                    FilterRow(
-                        state.filter,
-                        // Nothing can have dropped out of the first edition.
-                        filters = ListFilter.entries.filter { it != ListFilter.DROPOUTS || state.previousYear != null },
-                        onSelect = { f ->
-                            vm.setFilter(f)
-                            if (f == ListFilter.ALL) collapse.expand() else collapse.collapse()
-                        },
-                    )
+                    val change: (Filters) -> Unit = { f ->
+                        vm.setFilters(f)
+                        if (f.active) collapse.collapse() else collapse.expand()
+                    }
+                    FilterRow(filters, firstEdition = state.year != null && state.previousYear == null, onChange = change) {
+                        item { AllChip(filters, change) }
+                    }
                 }
                 if (items.isEmpty() && !state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (state.filter == ListFilter.FAVORITES) {
+                        if (state.filters == Filters(favorites = true)) {
                             EmptyState(R.drawable.ic_favorite, stringResource(R.string.favorites_empty_title), stringResource(R.string.favorites_empty_body))
                         } else {
                             EmptyState(R.drawable.ic_search, stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
@@ -375,7 +369,7 @@ private fun TimelineList(
                     is ListItem.Song -> item(key = item.key) {
                         val row = item.row
                         // Songs that dropped out have the position of the year before.
-                        val dropped = state.filter == ListFilter.DROPOUTS
+                        val dropped = state.filters.list == ListFilter.DROPOUTS
                         val live = state.livePosition.takeIf { !dropped }
                         TrackRow(
                             row = row,
@@ -468,22 +462,5 @@ internal fun SectionHeader(title: String) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
-    }
-}
-
-@Composable
-private fun FilterRow(selected: ListFilter, filters: List<ListFilter>, onSelect: (ListFilter) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(filters) { f ->
-            FilterChip(
-                selected = f == selected,
-                onClick = { onSelect(if (f == selected) ListFilter.ALL else f) },
-                label = { Text(stringResource(filterLabel(f))) },
-                leadingIcon = { ChipIcon(f) },
-            )
-        }
     }
 }

@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import nl.agroqirax.top2000.R
@@ -32,7 +34,7 @@ import nl.agroqirax.top2000.data.db.TimelineRow
 /**
  * The row for a song, wherever songs are listed: position, cover, title, then movement, artist and
  * release year, the planned time and a heart. A song not in the list has no position (nor
- * movement or time), and its cover moves up into the position's place.
+ * movement or time) but a dash, so the covers in a list stay in line.
  *
  * [onToggleFavorite] null: no heart, where picking a song is all a row is for. [showDelta] false
  * where the movement would mislead (a song that dropped out shows the year before's position).
@@ -62,7 +64,7 @@ fun TrackRow(
         modifier
             .clickable(onClick = onClick)
             .background(if (highlighted) colors.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
-            .padding(start = if (row.position > 0) 12.dp else 16.dp, end = if (toggleFavorite != null) 4.dp else 16.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 12.dp, end = if (toggleFavorite != null) 4.dp else 16.dp, top = 6.dp, bottom = 6.dp)
             .alpha(if (played) 0.55f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -108,7 +110,7 @@ fun TrackRow(
 @Composable
 fun UnknownSongRow(artist: String, title: String, coverUrl: String?, modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        modifier.padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Lead(0, coverUrl, CoverSong(artist, title))
@@ -119,13 +121,25 @@ fun UnknownSongRow(artist: String, title: String, coverUrl: String?, modifier: M
     }
 }
 
-/** Position, if there is one, and the cover. */
+/** The width of what's before the cover in a row of any list: at least four digits. */
+internal val LEAD_WIDTH = 52.dp
+
+/** Position, or a dash without one, and the cover. */
 @Composable
 private fun Lead(position: Int, coverUrl: String?, song: CoverSong?) {
     if (position > 0) {
-        PositionNumber(position, Modifier.widthIn(min = 52.dp))
-        Spacer(Modifier.width(12.dp))
+        PositionNumber(position, Modifier.widthIn(min = LEAD_WIDTH))
+    } else {
+        Text(
+            "–",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.outline,
+            textAlign = TextAlign.End,
+            // Says nothing to TalkBack, which reads no position either.
+            modifier = Modifier.width(LEAD_WIDTH).clearAndSetSemantics {},
+        )
     }
+    Spacer(Modifier.width(12.dp))
     CoverImage(coverUrl, 48.dp, song = song)
     Spacer(Modifier.width(12.dp))
 }

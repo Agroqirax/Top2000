@@ -100,9 +100,9 @@ private fun CountdownPicker(onPick: (String?) -> Unit, onClose: () -> Unit) {
                 ) { Text(stringResource(R.string.countdown_pick_next)) }
             }
             item { SearchField("", vm::setQuery, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-            item { SearchChips(state, vm, Modifier.padding(bottom = 4.dp)) }
+            item { SearchChips(vm, Modifier.padding(bottom = 4.dp)) }
             items(state.results, key = { it.trackId }) { row ->
-                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null)
+                TrackRow(row.toTimelineRow(), onClick = { onPick(row.trackId) }, onToggleFavorite = null, showTime = !state.droppedOut, showDelta = !state.droppedOut)
             }
         }
     }

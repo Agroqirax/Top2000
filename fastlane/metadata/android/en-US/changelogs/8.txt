@@ -6,5 +6,5 @@
 • Favourites is now a filter, import is in Settings, Stats is gone
 • Living-room mode is now only on Android TV
 • Fixed the programme cover sometimes missing between songs
-• Search finds artists too
+• Search: artists, same filters as list
 • New song and artist pages
