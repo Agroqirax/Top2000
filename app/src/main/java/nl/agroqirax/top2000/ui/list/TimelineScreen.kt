@@ -56,6 +56,7 @@ import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.EmptyState
 import nl.agroqirax.top2000.ui.components.FloatingPill
+import nl.agroqirax.top2000.ui.components.KeepPlaceOnSort
 import nl.agroqirax.top2000.ui.components.OnUserScroll
 import nl.agroqirax.top2000.ui.components.SelfScroll
 import nl.agroqirax.top2000.ui.components.SortMenu
@@ -241,6 +242,7 @@ internal fun TimelineScreen(
                     onToggleFavorite = vm::toggleFavorite,
                     contentPadding = PaddingValues(bottom = padding.bottomWithOverlay(if (inList != null) 112.dp else 80.dp)),
                     byHour = grouped && byHour,
+                    following = grouped && follow.following && liveIndex >= 0,
                     onScrub = {
                         follow.following = false
                         collapse.collapse()
@@ -343,6 +345,8 @@ private fun TimelineList(
     contentPadding: PaddingValues,
     /** The list has a header per hour: the scrubber goes from hour to hour instead of song to song. */
     byHour: Boolean,
+    /** The list goes along with the song on air, in another order too. */
+    following: Boolean,
     /** A drag of the scrubber starts (it scrolls the list without the list's own drag). */
     onScrub: () -> Unit,
     /** What [ListItem.Player] shows. */
@@ -355,6 +359,7 @@ private fun TimelineList(
         IntArray(items.size) { i -> if (items[i] is ListItem.Header) header = i; header }
     }
     val target = { i: Int -> if (byHour) sections[i] else i }
+    KeepPlaceOnSort(listState, items, state.sort, enabled = !following) { (it as? ListItem.Song)?.key }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,

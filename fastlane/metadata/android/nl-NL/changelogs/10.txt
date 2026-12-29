@@ -1,2 +1,3 @@
 • Vergelijken: tik of sleep in de grafiek voor de posities per jaar, in plaats van een lange tabel
+• De volgorde van een lijst wijzigen houdt dezelfde nummers in beeld
 • Opgelost: slecht leesbare tekst op het donkere scherm bij de eerste start

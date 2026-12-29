@@ -85,6 +85,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.ui.components.KeepPlaceOnSort
 import nl.agroqirax.top2000.ui.components.tryRequestFocus
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
@@ -404,6 +405,7 @@ private fun SearchResults(
             if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
         }
     }
+    KeepPlaceOnSort(list, items, state.sort) { (it as? SearchItem.Song)?.key }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().clearFocusOnDrag()) {
             items.forEach { item ->
