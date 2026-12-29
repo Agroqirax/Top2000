@@ -466,7 +466,12 @@ private fun Preparing() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LoadingIndicator()
-            Text(stringResource(R.string.preparing), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.preparing),
+                // No Surface around this one, so the text would default to black.
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
     }
 }

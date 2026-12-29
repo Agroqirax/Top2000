@@ -1,1 +1,2 @@
 • Vergelijken: tik of sleep in de grafiek voor de posities per jaar, in plaats van een lange tabel
+• Opgelost: slecht leesbare tekst op het donkere scherm bij de eerste start

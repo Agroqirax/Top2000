@@ -1,1 +1,2 @@
 • Compare: tap or drag the graph to see the positions in any year, instead of a long table
+• Fixed: hard to read text on the dark first-start screen
