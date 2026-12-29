@@ -75,8 +75,6 @@
     <string name="song_history">Position over the years</string>
     <string name="song_in_edition">In %1$d</string>
     <string name="stat_best">Highest</string>
-    <string name="stat_editions">Editions</string>
-    <string name="stat_average">Average</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <!-- Favourites -->
@@ -221,7 +219,6 @@
     <string name="compare_title">Compare</string>
     <string name="compare_add">Add song</string>
     <string name="compare_remove">Remove %1$s</string>
-    <string name="compare_year">Year</string>
     <string name="compare_empty" tools:ignore="PluralsCandidate">Add up to %1$d songs to see their
         positions side by side.</string>
 

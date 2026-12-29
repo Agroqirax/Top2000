@@ -35,33 +35,34 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
-import nl.agroqirax.top2000.data.db.HistoryPoint
 
 /** One line in a [RankChart]: position per edition year. */
 data class RankSeries(val positions: Map<Int, Int>, val color: Color)
 
 /**
- * A single song's history. A tap, or a drag sideways (up and down still scrolls the page), selects
+ * Songs' positions over the years. A tap, or a drag sideways (up and down still scrolls the page), selects
  * the edition nearest to the finger; to TalkBack it's a slider that reads out [description].
  */
 @Composable
 fun RankChart(
-    points: List<HistoryPoint>,
+    series: List<RankSeries>,
     years: List<Int>,
     selected: Int,
     onSelect: (Int) -> Unit,
     description: String,
     modifier: Modifier = Modifier,
+    height: Dp = 220.dp,
 ) {
     val edge = with(LocalDensity.current) { EDGE.toPx() }
     val haptics = LocalHapticFeedback.current
     val current by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
     val index = years.indexOf(selected).coerceAtLeast(0)
-    RankChart(
-        series = listOf(RankSeries(points.associate { it.year to it.position }, MaterialTheme.colorScheme.primary)),
+    RankLines(
+        series = series,
         years = years,
         selected = selected,
+        height = height,
         modifier = modifier
             // Or a drag from the latest editions is a Back gesture. Only there, and not in the page's
             // margin beside it, so Back still works from the very edge.
@@ -119,12 +120,12 @@ private fun PointerInputScope.yearAt(x: Float, years: List<Int>): Int? {
  * [selected]: the edition to mark.
  */
 @Composable
-fun RankChart(
+private fun RankLines(
     series: List<RankSeries>,
     years: List<Int>,
+    selected: Int,
+    height: Dp,
     modifier: Modifier = Modifier,
-    selected: Int? = null,
-    height: Dp = 220.dp,
 ) {
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
@@ -154,9 +155,7 @@ fun RankChart(
             drawText(text, topLeft = Offset(cx, bottom + 6.dp.toPx()))
         }
 
-        if (selected != null) {
-            drawLine(colors.onSurfaceVariant, Offset(x(selected), top), Offset(x(selected), bottom), strokeWidth = 1.5.dp.toPx())
-        }
+        drawLine(colors.onSurfaceVariant, Offset(x(selected), top), Offset(x(selected), bottom), strokeWidth = 1.5.dp.toPx())
 
         for (s in series) {
             val path = Path()
@@ -175,12 +174,10 @@ fun RankChart(
                 drawCircle(s.color, radius = 3.5.dp.toPx(), center = Offset(x(yr), y(position)))
             }
         }
-        if (selected != null) {
-            for (s in series) {
-                val c = Offset(x(selected), y(s.positions[selected] ?: continue))
-                drawCircle(s.color, radius = 8.dp.toPx(), center = c)
-                drawCircle(colors.background, radius = 4.dp.toPx(), center = c)
-            }
+        for (s in series) {
+            val c = Offset(x(selected), y(s.positions[selected] ?: continue))
+            drawCircle(s.color, radius = 8.dp.toPx(), center = c)
+            drawCircle(colors.background, radius = 4.dp.toPx(), center = c)
         }
     }
 }

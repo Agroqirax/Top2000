@@ -62,8 +62,6 @@
     <string name="song_history">Positie door de jaren heen</string>
     <string name="song_in_edition">In %1$d</string>
     <string name="stat_best">Hoogste</string>
-    <string name="stat_editions">Edities</string>
-    <string name="stat_average">Gemiddeld</string>
     <string name="listen_ytm">YouTube Music</string>
 
     <string name="favorites_empty_title">Nog geen favorieten</string>
@@ -195,7 +193,6 @@
     <string name="compare_title">Vergelijken</string>
     <string name="compare_add">Nummer toevoegen</string>
     <string name="compare_remove">%1$s verwijderen</string>
-    <string name="compare_year">Jaar</string>
     <string name="compare_empty">Voeg tot %1$d nummers toe om hun posities naast elkaar te zien.</string>
 
     <!-- Links -->

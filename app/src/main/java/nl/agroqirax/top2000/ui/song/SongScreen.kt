@@ -298,7 +298,7 @@ private fun History(state: SongState, modifier: Modifier = Modifier) {
             }
         }
         RankChart(
-            state.history,
+            listOf(RankSeries(state.history.associate { it.year to it.position }, MaterialTheme.colorScheme.primary)),
             state.years,
             selected = year,
             onSelect = { chosen = it },

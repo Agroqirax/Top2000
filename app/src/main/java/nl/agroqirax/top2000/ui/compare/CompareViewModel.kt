@@ -13,24 +13,18 @@ import kotlinx.coroutines.flow.update
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.data.db.TrackEntity
 import nl.agroqirax.top2000.ui.theme.MAX_SERIES
-import kotlin.math.roundToInt
 
 /** A song being compared; [slot] picks its line colour and stays put when others are removed. */
 data class CompareSong(
     val track: TrackEntity,
     val slot: Int,
     val positions: Map<Int, Int>,
-) {
-    val best: Int? get() = positions.values.minOrNull()
-    val average: Int? get() = positions.values.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
-}
+)
 
 data class CompareState(
     val songs: List<CompareSong> = emptyList(),
     /** Every edition, oldest first (the chart's x axis). */
     val years: List<Int> = emptyList(),
-    /** Editions in which at least one of the songs charted, newest first (the table). */
-    val tableYears: List<Int> = emptyList(),
 ) {
     val canAdd: Boolean get() = songs.size < MAX_SERIES
 }
@@ -51,7 +45,6 @@ class CompareViewModel(container: AppContainer, initial: List<String>) : ViewMod
             CompareState(
                 songs = songs,
                 years = editions.map { it.year }.sorted(),
-                tableYears = history.map { it.year }.distinct().sortedDescending(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CompareState())
