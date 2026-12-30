@@ -64,7 +64,7 @@ import java.io.IOException
 @kotlin.OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackService : MediaSessionService() {
     private lateinit var container: AppContainer
-    private lateinit var sources: DefaultMediaSourceFactory
+    private lateinit var http: DefaultHttpDataSource.Factory
 
     /** What's heard, and what the session controls; replaced when the quality changes (see [switchTo]). */
     private lateinit var radio: LiveRadioPlayer
@@ -84,11 +84,9 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         container = applicationContext.container
         favorites = FavoritesRepository(container.db, container.clock)
-        val http = DefaultHttpDataSource.Factory()
+        http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
-        // The station's URI stands for NPO's stream URL of the moment, fetched as the player loads it.
-        sources = DefaultMediaSourceFactory(ResolvingDataSource.Factory(http, ::resolveStation))
         radio = buildRadio(quality, MediaMetadata.EMPTY, takeFocus = true)
         exo.addListener(listener)
         // The status-bar icon (also shown by the lock screen and At a Glance): a radio rather than
@@ -196,15 +194,18 @@ class PlaybackService : MediaSessionService() {
      * connect while another one is heard.
      */
     private fun buildRadio(quality: StreamQuality, metadata: MediaMetadata, takeFocus: Boolean): LiveRadioPlayer {
+        // The station's URI stands for NPO's stream URL of the moment, fetched as the player loads it.
+        val source = ResolvingDataSource.Factory(container.adMute.listenTo(http), ::resolveStation)
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(sources)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(source))
             .setAudioAttributes(AUDIO_ATTRIBUTES, takeFocus)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        if (!takeFocus) player.volume = 0f
+        val volume = PlayerVolume(player, lifecycleScope, container.adMute)
+        volume.on = takeFocus
         player.setMediaItem(stationItem(quality, metadata))
-        return LiveRadioPlayer(player, LiveJoin(player), container.clock::heardMillis)
+        return LiveRadioPlayer(player, LiveJoin(player), volume, container.clock::heardMillis)
     }
 
     /** Changes the quality while nothing is heard. */
@@ -267,7 +268,7 @@ class PlaybackService : MediaSessionService() {
         radio = next
         next.exo.addListener(listener)
         next.exo.setAudioAttributes(AUDIO_ATTRIBUTES, true)
-        next.exo.volume = 1f
+        next.volume.on = true
         session?.player = next
         old.exo.release()
     }
@@ -404,6 +405,7 @@ class PlaybackService : MediaSessionService() {
     private class LiveRadioPlayer(
         val exo: ExoPlayer,
         private val join: LiveJoin,
+        val volume: PlayerVolume,
         private val heardMillis: () -> Long,
     ) : ForwardingPlayer(exo) {
         init {

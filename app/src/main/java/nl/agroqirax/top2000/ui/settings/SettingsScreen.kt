@@ -100,6 +100,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setPureBlack(value: Boolean) = launch { prefs.setPureBlack(value) }
     fun setStreamQuality(value: StreamQuality) = launch { prefs.setStreamQuality(value) }
     fun setVideoQuality(value: VideoQuality) = launch { prefs.setVideoQuality(value) }
+    fun setMuteAds(value: Boolean) = launch { prefs.setMuteAds(value) }
+    fun setMuteNews(value: Boolean) = launch { prefs.setMuteNews(value) }
     fun setNotifyFavorites(value: Boolean) = launch { prefs.setNotifyFavorites(value) }
     fun setLeadMinutes(value: Int) = launch { prefs.setLeadMinutes(value) }
     fun canPostNotifications() = container.notifications.canPost()
@@ -255,6 +257,20 @@ fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () 
                 selected = s.videoQuality,
                 onSelect = vm::setVideoQuality,
             )
+            ListItem(
+                onClick = { vm.setMuteAds(!s.muteAds) },
+                supportingContent = { Text(stringResource(R.string.settings_mute_ads_body)) },
+                leadingContent = { AppIcon(R.drawable.ic_volume_off, null) },
+                trailingContent = { Switch(checked = s.muteAds, onCheckedChange = null) },
+            ) { Text(stringResource(R.string.settings_mute_ads)) }
+            if (s.muteAds) {
+                ListItem(
+                    onClick = { vm.setMuteNews(!s.muteNews) },
+                    supportingContent = { Text(stringResource(R.string.settings_mute_news_body)) },
+                    leadingContent = { AppIcon(R.drawable.ic_radio, null) },
+                    trailingContent = { Switch(checked = s.muteNews, onCheckedChange = null) },
+                ) { Text(stringResource(R.string.settings_mute_news)) }
+            }
 
             SectionTitle(stringResource(R.string.settings_data))
             val result = state.syncResult

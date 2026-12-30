@@ -121,6 +121,10 @@
     <string name="settings_video_auto">Automatisch</string>
     <string name="settings_video_auto_body">Zo scherp als het beeld op je scherm nodig heeft, tot 1080p · tot ongeveer 1,3 GB per uur</string>
     <string name="settings_video_saver_body">Hooguit 480p · ongeveer 310 MB per uur</string>
+    <string name="settings_mute_ads">Reclame dempen</string>
+    <string name="settings_mute_ads_body">Het geluid gaat uit tijdens de reclame rond het hele uur</string>
+    <string name="settings_mute_news">Ook het nieuws dempen</string>
+    <string name="settings_mute_news_body">Ook stil tijdens het nieuws tussen de reclames</string>
 
     <string name="channel_coming_up">Favorieten komen eraan</string>
     <string name="channel_coming_up_body">Een seintje voordat een favoriet nummer wordt gedraaid</string>

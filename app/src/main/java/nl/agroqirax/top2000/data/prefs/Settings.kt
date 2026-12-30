@@ -56,6 +56,10 @@ data class AppSettings(
     val pureBlack: Boolean,
     val streamQuality: StreamQuality = StreamQuality.NORMAL,
     val videoQuality: VideoQuality = VideoQuality.AUTO,
+    /** Be silent during the ads around the hour. */
+    val muteAds: Boolean = false,
+    /** And during the news between them; only with [muteAds]. */
+    val muteNews: Boolean = false,
     /** Notify before favourites are broadcast. */
     val notifyFavorites: Boolean = true,
     /** Minutes before the planned start. */
@@ -73,6 +77,8 @@ class SettingsRepository(private val context: Context) {
         val pureBlack = booleanPreferencesKey("pure_black")
         val streamQuality = stringPreferencesKey("stream_quality")
         val videoQuality = stringPreferencesKey("video_quality")
+        val muteAds = booleanPreferencesKey("mute_ads")
+        val muteNews = booleanPreferencesKey("mute_news")
         val notifyFavorites = booleanPreferencesKey("notify_favorites")
         val leadMinutes = intPreferencesKey("lead_minutes")
         val notifiedUntil = longPreferencesKey("notified_until")
@@ -106,6 +112,8 @@ class SettingsRepository(private val context: Context) {
                 ?: StreamQuality.NORMAL,
             videoQuality = p[Keys.videoQuality]?.let { runCatching { VideoQuality.valueOf(it) }.getOrNull() }
                 ?: VideoQuality.AUTO,
+            muteAds = p[Keys.muteAds] ?: false,
+            muteNews = p[Keys.muteNews] ?: false,
             notifyFavorites = p[Keys.notifyFavorites] ?: true,
             leadMinutes = p[Keys.leadMinutes] ?: 10,
             timeTravelOffset = p[Keys.timeTravelOffset] ?: 0L,
@@ -117,6 +125,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setPureBlack(value: Boolean) = edit { it[Keys.pureBlack] = value }
     suspend fun setStreamQuality(value: StreamQuality) = edit { it[Keys.streamQuality] = value.name }
     suspend fun setVideoQuality(value: VideoQuality) = edit { it[Keys.videoQuality] = value.name }
+    suspend fun setMuteAds(value: Boolean) = edit { it[Keys.muteAds] = value }
+    suspend fun setMuteNews(value: Boolean) = edit { it[Keys.muteNews] = value }
     suspend fun setNotifyFavorites(value: Boolean) = edit { it[Keys.notifyFavorites] = value }
     suspend fun setLeadMinutes(value: Int) = edit { it[Keys.leadMinutes] = value }
 

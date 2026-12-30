@@ -29,6 +29,7 @@ import nl.agroqirax.top2000.data.live.NowPlayingRepository
 import nl.agroqirax.top2000.notify.FavoriteAlarms
 import nl.agroqirax.top2000.notify.Notifications
 import nl.agroqirax.top2000.widget.WidgetUpdater
+import nl.agroqirax.top2000.playback.AdMute
 import nl.agroqirax.top2000.playback.PlayerConnection
 import nl.agroqirax.top2000.data.covers.CoverRepository
 import nl.agroqirax.top2000.data.db.AppDatabase
@@ -79,6 +80,7 @@ class AppContainer(private val app: Application) {
         .shareIn(scope, SharingStarted.WhileSubscribed(60_000), replay = 1)
     val lyrics = LyricsRepository(http)
     val liveStreams = LiveStreams(npo, clock)
+    val adMute = AdMute(settings, scope, nowPlaying.plays)
 
     val player = PlayerConnection(app)
     val widgets = WidgetUpdater(app, db, settings, nowPlaying, clock)

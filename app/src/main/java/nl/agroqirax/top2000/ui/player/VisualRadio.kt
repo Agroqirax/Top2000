@@ -67,6 +67,7 @@ import nl.agroqirax.top2000.data.prefs.VideoQuality
 import nl.agroqirax.top2000.playback.HANDOVER_SETTLE_MS
 import nl.agroqirax.top2000.playback.HANDOVER_TIMEOUT_MS
 import nl.agroqirax.top2000.playback.LiveJoin
+import nl.agroqirax.top2000.playback.PlayerVolume
 import nl.agroqirax.top2000.playback.awaitPlaying
 
 /**
@@ -118,6 +119,7 @@ class VisualRadioPlayer(
     private var leaving: ExoPlayer? = null
     private var leavingJob: Job? = null
     private var join: LiveJoin? = null
+    private var volume: PlayerVolume? = null
     private var tracks: DefaultTrackSelector? = null
 
     /** A change of quality on its way (see [changeQuality]). */
@@ -237,6 +239,7 @@ class VisualRadioPlayer(
     private fun use(c: Connection) {
         player = c.exo
         join = c.join
+        volume = c.volume
         tracks = c.tracks
         // The frame may have been laid out, or grown, since it was made.
         applyLimits()
@@ -321,7 +324,7 @@ class VisualRadioPlayer(
         hasSound = true
         // Switched back to the video before the audio stream took over: this has the sound now.
         finishLeaving()
-        p.volume = 1f
+        volume?.on = true
         p.setAudioAttributes(attributes, true)
     }
 
@@ -376,11 +379,12 @@ class VisualRadioPlayer(
         player?.release()
         player = null
         join = null
+        volume = null
         tracks = null
     }
 
     /** One connection to the stream: its player with what steers it. */
-    private class Connection(val exo: ExoPlayer, val join: LiveJoin, val tracks: DefaultTrackSelector)
+    private class Connection(val exo: ExoPlayer, val join: LiveJoin, val volume: PlayerVolume, val tracks: DefaultTrackSelector)
 
     /** Starts playing [url], muted and without the audio focus until [takeSound]. */
     private fun connect(url: String): Connection {
@@ -391,19 +395,19 @@ class VisualRadioPlayer(
         val selector = DefaultTrackSelector(context)
         applyLimits(selector)
         val exo = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(container.adMute.listenTo(http)))
             .setTrackSelector(selector)
             .setAudioAttributes(attributes, false)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        exo.volume = 0f
+        val volume = PlayerVolume(exo, scope, container.adMute)
         val join = LiveJoin(exo)
         exo.setMediaItem(
             MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration).build(),
         )
         exo.prepare()
         exo.play()
-        return Connection(exo, join, selector)
+        return Connection(exo, join, volume, selector)
     }
 
     private companion object {

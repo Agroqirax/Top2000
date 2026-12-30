@@ -143,6 +143,10 @@
     <string name="settings_video_auto_body">As sharp as the video\'s size on screen needs, up to
         1080p · up to about 1.3 GB per hour</string>
     <string name="settings_video_saver_body">At most 480p · about 310 MB per hour</string>
+    <string name="settings_mute_ads">Mute ads</string>
+    <string name="settings_mute_ads_body">Fades out the sound for the ads around the hour</string>
+    <string name="settings_mute_news">Mute the news too</string>
+    <string name="settings_mute_news_body">Also silent for the news between the ads</string>
 
     <!-- Notifications -->
     <string name="channel_coming_up">Favourites coming up</string>
