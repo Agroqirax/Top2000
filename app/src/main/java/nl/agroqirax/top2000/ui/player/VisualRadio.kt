@@ -3,6 +3,7 @@ package nl.agroqirax.top2000.ui.player
 import androidx.annotation.OptIn
 import androidx.compose.runtime.rememberUpdatedState
 import android.content.Context
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -50,7 +51,9 @@ import nl.agroqirax.top2000.ui.components.isTv
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -61,7 +64,10 @@ import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.VideoQuality
+import nl.agroqirax.top2000.playback.HANDOVER_SETTLE_MS
+import nl.agroqirax.top2000.playback.HANDOVER_TIMEOUT_MS
 import nl.agroqirax.top2000.playback.LiveJoin
+import nl.agroqirax.top2000.playback.awaitPlaying
 
 /**
  * Visual radio in the player and living-room mode: NPO Radio 2's studio cameras with the radio sound.
@@ -75,6 +81,9 @@ import nl.agroqirax.top2000.playback.LiveJoin
  * NPO offers 480p to 1080p. The player picks the smallest that still fills the frame on screen
  * (so a phone gets 720p, a TV 1080p), then steps down if the connection can't keep up; the
  * data saver setting caps it at 480p.
+ *
+ * Changing that setting while it plays works the same way: the new quality connects muted, and then
+ * takes over (see [changeQuality]).
  *
  * It plays the same moment of the broadcast as the audio stream (see [LiveJoin]), so switching
  * between them carries on where the other was, and the lyrics don't skip.
@@ -111,6 +120,9 @@ class VisualRadioPlayer(
     private var join: LiveJoin? = null
     private var tracks: DefaultTrackSelector? = null
 
+    /** A change of quality on its way (see [changeQuality]). */
+    private var switching: Job? = null
+
     /** The frame's size in pixels, once laid out. */
     private var viewport: Pair<Int, Int>? = null
     private var quality = VideoQuality.AUTO
@@ -119,7 +131,7 @@ class VisualRadioPlayer(
         scope.launch {
             container.settings.settings.map { it.videoQuality }.distinctUntilChanged().collect {
                 quality = it
-                applyLimits()
+                changeQuality()
             }
         }
         scope.launch {
@@ -182,14 +194,53 @@ class VisualRadioPlayer(
                 return@launch
             }
             quality = container.settings.settings.first().videoQuality
-            val p = build()
-            player = p
-            p.setMediaItem(
-                MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration).build(),
-            )
-            p.prepare()
-            p.play()
+            use(connect(url))
         }
+    }
+
+    /**
+     * Applies [quality]. Changing it on a playing video makes the player drop what it buffered: a
+     * stutter and a silence. So then a second one connects muted and takes over once it plays; if
+     * it can't, the playing one is changed after all.
+     */
+    private fun changeQuality() {
+        switching?.cancel()
+        if (status != Status.PLAYING || !hasSound) return applyLimits()
+        switching = scope.launch {
+            var next: Connection? = null
+            var tookOver = false
+            try {
+                next = container.liveStreams.videoUrl()?.let(::connect)
+                if (next != null && withTimeoutOrNull(HANDOVER_TIMEOUT_MS) { next.exo.awaitPlaying() } == true) {
+                    delay(HANDOVER_SETTLE_MS)
+                    val old = player
+                    old?.removeListener(listener)
+                    tookOver = true
+                    use(next)
+                    takeSound(next.exo)
+                    old?.release()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("VisualRadio", "Changing the quality failed", e)
+            } finally {
+                if (!tookOver) {
+                    next?.exo?.release()
+                    applyLimits()
+                }
+            }
+        }
+    }
+
+    /** Makes [c] the video that's shown and controlled. */
+    private fun use(c: Connection) {
+        player = c.exo
+        join = c.join
+        tracks = c.tracks
+        // The frame may have been laid out, or grown, since it was made.
+        applyLimits()
+        c.exo.addListener(listener)
     }
 
     /** Play/pause while [on]. */
@@ -206,6 +257,7 @@ class VisualRadioPlayer(
     }
 
     private fun markPaused() {
+        switching?.cancel()
         status = Status.PAUSED
     }
 
@@ -301,7 +353,10 @@ class VisualRadioPlayer(
     }
 
     private fun applyLimits() {
-        val t = tracks ?: return
+        tracks?.let(::applyLimits)
+    }
+
+    private fun applyLimits(t: DefaultTrackSelector) {
         t.setParameters(
             t.buildUponParameters().apply {
                 viewport?.let { (w, h) -> setViewportSize(w, h, false) }
@@ -313,6 +368,8 @@ class VisualRadioPlayer(
     private fun release() {
         job?.cancel()
         job = null
+        switching?.cancel()
+        switching = null
         if (player != null) {
             container.nowPlaying.videoPlaying.value = false
         }
@@ -322,33 +379,34 @@ class VisualRadioPlayer(
         tracks = null
     }
 
-    private fun build(): ExoPlayer {
+    /** One connection to the stream: its player with what steers it. */
+    private class Connection(val exo: ExoPlayer, val join: LiveJoin, val tracks: DefaultTrackSelector)
+
+    /** Starts playing [url], muted and without the audio focus until [takeSound]. */
+    private fun connect(url: String): Connection {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         // Until the frame is laid out, the selector falls back to the screen's size.
         val selector = DefaultTrackSelector(context)
-        tracks = selector
-        applyLimits()
-        return ExoPlayer.Builder(context)
+        applyLimits(selector)
+        val exo = ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .setTrackSelector(selector)
-            // Muted and without the audio focus until it plays: see takeSound().
             .setAudioAttributes(attributes, false)
             .setHandleAudioBecomingNoisy(true)
             .build()
-            .also {
-                it.volume = 0f
-                it.addListener(listener)
-                join = LiveJoin(it)
-            }
+        exo.volume = 0f
+        val join = LiveJoin(exo)
+        exo.setMediaItem(
+            MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration).build(),
+        )
+        exo.prepare()
+        exo.play()
+        return Connection(exo, join, selector)
     }
 
     private companion object {
-
-        /** How long the video's sound waits for the audio stream to play, at most. */
-        const val HANDOVER_TIMEOUT_MS = 15_000L
-
         val attributes: AudioAttributes =
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
     }

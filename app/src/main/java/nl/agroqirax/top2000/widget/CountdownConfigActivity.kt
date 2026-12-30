@@ -72,6 +72,7 @@ class CountdownConfigActivity : ComponentActivity() {
                 if (trackId == null) prefs.remove(CountdownWidget.TRACK_ID) else prefs[CountdownWidget.TRACK_ID] = trackId
             }
             CountdownWidget().update(this@CountdownConfigActivity, glanceId)
+            container.widgets.scheduleNext()
             setResult(RESULT_OK, result)
             finish()
         }

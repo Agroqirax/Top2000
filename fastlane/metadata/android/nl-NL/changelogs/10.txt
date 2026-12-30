@@ -1,3 +1,7 @@
 • Vergelijken: tik of sleep in de grafiek voor de posities per jaar, in plaats van een lange tabel
 • De volgorde van een lijst wijzigen houdt dezelfde nummers in beeld
 • Opgelost: slecht leesbare tekst op het donkere scherm bij de eerste start
+• Andere geluids- of videokwaliteit zonder onderbreking
+• Songtekst: scherm blijft aan, geen stippen bij korte pauzes
+• Widgets: het juiste nummer, ook als je niet luistert
+• Aftellen in widgets en meldingen gaat niet meer onder nul

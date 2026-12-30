@@ -1,3 +1,7 @@
 • Compare: tap or drag the graph to see the positions in any year, instead of a long table
 • Changing the order of a list keeps the same songs in view
 • Fixed: hard to read text on the dark first-start screen
+• Changing the sound or video quality no longer interrupts playback
+• Lyrics: the screen stays on, no dots for short pauses
+• Widgets: the right song also when you're not listening
+• Countdowns in widgets and notifications no longer go below zero

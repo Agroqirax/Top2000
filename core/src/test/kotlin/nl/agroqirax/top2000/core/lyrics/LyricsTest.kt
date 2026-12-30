@@ -26,6 +26,25 @@ class LyricsTest {
     }
 
     @Test
+    fun shortPausesGo() {
+        val lines = Lrc.parse(
+            """
+            [00:01.00]One
+            [00:04.00]
+            [00:04.50]Two
+            [00:08.00]
+            [00:10.00]
+            [00:12.00]Three
+            [00:15.00]
+            """.trimIndent(),
+        ).withoutShortPauses()
+        // Half a second goes; two of two seconds in a row are one of four; the end stays.
+        assertEquals(listOf("One", "Two", "", "Three", ""), lines.map { it.text })
+        assertEquals(8000L, lines[2].startMs)
+        assertEquals(12_000L, lines[2].endMs)
+    }
+
+    @Test
     fun lineAtPosition() {
         val lyrics = Lyrics(listOf(LyricLine(1000, null, "a"), LyricLine(4000, null, "b"), LyricLine(9000, null, "c")), true)
         assertEquals(-1, lyrics.lineAt(500))

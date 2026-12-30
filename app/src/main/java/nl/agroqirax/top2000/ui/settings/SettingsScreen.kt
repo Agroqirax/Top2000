@@ -376,27 +376,29 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
         leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
         trailingContent = { Switch(checked = s.notifyFavorites, onCheckedChange = null) },
     ) { Text(stringResource(R.string.settings_notify)) }
-    if (!s.notifyFavorites) return
-    Choice(
-        icon = R.drawable.ic_timer,
-        title = stringResource(R.string.settings_lead_time),
-        // Plain numbers: five "N min" buttons don't fit next to each other on a phone.
-        options = listOf(0, 5, 10, 15, 30).map { it to it.toString() },
-        selected = s.leadMinutes,
-        onSelect = vm::setLeadMinutes,
-        supporting = stringResource(R.string.settings_lead_time_minutes),
-    )
-    if (!canPost) {
-        ListItem(
-            onClick = {
-                context.startOrSay(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                )
-            },
-            supportingContent = { Text(stringResource(R.string.settings_notifications_blocked_body)) },
-            leadingContent = { AppIcon(R.drawable.ic_info, null) },
-        ) { Text(stringResource(R.string.settings_notifications_blocked), color = MaterialTheme.colorScheme.error) }
+    if (s.notifyFavorites) {
+        Choice(
+            icon = R.drawable.ic_timer,
+            title = stringResource(R.string.settings_lead_time),
+            // Plain numbers: five "N min" buttons don't fit next to each other on a phone.
+            options = listOf(0, 5, 10, 15, 30).map { it to it.toString() },
+            selected = s.leadMinutes,
+            onSelect = vm::setLeadMinutes,
+            supporting = stringResource(R.string.settings_lead_time_minutes),
+        )
+        if (!canPost) {
+            ListItem(
+                onClick = {
+                    context.startOrSay(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                },
+                supportingContent = { Text(stringResource(R.string.settings_notifications_blocked_body)) },
+                leadingContent = { AppIcon(R.drawable.ic_info, null) },
+            ) { Text(stringResource(R.string.settings_notifications_blocked), color = MaterialTheme.colorScheme.error) }
+        }
     }
+    // Also without the alerts: the widgets keep time with the same alarms.
     if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         ListItem(
             onClick = {

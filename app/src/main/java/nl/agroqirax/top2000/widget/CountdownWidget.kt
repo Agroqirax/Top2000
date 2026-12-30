@@ -51,6 +51,8 @@ import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.core.npo.AMSTERDAM
+import nl.agroqirax.top2000.notify.COUNTDOWN_EARLY_SECONDS
+import nl.agroqirax.top2000.notify.ON_AIR_SECONDS
 import nl.agroqirax.top2000.ui.components.TimeFormat
 import java.time.Instant
 
@@ -77,16 +79,24 @@ class CountdownWidget : GlanceAppWidget() {
     override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(250.dp, 180.dp)))
 
     /** Everything one rendering needs, loaded outside composition. */
-    private class Data(val target: CountdownTarget, val cover: Bitmap?, val colors: ColorProviders?, val now: Long, val elapsedBase: Long?)
+    private class Data(
+        val target: CountdownTarget,
+        val cover: Bitmap?,
+        val colors: ColorProviders?,
+        val now: Long,
+        val elapsedBase: Long?,
+        /** See [ticks]. */
+        val exact: Boolean = true,
+    )
 
     private suspend fun load(context: Context, trackId: String?): Data {
         val now = context.container.clock.now()
         val target = resolve(context, trackId, now)
         // The chronometer runs on the device clock; translate from the (possibly time-travelling) app clock.
-        val elapsedBase = target.planned?.let { SystemClock.elapsedRealtime() + (it - now) * 1000 }
+        val elapsedBase = target.planned?.let { SystemClock.elapsedRealtime() + it * 1000 - context.container.clock.nowMillis() }
         // NPO's cover, or else one looked up (see CoverRepository).
         val cover = target.coverUrl ?: target.artist?.let { a -> target.title?.let { t -> context.container.covers.cover(a, t) } }
-        return Data(target, widgetCover(context, cover), widgetColors(context, cover), now, elapsedBase)
+        return Data(target, widgetCover(context, cover), widgetColors(context, cover), now, elapsedBase, context.container.alarms.canScheduleExact())
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -122,9 +132,9 @@ class CountdownWidget : GlanceAppWidget() {
     @Composable
     private fun Themed(d: Data) {
         if (d.colors != null) {
-            GlanceTheme(d.colors) { Content(d.target, d.cover, d.now, d.elapsedBase) }
+            GlanceTheme(d.colors) { Content(d) }
         } else {
-            GlanceTheme { Content(d.target, d.cover, d.now, d.elapsedBase) }
+            GlanceTheme { Content(d) }
         }
     }
 
@@ -169,11 +179,12 @@ class CountdownWidget : GlanceAppWidget() {
         val hasBig: Boolean get() = chronometer || big != null
     }
 
-    private fun status(context: Context, target: CountdownTarget, now: Long): Status {
+    private fun status(context: Context, target: CountdownTarget, now: Long, exact: Boolean): Status {
         val planned = target.planned
         return when (target.state) {
             CountdownTarget.State.COUNTING -> when {
                 planned == null -> Status()
+                planned - now < CHRONOMETER_SECONDS && !ticks(planned - now, exact) -> Status(big = TimeFormat.time(planned), detail = TimeFormat.day(planned))
                 planned - now < CHRONOMETER_SECONDS -> Status(chronometer = true, detail = TimeFormat.dayTime(planned))
                 else -> {
                     val days = ((planned - now) / DAY).toInt()
@@ -190,12 +201,15 @@ class CountdownWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Content(target: CountdownTarget, cover: Bitmap?, now: Long, elapsedBase: Long?) {
+    private fun Content(d: Data) {
+        val target = d.target
+        val cover = d.cover
+        val elapsedBase = d.elapsedBase
         val context = LocalContext.current
         val colors = GlanceTheme.colors
         val size = LocalSize.current
         val layout = Layout.of(size)
-        val status = status(context, target, now)
+        val status = status(context, target, d.now, d.exact)
         val open = target.trackId?.let { MainActivity.songIntent(context, it) } ?: MainActivity.listIntent(context)
         Box(
             GlanceModifier
@@ -289,8 +303,25 @@ class CountdownWidget : GlanceAppWidget() {
          */
         private const val CHRONOMETER_SECONDS = DAY
 
-        /** After the planned start a song counts as on air for this long. */
-        private const val ON_AIR_SECONDS = 5 * 60L
+        /**
+         * Whether the countdown ticks with [left] seconds to go. The chronometer goes on below zero
+         * until the widget is redrawn. An exact alarm does that in time; without one it can be
+         * [WidgetUpdater.INEXACT_SECONDS] late, so the last stretch shows the planned time instead.
+         */
+        private fun ticks(left: Long, exact: Boolean): Boolean = exact || left > WidgetUpdater.INEXACT_SECONDS
+
+        /** When a widget showing [target] looks different next (its day count aside); null when it won't. */
+        fun nextChange(target: CountdownTarget, now: Long, exact: Boolean): Long? {
+            val planned = target.planned ?: return null
+            return when (target.state) {
+                CountdownTarget.State.COUNTING -> {
+                    val lastStretch = planned - WidgetUpdater.INEXACT_SECONDS
+                    if (!exact && now < lastStretch) lastStretch else planned - COUNTDOWN_EARLY_SECONDS
+                }
+                CountdownTarget.State.ON_AIR -> planned + ON_AIR_SECONDS
+                else -> null
+            }
+        }
 
         suspend fun resolve(context: Context, trackId: String?, now: Long): CountdownTarget {
             val db = context.container.db
@@ -302,7 +333,7 @@ class CountdownWidget : GlanceAppWidget() {
                 val next = db.favorites().upcomingAlerts(latest.year, now - ON_AIR_SECONDS).firstOrNull()
                     ?: return CountdownTarget(CountdownTarget.State.NO_FAVORITES)
                 return CountdownTarget(
-                    if (next.plannedTime > now) CountdownTarget.State.COUNTING else CountdownTarget.State.ON_AIR,
+                    if (next.plannedTime > now + COUNTDOWN_EARLY_SECONDS) CountdownTarget.State.COUNTING else CountdownTarget.State.ON_AIR,
                     next.position, next.title, next.artist, next.coverUrl, next.trackId, next.plannedTime, latest.year,
                 )
             }
@@ -313,7 +344,7 @@ class CountdownWidget : GlanceAppWidget() {
             val entry = db.charts().entry(latest.year, trackId) ?: return target(CountdownTarget.State.NOT_IN_LIST)
             val planned = entry.plannedTime ?: return target(CountdownTarget.State.UNSCHEDULED, entry.position)
             val state = when {
-                planned > now -> CountdownTarget.State.COUNTING
+                planned > now + COUNTDOWN_EARLY_SECONDS -> CountdownTarget.State.COUNTING
                 now - planned < ON_AIR_SECONDS -> CountdownTarget.State.ON_AIR
                 else -> CountdownTarget.State.PLAYED
             }

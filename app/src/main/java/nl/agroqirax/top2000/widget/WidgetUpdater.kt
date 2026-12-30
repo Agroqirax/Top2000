@@ -8,7 +8,9 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.updateAll
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.schedule.Schedule
 import nl.agroqirax.top2000.data.AppClock
 import nl.agroqirax.top2000.data.db.AppDatabase
@@ -28,10 +31,11 @@ import nl.agroqirax.top2000.data.live.NowPlayingRepository
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.SettingsRepository
 import nl.agroqirax.top2000.notify.AlarmReceiver
+import nl.agroqirax.top2000.notify.mayBeExact
 
 /**
- * Keeps widgets current without network traffic: on every planned song change during the
- * broadcast (a non-waking alarm, so a sleeping phone isn't woken for it), hourly for countdowns,
+ * Keeps widgets current without network traffic: on every planned song change and every minute during
+ * the broadcast, when a countdown runs out, and hourly otherwise (with alarms that don't wake a sleeping phone),
  * and immediately when the app learns something new while it's open.
  */
 class WidgetUpdater(
@@ -85,18 +89,47 @@ class WidgetUpdater(
         if (results.all { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }) settings.setWidgetPreviews(made)
     }
 
-    /** Arms the next refresh; widgets call this whenever they render. */
+    /**
+     * Arms the next refresh; widgets call this whenever they render. Exact when allowed: Android
+     * makes any other alarm up to [INEXACT_SECONDS] late. Never one that wakes the phone: with the
+     * screen off it waits until it's on again.
+     */
     suspend fun scheduleNext() {
         val now = clock.now()
-        val schedule = nowPlaying.edition()?.schedule
-        val next = when (schedule?.phaseAt(now)) {
-            Schedule.Phase.LIVE -> schedule.order.asSequence().mapNotNull(schedule::planned).firstOrNull { it > now }?.plus(SETTLE_SECONDS)
+        val exact = alarmManager.mayBeExact()
+        val next = listOfNotNull(now + HOUR, nextOnAir(now, exact), nextCountdown(now, exact)).min().coerceAtLeast(now + 1)
+        val millis = (next - clock.offsetSeconds) * 1000
+        if (exact) {
+            alarmManager.setExact(AlarmManager.RTC, millis, tickIntent())
+        } else {
+            alarmManager.setWindow(AlarmManager.RTC, millis, INEXACT_SECONDS * 1000, tickIntent())
+        }
+    }
+
+    /**
+     * When the now-playing widgets need a refresh: as the listener hears the next song start, which
+     * is [LiveDelay.LISTENER_MS] after its planned time. During the broadcast also every minute, for
+     * the progress bar (and for songs that start off plan), if alarms can be that precise.
+     */
+    private suspend fun nextOnAir(now: Long, exact: Boolean): Long? {
+        if (GlanceAppWidgetManager(context).getGlanceIds(NowPlayingWidget::class.java).isEmpty()) return null
+        val schedule = nowPlaying.edition()?.schedule ?: return null
+        val heard = clock.heard()
+        val change = when (schedule.phaseAt(heard)) {
+            Schedule.Phase.LIVE -> schedule.order.asSequence().mapNotNull(schedule::planned).firstOrNull { it > heard } ?: schedule.end
             Schedule.Phase.BEFORE -> schedule.start
             else -> null
-        }
-        val at = minOf(next ?: Long.MAX_VALUE, now + HOUR)
-        alarmManager.setWindow(AlarmManager.RTC, (at - clock.offsetSeconds) * 1000, WINDOW_MILLIS, tickIntent())
+        } ?: return null
+        val at = change + LiveDelay.LISTENER_MS / 1000 + SETTLE_SECONDS
+        return if (exact && schedule.phaseAt(heard) == Schedule.Phase.LIVE) minOf(at, now + PROGRESS_SECONDS) else at
     }
+
+    /** When the first of the countdown widgets reaches its song's start, or the end of it. */
+    private suspend fun nextCountdown(now: Long, exact: Boolean): Long? =
+        GlanceAppWidgetManager(context).getGlanceIds(CountdownWidget::class.java).mapNotNull { id ->
+            val trackId = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[CountdownWidget.TRACK_ID]
+            CountdownWidget.nextChange(CountdownWidget.resolve(context, trackId, now), now, exact)
+        }.minOrNull()
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun start(scope: CoroutineScope) {
@@ -145,10 +178,13 @@ class WidgetUpdater(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private companion object {
-        const val TAG = "WidgetUpdater"
-        const val HOUR = 3_600L
-        const val SETTLE_SECONDS = 5L
-        const val WINDOW_MILLIS = 60_000L
+    companion object {
+        /** The least room Android 12+ gives itself for alarms that aren't exact. */
+        const val INEXACT_SECONDS = 10 * 60L
+
+        private const val TAG = "WidgetUpdater"
+        private const val HOUR = 3_600L
+        private const val PROGRESS_SECONDS = 60L
+        private const val SETTLE_SECONDS = 1L
     }
 }

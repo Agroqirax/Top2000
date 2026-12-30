@@ -1,5 +1,6 @@
 package nl.agroqirax.top2000.notify
 
+import android.app.AlarmManager
 import android.app.Notification
 import androidx.core.net.toUri
 import android.net.Uri
@@ -54,7 +55,8 @@ class Notifications(private val context: Context, private val clock: AppClock, p
 
     /**
      * "#57 Hotel California · Eagles at 14:35" with a live countdown, plus Listen live and
-     * YouTube Music actions. [youtubeId] is only what's cached: an alarm doesn't wait for the network.
+     * YouTube Music actions. From its start on it says the song is on air: FavoriteAlarms posts it
+     * again then, silently, and it goes away by itself [ON_AIR_SECONDS] later. [youtubeId] is only what's cached: an alarm doesn't wait for the network.
      */
     suspend fun favoriteSoon(alert: AlertRow, youtubeId: String? = null) {
         if (!canPost()) return
@@ -65,11 +67,13 @@ class Notifications(private val context: Context, private val clock: AppClock, p
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(alert.plannedTime * 1000))
         // No "in N min" here: that text would go stale while the chronometer in the header keeps
         // counting down. A clock time stays true without updating the notification.
-        val text = if (minutes > 0) {
-            context.getString(R.string.notify_soon_body, alert.artist, time)
-        } else {
-            context.getString(R.string.notify_now_body, alert.artist)
+        val text = when {
+            alert.plannedTime <= now + COUNTDOWN_EARLY_SECONDS -> context.getString(R.string.notify_on_air_body, alert.artist)
+            minutes > 0 -> context.getString(R.string.notify_soon_body, alert.artist, time)
+            else -> context.getString(R.string.notify_now_body, alert.artist)
         }
+        // Only with an exact alarm to stop it at the start: the countdown itself goes on below zero.
+        val countDown = minutes > 0 && context.getSystemService(AlarmManager::class.java).mayBeExact()
         val notification = NotificationCompat.Builder(context, CHANNEL_COMING_UP)
             .setSmallIcon(R.drawable.ic_music_note)
             .setContentTitle("#${alert.position} ${alert.title}")
@@ -78,10 +82,11 @@ class Notifications(private val context: Context, private val clock: AppClock, p
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setWhen(startMillis)
-            .setUsesChronometer(minutes > 0)
-            .setChronometerCountDown(true)
+            .setUsesChronometer(countDown)
+            .setChronometerCountDown(countDown)
+            .setOnlyAlertOnce(true)
             .setShowWhen(true)
-            .setTimeoutAfter(startMillis - System.currentTimeMillis() + EXPIRE_AFTER_START_MS)
+            .setTimeoutAfter(startMillis - System.currentTimeMillis() + ON_AIR_SECONDS * 1000)
             .setAutoCancel(true)
             .setGroup(GROUP_COMING_UP)
             .setContentIntent(activityIntent(alert.position, MainActivity.songIntent(context, alert.trackId)))
@@ -98,6 +103,10 @@ class Notifications(private val context: Context, private val clock: AppClock, p
             .build()
         post(TAG_COMING_UP, alert.position, notification)
     }
+
+    /** Whether [alert]'s notification is still there: not swiped away, or never posted. */
+    fun isShowing(alert: AlertRow): Boolean =
+        manager.activeNotifications.any { it.tag == TAG_COMING_UP && it.id == alert.position }
 
     fun newList(year: Int, favorites: Int) {
         if (!canPost()) return
@@ -153,7 +162,6 @@ class Notifications(private val context: Context, private val clock: AppClock, p
         private const val NEW_LIST_ID = 1_000_000
         private const val LISTEN_OFFSET = 10_000
         private const val OPEN_OFFSET = 20_000
-        private const val EXPIRE_AFTER_START_MS = 10 * 60_000L
         private const val COVER_TIMEOUT_MS = 5_000L
     }
 }

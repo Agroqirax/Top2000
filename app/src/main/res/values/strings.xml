@@ -151,6 +151,7 @@
     <string name="channel_new_list_body">When NPO publishes a new Top 2000</string>
     <string name="notify_soon_body">%1$s · around %2$s</string>
     <string name="notify_now_body">%1$s · starting about now</string>
+    <string name="notify_on_air_body">%1$s · on air now</string>
     <string name="notify_new_list_title">The Top 2000 of %1$d is out</string>
     <string name="notify_new_list_body">See what\'s in it and mark your favourites.</string>
     <plurals name="notify_new_list_favorites">
@@ -170,8 +171,8 @@
     <string name="settings_notifications_blocked_body">Allow notifications for this app in system
         settings</string>
     <string name="settings_exact">Exact timing</string>
-    <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts arrive on the
-        minute instead of within a couple of minutes</string>
+    <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts and widgets are on
+        time instead of up to ten minutes late</string>
     <string name="settings_listening">Listening and watching</string>
     <string name="settings_debug_live">Live diagnostics</string>
     <string name="settings_debug_alert">Send the next favourite alert now</string>

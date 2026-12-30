@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +40,8 @@ import nl.agroqirax.top2000.ui.theme.rememberCoverSeed
  * [besidePlayer]: over what's next to the player, which stays in view. Closed with Back;
  * over the whole app also by pulling it down or tapping its handle or the player, and beside the
  * player with its close button or the player's lyrics button.
+ *
+ * The screen stays on: the lyrics are read along with, hardly touched.
  */
 @Composable
 internal fun LyricsScreen(ui: PlayerUi, lyrics: LyricsViewModel, besidePlayer: Boolean, onClose: () -> Unit) {
@@ -47,7 +50,7 @@ internal fun LyricsScreen(ui: PlayerUi, lyrics: LyricsViewModel, besidePlayer: B
     Top2000Theme(LocalAppSettings.current.copy(colorSource = ColorSource.SONG), seedOverride = seed) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize().then(if (besidePlayer) Modifier else Modifier.pullDownToDismiss(onClose)),
+            modifier = Modifier.fillMaxSize().keepScreenOn().then(if (besidePlayer) Modifier else Modifier.pullDownToDismiss(onClose)),
         ) {
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),

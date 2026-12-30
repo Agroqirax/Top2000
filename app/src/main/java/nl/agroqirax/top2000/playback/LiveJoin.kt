@@ -3,10 +3,13 @@ package nl.agroqirax.top2000.playback
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.suspendCancellableCoroutine
 import nl.agroqirax.top2000.core.live.LiveDelay
+import kotlin.coroutines.resume
 
 /**
  * Keeps a player of NPO's live HLS (the audio or the visual radio) [LiveDelay.PLAYER_MS] behind
@@ -69,3 +72,31 @@ class LiveJoin(private val player: Player) {
             .build()
     }
 }
+
+/**
+ * For a player that connects muted while another one is still heard: true once it plays, false when
+ * it fails to.
+ */
+suspend fun Player.awaitPlaying(): Boolean {
+    if (isPlaying) return true
+    return suspendCancellableCoroutine { cont ->
+        addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) finish(true)
+            }
+
+            override fun onPlayerError(error: PlaybackException) = finish(false)
+
+            private fun finish(plays: Boolean) {
+                removeListener(this)
+                if (cont.isActive) cont.resume(plays)
+            }
+        })
+    }
+}
+
+/** How long a player connecting muted gets to play before it's given up on. */
+const val HANDOVER_TIMEOUT_MS = 15_000L
+
+/** Between a muted player playing and taking over the sound: its audio output needs a moment to start. */
+const val HANDOVER_SETTLE_MS = 300L

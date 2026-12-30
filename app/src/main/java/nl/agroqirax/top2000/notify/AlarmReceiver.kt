@@ -16,6 +16,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 container.awaitReady()
                 when (intent.action) {
                     ACTION_FAVORITE_ALARM -> container.alarms.onAlarm()
+                    ACTION_FAVORITE_START -> container.alarms.onStart()
                     ACTION_WIDGET_TICK -> container.widgets.updateAll()
                     else -> {
                         container.alarms.reschedule()
@@ -30,6 +31,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_FAVORITE_ALARM = "nl.agroqirax.top2000.action.FAVORITE_ALARM"
+        const val ACTION_FAVORITE_START = "nl.agroqirax.top2000.action.FAVORITE_START"
         const val ACTION_WIDGET_TICK = "nl.agroqirax.top2000.action.WIDGET_TICK"
     }
 }

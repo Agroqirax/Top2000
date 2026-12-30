@@ -58,6 +58,21 @@ object Lrc {
 private fun List<LyricLine>.withEnds(): List<LyricLine> =
     mapIndexed { i, line -> if (line.endMs == null) line.copy(endMs = getOrNull(i + 1)?.startMs) else line }
 
+/** From this long on an empty line is an instrumental part, rather than a breath between two lines. */
+const val MIN_PAUSE_MS = 3_000L
+
+/**
+ * Empty lines mark instrumental parts, but many lyrics also have them for pauses of half a second.
+ * Those under [MIN_PAUSE_MS] go, and the line before stays the current one; several in a row count
+ * as one pause. One at the very end has no length and stays.
+ */
+fun List<LyricLine>.withoutShortPauses(): List<LyricLine> {
+    val merged = filterIndexed { i, line -> line.text.isNotBlank() || i == 0 || this[i - 1].text.isNotBlank() }
+        .map { it.copy(endMs = null) }
+        .withEnds()
+    return merged.filter { it.text.isNotBlank() || it.endMs == null || it.endMs - it.startMs >= MIN_PAUSE_MS }
+}
+
 @Serializable
 data class LrclibTrack(
     val id: Long,
@@ -99,8 +114,7 @@ object LyricsPicker {
 
     fun fromLrclib(track: LrclibTrack): Lyrics? {
         track.syncedLyrics?.takeIf { it.isNotBlank() }?.let { lrc ->
-            // Empty lines are kept: they mark instrumental parts.
-            val lines = Lrc.parse(lrc)
+            val lines = Lrc.parse(lrc).withoutShortPauses()
             if (lines.isNotEmpty()) return Lyrics(lines, synced = true)
         }
         return track.plainLyrics?.takeIf { it.isNotBlank() }?.let { plain ->

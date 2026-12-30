@@ -128,6 +128,7 @@
     <string name="channel_new_list_body">Als NPO een nieuwe Top 2000 publiceert</string>
     <string name="notify_soon_body">%1$s · rond %2$s</string>
     <string name="notify_now_body">%1$s · begint ongeveer nu</string>
+    <string name="notify_on_air_body">%1$s · nu op de radio</string>
     <string name="notify_new_list_title">De Top 2000 van %1$d is uit</string>
     <string name="notify_new_list_body">Bekijk de lijst en markeer je favorieten.</string>
     <plurals name="notify_new_list_favorites">
@@ -146,7 +147,7 @@
     <string name="settings_notifications_blocked">Meldingen staan uit</string>
     <string name="settings_notifications_blocked_body">Sta meldingen voor deze app toe in de systeeminstellingen</string>
     <string name="settings_exact">Precieze timing</string>
-    <string name="settings_exact_body">Sta \"Wekkers en herinneringen\" toe, dan komen meldingen op de minuut in plaats van binnen een paar minuten</string>
+    <string name="settings_exact_body">Sta \"Wekkers en herinneringen\" toe, dan zijn meldingen en widgets op tijd in plaats van tot tien minuten te laat</string>
     <string name="settings_listening">Luisteren en kijken</string>
     <string name="settings_debug_live">Live-diagnose</string>
     <string name="settings_debug_alert">Stuur nu de volgende favorietenmelding</string>

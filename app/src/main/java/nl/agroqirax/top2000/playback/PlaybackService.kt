@@ -38,9 +38,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
@@ -61,10 +64,14 @@ import java.io.IOException
 @kotlin.OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackService : MediaSessionService() {
     private lateinit var container: AppContainer
-    private lateinit var exo: ExoPlayer
+    private lateinit var sources: DefaultMediaSourceFactory
+
+    /** What's heard, and what the session controls; replaced when the quality changes (see [switchTo]). */
     private lateinit var radio: LiveRadioPlayer
-    private lateinit var join: LiveJoin
+    private val exo: ExoPlayer get() = radio.exo
     private var session: MediaSession? = null
+
+    /** Of the stream in [radio]. */
     private var quality = StreamQuality.NORMAL
     private var retryJob: Job? = null
     private var retries = 0
@@ -81,26 +88,15 @@ class PlaybackService : MediaSessionService() {
             .setUserAgent(AppContainer.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
         // The station's URI stands for NPO's stream URL of the moment, fetched as the player loads it.
-        val streams = ResolvingDataSource.Factory(http, ::resolveStation)
-        exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(streams))
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+        sources = DefaultMediaSourceFactory(ResolvingDataSource.Factory(http, ::resolveStation))
+        radio = buildRadio(quality, MediaMetadata.EMPTY, takeFocus = true)
         exo.addListener(listener)
-        exo.setMediaItem(stationItem(quality, MediaMetadata.EMPTY))
         // The status-bar icon (also shown by the lock screen and At a Glance): a radio rather than
         // Media3's default play-in-a-circle.
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_radio) },
         )
 
-        join = LiveJoin(exo)
-        radio = LiveRadioPlayer(exo, join, container.clock::heardMillis)
         session = MediaSession.Builder(this, radio)
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -163,15 +159,14 @@ class PlaybackService : MediaSessionService() {
                 }
         }
         lifecycleScope.launch {
-            container.settings.settings.map { it.streamQuality }.distinctUntilChanged().collect { q ->
-                if (q == quality) return@collect
-                quality = q
-                val wasPlaying = exo.playWhenReady
-                // Through idle, so it counts as a new connection: the new one comes in at another
-                // point in the broadcast (each keeps its own few seconds of the connect burst).
-                exo.stop()
-                exo.setMediaItem(stationItem(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY))
-                if (wasPlaying) exo.prepare()
+            // Pausing (or a dropped stream) during a switch cuts it short: with nothing heard, the
+            // stream can simply be replaced.
+            combine(
+                container.settings.settings.map { it.streamQuality }.distinctUntilChanged(),
+                container.nowPlaying.playback.map { it == PlaybackStatus.STOPPED }.distinctUntilChanged(),
+            ) { q, _ -> q }.collectLatest { q ->
+                if (q == quality) return@collectLatest
+                if (exo.isPlaying) switchTo(q) else replaceStream(q)
             }
         }
         lifecycleScope.launch {
@@ -194,6 +189,87 @@ class PlaybackService : MediaSessionService() {
         session = null
         exo.release()
         super.onDestroy()
+    }
+
+    /**
+     * A player for the station. Without [takeFocus] it's muted and leaves the audio focus alone, to
+     * connect while another one is heard.
+     */
+    private fun buildRadio(quality: StreamQuality, metadata: MediaMetadata, takeFocus: Boolean): LiveRadioPlayer {
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(sources)
+            .setAudioAttributes(AUDIO_ATTRIBUTES, takeFocus)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        if (!takeFocus) player.volume = 0f
+        player.setMediaItem(stationItem(quality, metadata))
+        return LiveRadioPlayer(player, LiveJoin(player), container.clock::heardMillis)
+    }
+
+    /** Changes the quality while nothing is heard. */
+    private fun replaceStream(q: StreamQuality) {
+        quality = q
+        retryJob?.cancel()
+        val wasPlaying = exo.playWhenReady
+        // Through idle, so it counts as a new connection and joins at the right moment (see LiveJoin).
+        exo.stop()
+        exo.setMediaItem(stationItem(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY))
+        if (wasPlaying) exo.prepare()
+    }
+
+    /**
+     * Changes the quality without a silence: the old stream is heard until the new one, connecting
+     * muted, plays too. Both play the same moment of the broadcast (see [LiveJoin]), so the sound
+     * carries on where it was. If the new one won't play, the old one stays; the next pause then
+     * replaces it.
+     */
+    private suspend fun switchTo(q: StreamQuality) {
+        repeat(SWITCH_ATTEMPTS) { attempt ->
+            val next = connectMuted(q)
+            if (next != null) {
+                quality = q
+                takeOver(next)
+                return
+            }
+            Log.w(TAG, "Switching to $q failed (attempt $attempt)")
+            delay(2_000L shl attempt)
+        }
+    }
+
+    /** A second stream, playing but muted; null when it doesn't get that far. */
+    private suspend fun connectMuted(q: StreamQuality): LiveRadioPlayer? {
+        val next = buildRadio(q, exo.currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY, takeFocus = false)
+        var plays = false
+        try {
+            next.play()
+            if (withTimeoutOrNull(HANDOVER_TIMEOUT_MS) { next.exo.awaitPlaying() } == true) {
+                delay(HANDOVER_SETTLE_MS)
+                plays = true
+            }
+        } finally {
+            // Also when cancelled: paused, or yet another quality was chosen.
+            if (!plays) next.exo.release()
+        }
+        return next.takeIf { plays }
+    }
+
+    /** Makes [next] the one that's heard and controlled, and closes the stream before it. */
+    private fun takeOver(next: LiveRadioPlayer) {
+        val old = radio
+        old.exo.removeListener(listener)
+        retryJob?.cancel()
+        // The song may have changed while it connected.
+        old.exo.currentMediaItem?.mediaMetadata?.let { metadata ->
+            next.exo.currentMediaItem?.let { next.exo.replaceMediaItem(0, it.buildUpon().setMediaMetadata(metadata).build()) }
+        }
+        next.song = old.song
+        radio = next
+        next.exo.addListener(listener)
+        next.exo.setAudioAttributes(AUDIO_ATTRIBUTES, true)
+        next.exo.volume = 1f
+        session?.player = next
+        old.exo.release()
     }
 
     private val listener = object : Player.Listener {
@@ -326,7 +402,7 @@ class PlaybackService : MediaSessionService() {
      * broadcast the listener hears.
      */
     private class LiveRadioPlayer(
-        private val exo: ExoPlayer,
+        val exo: ExoPlayer,
         private val join: LiveJoin,
         private val heardMillis: () -> Long,
     ) : ForwardingPlayer(exo) {
@@ -437,6 +513,9 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val TAG = "PlaybackService"
         const val MAX_RETRIES = 5
+        const val SWITCH_ATTEMPTS = 3
+        val AUDIO_ATTRIBUTES: AudioAttributes =
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
 
         /** Stands for NPO's audio stream in the media item: see [resolveStation]. */
         const val STATION_SCHEME = "npo-live"
