@@ -62,6 +62,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.VideoQuality
 import nl.agroqirax.top2000.playback.HANDOVER_SETTLE_MS
@@ -395,15 +396,15 @@ class VisualRadioPlayer(
         val selector = DefaultTrackSelector(context)
         applyLimits(selector)
         val exo = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(container.adMute.listenTo(http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(container.adMute.listenTo(http, LiveDelay.VIDEO_LATE_MS)))
             .setTrackSelector(selector)
             .setAudioAttributes(attributes, false)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        val volume = PlayerVolume(exo, scope, container.adMute)
-        val join = LiveJoin(exo)
+        val volume = PlayerVolume(exo, scope, container.adMute, LiveDelay.VIDEO_LATE_MS)
+        val join = LiveJoin(exo, LiveDelay.VIDEO_LATE_MS)
         exo.setMediaItem(
-            MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration).build(),
+            MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).setLiveConfiguration(LiveJoin.configuration(LiveDelay.VIDEO_LATE_MS)).build(),
         )
         exo.prepare()
         exo.play()

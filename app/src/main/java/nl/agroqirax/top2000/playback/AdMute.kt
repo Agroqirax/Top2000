@@ -75,19 +75,19 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
     fun mayBeAds(at: Long): Boolean = ads && AdBreaks.near(at)
 
     private fun add(jingle: Jingle) = synchronized(this) {
-        // Found again in the next segment, or in the other stream, where it's about a second off.
+        // Found again in the next segment, or in the other stream.
         jingles = jingles.filter { jingle.at - it.at < KEEP_MS && !(it.kind == jingle.kind && abs(it.at - jingle.at) < SAME_MS) } + jingle
     }
 
-    /** [upstream] for one player of NPO's HLS, with an ear on the audio it downloads. */
+    /** [upstream] for one player of NPO's HLS, with an ear on the audio it downloads. [lateMs] as for [LiveJoin]. */
     @OptIn(UnstableApi::class)
-    fun listenTo(upstream: DataSource.Factory): DataSource.Factory {
-        val listener = Listener()
+    fun listenTo(upstream: DataSource.Factory, lateMs: Long = 0): DataSource.Factory {
+        val listener = Listener(lateMs)
         return DataSource.Factory { ListeningDataSource(upstream.createDataSource(), listener) }
     }
 
     /** Follows one stream: the segments' times from its playlist, and the jingles in the segments. */
-    private inner class Listener {
+    private inner class Listener(private val lateMs: Long) {
         private val finder = JingleFinder()
 
         @Volatile
@@ -106,7 +106,7 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
             if (name.endsWith(".m3u8")) {
                 // On the player's loading thread: the segments in it are asked for right after.
                 AudioSegments.starts(data.decodeToString()).takeIf { it.isNotEmpty() }?.let { found ->
-                    starts = found.mapValues { it.value + LiveDelay.STAMPS_BEHIND_NPO_MS }
+                    starts = found.mapValues { it.value + LiveDelay.STAMPS_BEHIND_NPO_MS - lateMs }
                 }
                 return
             }
@@ -242,9 +242,15 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
 /**
  * The volume of one of the app's radio players: off while another one is heard ([on]), and faded
  * out for the ads (see [AdMute]). Lives as long as [player] does; [scope] must be on its thread.
+ * [lateMs] as for [LiveJoin].
  */
 @OptIn(UnstableApi::class)
-class PlayerVolume(private val player: ExoPlayer, scope: CoroutineScope, private val adMute: AdMute) {
+class PlayerVolume(
+    private val player: ExoPlayer,
+    scope: CoroutineScope,
+    private val adMute: AdMute,
+    private val lateMs: Long = 0,
+) {
     /** Whether this player has the sound. */
     var on: Boolean = false
         set(value) {
@@ -277,7 +283,7 @@ class PlayerVolume(private val player: ExoPlayer, scope: CoroutineScope, private
     /** The moment of the broadcast that's playing, epoch ms on NPO's clock. */
     private fun heardAt(): Long? {
         val offset = player.currentLiveOffset.takeIf { it != C.TIME_UNSET } ?: return null
-        return System.currentTimeMillis() - offset + LiveDelay.STAMPS_BEHIND_NPO_MS
+        return System.currentTimeMillis() - offset + LiveDelay.STAMPS_BEHIND_NPO_MS - lateMs
     }
 
     private fun apply() {

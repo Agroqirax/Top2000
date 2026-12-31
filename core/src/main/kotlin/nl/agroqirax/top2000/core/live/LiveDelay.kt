@@ -3,8 +3,9 @@ package nl.agroqirax.top2000.core.live
 /**
  * How far the app runs behind the broadcast: one fixed delay for everything live.
  *
- * The audio and the visual radio are both NPO's HLS streams from the same encoder (their segments
- * carry the same timestamps), and both players hold [PLAYER_MS] behind those timestamps. So what
+ * The audio and the visual radio are both NPO's HLS streams. The audio player holds [PLAYER_MS]
+ * behind its stream's timestamps, and the video player [VIDEO_LATE_MS] less, as the sound in that
+ * stream is that much later at the same timestamp. So both play the same moment, and what
  * the listener hears is always [LISTENER_MS] behind NPO's own clock, whether they listen, watch,
  * switch between the two, pause, or neither plays: the song on screen, its progress, the lyrics and
  * the New Year countdown all follow that clock and carry on regardless.
@@ -28,6 +29,13 @@ object LiveDelay {
      * 16 s or more stays buffered.
      */
     const val PLAYER_MS = 26_000L
+
+    /**
+     * How much later the visual radio's sound is than the audio stream's at the same timestamp.
+     * NPO's doing, and it may change with their encoder: measured 2026-12-31 by matching the sound
+     * of both, 1.14 s at eight moments over 3.5 hours.
+     */
+    const val VIDEO_LATE_MS = 1_140L
 
     /** What the listener hears is this far behind NPO's clock. */
     const val LISTENER_MS = STAMPS_BEHIND_NPO_MS + PLAYER_MS

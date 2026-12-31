@@ -13,7 +13,8 @@ import kotlin.coroutines.resume
 
 /**
  * Keeps a player of NPO's live HLS (the audio or the visual radio) [LiveDelay.PLAYER_MS] behind
- * the stream's timestamps, so both play the same moment of the broadcast and switching between
+ * the stream's timestamps, less [lateMs] (how much later that stream's sound is than the audio
+ * stream's: [LiveDelay.VIDEO_LATE_MS] for the visual radio), so both play the same moment of the broadcast and switching between
  * them carries on where the other was.
  *
  * Media3 joins a live stream at the start of the segment that holds its target offset: up to a
@@ -24,7 +25,8 @@ import kotlin.coroutines.resume
  * [player] must be the ExoPlayer itself, not a wrapper that changes positions or commands.
  */
 @OptIn(UnstableApi::class)
-class LiveJoin(private val player: Player) {
+class LiveJoin(private val player: Player, lateMs: Long = 0) {
+    private val targetMs = LiveDelay.PLAYER_MS - lateMs
     private val window = Timeline.Window()
     private var joinPending = true
 
@@ -41,7 +43,7 @@ class LiveJoin(private val player: Player) {
     }
 
     /** How far (ms) behind its place it plays (or would play on); null before the stream's times are known. */
-    fun lagMs(): Long? = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.minus(LiveDelay.PLAYER_MS)
+    fun lagMs(): Long? = player.currentLiveOffset.takeIf { it != C.TIME_UNSET }?.minus(targetMs)
 
     /** Fallen too far behind to make up by playing faster: paused, a stall, a call. */
     val stale: Boolean get() = (lagMs() ?: 0) > LiveDelay.REJOIN_AFTER_MS
@@ -55,20 +57,20 @@ class LiveJoin(private val player: Player) {
         val length = window.durationMs
         if (!window.isLive() || start == C.TIME_UNSET || length == C.TIME_UNSET) return false
         // Media3 measures live offsets against this same clock (streams without their own).
-        val target = System.currentTimeMillis() - LiveDelay.PLAYER_MS - start
+        val target = System.currentTimeMillis() - targetMs - start
         player.seekTo(target.coerceIn(0, length))
         return true
     }
 
     companion object {
         /**
-         * For a live HLS media item: hold [LiveDelay.PLAYER_MS] whatever the playlist suggests, and
+         * For a live HLS media item: hold the same delay as [LiveJoin] whatever the playlist suggests, and
          * after a stall catch up to it rather than settle for a longer delay.
          */
-        val configuration: MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
-            .setTargetOffsetMs(LiveDelay.PLAYER_MS)
-            .setMinOffsetMs(LiveDelay.PLAYER_MS)
-            .setMaxOffsetMs(LiveDelay.PLAYER_MS)
+        fun configuration(lateMs: Long = 0): MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()
+            .setTargetOffsetMs(LiveDelay.PLAYER_MS - lateMs)
+            .setMinOffsetMs(LiveDelay.PLAYER_MS - lateMs)
+            .setMaxOffsetMs(LiveDelay.PLAYER_MS - lateMs)
             .build()
     }
 }

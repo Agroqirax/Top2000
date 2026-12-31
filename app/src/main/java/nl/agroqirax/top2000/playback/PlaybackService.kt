@@ -339,7 +339,7 @@ class PlaybackService : MediaSessionService() {
             .setMediaId("npo-radio-2-${quality.name.lowercase()}")
             .setUri("$STATION_SCHEME://radio-2/audio?kbps=${quality.kbps}")
             .setMimeType(MimeTypes.APPLICATION_M3U8)
-            .setLiveConfiguration(LiveJoin.configuration)
+            .setLiveConfiguration(LiveJoin.configuration())
             .setMediaMetadata(metadata)
             .build()
 

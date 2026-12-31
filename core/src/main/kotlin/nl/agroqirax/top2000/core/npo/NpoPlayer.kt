@@ -12,7 +12,8 @@ import java.net.URI
  *  2. POST https://{environmentDomain}/stream-link with that token returns a plain HLS URL, no DRM.
  * The response also names a pre-roll ad, which this app doesn't play.
  *
- * Both come from the same encoder (Unified Streaming, the same timestamps): the audio from Akamai
+ * Both come from Unified Streaming with matching timestamps, though the video's sound is a little
+ * later (LiveDelay.VIDEO_LATE_MS): the audio from Akamai
  * (AAC at 64, 128, 160 and 256 kb/s, 7.68 s segments, a 3 h window), the video from KPN (480p to
  * 1080p, 5.76 s segments).
  */
