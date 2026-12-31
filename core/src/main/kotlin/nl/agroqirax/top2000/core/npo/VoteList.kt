@@ -42,7 +42,7 @@ object VoteListPage {
     private class Image(val default: String? = null)
 
     /** The script chunks' strings, decoded and joined (a JSON value may span two chunks). */
-    private fun flightText(html: String): String = buildString {
+    internal fun flightText(html: String): String = buildString {
         var from = 0
         while (true) {
             val start = html.indexOf(CHUNK_START, from)
@@ -77,7 +77,7 @@ object VoteListPage {
     }
 
     /** The JSON object starting at [at], found by matching braces outside strings. */
-    private fun jsonObjectAt(text: String, at: Int): String? {
+    internal fun jsonObjectAt(text: String, at: Int): String? {
         var depth = 0
         var i = at
         while (i < text.length) {

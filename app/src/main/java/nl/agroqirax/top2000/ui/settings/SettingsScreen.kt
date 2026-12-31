@@ -3,7 +3,15 @@ package nl.agroqirax.top2000.ui.settings
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import nl.agroqirax.top2000.ui.components.bottomWithOverlay
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import nl.agroqirax.top2000.notify.Notifications
 import nl.agroqirax.top2000.startOrSay
 import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,9 +110,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setVideoQuality(value: VideoQuality) = launch { prefs.setVideoQuality(value) }
     fun setMuteAds(value: Boolean) = launch { prefs.setMuteAds(value) }
     fun setMuteNews(value: Boolean) = launch { prefs.setMuteNews(value) }
-    fun setNotifyFavorites(value: Boolean) = launch { prefs.setNotifyFavorites(value) }
     fun setLeadMinutes(value: Int) = launch { prefs.setLeadMinutes(value) }
-    fun canPostNotifications() = container.notifications.canPost()
+    fun enabledNotifications() = container.notifications.enabledChannels()
     fun canScheduleExact() = container.alarms.canScheduleExact()
     fun notifyNextNow() = launch { container.alarms.notifyNextNow() }
 
@@ -376,23 +383,56 @@ fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () 
 @Composable
 private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
     val context = LocalContext.current
-    // Permissions can change in system settings while we're away: re-check on every resume.
-    var canPost by remember { mutableStateOf(true) }
+    val activity = LocalActivity.current
+    // These can change in system settings while we're away: re-check on every resume.
+    var enabled by remember { mutableStateOf<List<String>?>(null) }
     var exact by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
-        canPost = vm.canPostNotifications()
+        enabled = vm.enabledNotifications()
         exact = vm.canScheduleExact()
         onPauseOrDispose {}
     }
+    fun openSettings() = context.startOrSay(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+    )
+    fun mayExplain() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activity != null &&
+        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+    var couldExplain by remember { mutableStateOf(false) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        enabled = vm.enabledNotifications()
+        // Refused without a change in this: Android no longer asks, after being refused twice.
+        if (!granted && !couldExplain && !mayExplain()) openSettings()
+    }
+    // Which kinds there are, and turning them on or off, is left to Android: one place for it.
     ListItem(
-        onClick = { vm.setNotifyFavorites(!s.notifyFavorites) },
+        onClick = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                couldExplain = mayExplain()
+                request.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openSettings()
+            }
+        },
         supportingContent = {
-            Text(if (s.leadMinutes == 0) stringResource(R.string.settings_notify_body_start) else pluralStringResource(R.plurals.settings_notify_body, s.leadMinutes, s.leadMinutes))
+            val names = enabled.orEmpty().mapNotNull {
+                when (it) {
+                    Notifications.CHANNEL_COMING_UP -> stringResource(R.string.settings_notify_favorites)
+                    Notifications.CHANNEL_NEW_LIST -> stringResource(R.string.settings_notify_list)
+                    Notifications.CHANNEL_VOTING_OPEN -> stringResource(R.string.settings_notify_voting_open)
+                    Notifications.CHANNEL_VOTING_ENDS -> stringResource(R.string.settings_notify_voting_ends)
+                    else -> null
+                }
+            }
+            Text(
+                if (enabled?.isEmpty() == true) stringResource(R.string.settings_notify_off)
+                else names.joinToString(", ").replaceFirstChar { it.uppercase() },
+            )
         },
         leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
-        trailingContent = { Switch(checked = s.notifyFavorites, onCheckedChange = null) },
     ) { Text(stringResource(R.string.settings_notify)) }
-    if (s.notifyFavorites) {
+    if (Notifications.CHANNEL_COMING_UP in enabled.orEmpty()) {
         Choice(
             icon = R.drawable.ic_timer,
             title = stringResource(R.string.settings_lead_time),
@@ -402,17 +442,6 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
             onSelect = vm::setLeadMinutes,
             supporting = stringResource(R.string.settings_lead_time_minutes),
         )
-        if (!canPost) {
-            ListItem(
-                onClick = {
-                    context.startOrSay(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                    )
-                },
-                supportingContent = { Text(stringResource(R.string.settings_notifications_blocked_body)) },
-                leadingContent = { AppIcon(R.drawable.ic_info, null) },
-            ) { Text(stringResource(R.string.settings_notifications_blocked), color = MaterialTheme.colorScheme.error) }
-        }
     }
     // Also without the alerts: the widgets keep time with the same alarms.
     if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

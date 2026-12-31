@@ -1,2 +1,3 @@
 • New setting: mute the ads around the hour, and the news too if you like
 • Switching between audio and visual radio no longer skips or repeats a second, and lyrics match the video better
+• New notifications: when voting opens, and the day before it closes. Choose which ones you get in Settings > Notifications

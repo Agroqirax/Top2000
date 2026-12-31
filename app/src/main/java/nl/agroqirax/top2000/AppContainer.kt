@@ -28,6 +28,7 @@ import nl.agroqirax.top2000.core.text.ArtistCredits
 import nl.agroqirax.top2000.data.live.NowPlayingRepository
 import nl.agroqirax.top2000.notify.FavoriteAlarms
 import nl.agroqirax.top2000.notify.Notifications
+import nl.agroqirax.top2000.notify.VotingReminders
 import nl.agroqirax.top2000.widget.WidgetUpdater
 import nl.agroqirax.top2000.playback.AdMute
 import nl.agroqirax.top2000.playback.PlayerConnection
@@ -69,6 +70,7 @@ class AppContainer(private val app: Application) {
         notifications.newList(year, db.favorites().countIn(year))
     }
     val alarms = FavoriteAlarms(app, db, settings, clock, notifications)
+    val voting = VotingReminders(app, npo, settings, clock, notifications)
     val nowPlaying = NowPlayingRepository(db, npo, covers, clock, scope, TrackLookup(db))
     val trackDetails = TrackDetailsRepository(db, npo, clock)
 
@@ -97,6 +99,7 @@ class AppContainer(private val app: Application) {
     @OptIn(FlowPreview::class)
     fun start() {
         notifications.createChannels()
+        scope.launch { if (settings.takeFavoritesTurnedOff()) notifications.turnOffFavorites() }
         scope.launch {
             settings.settings.collect { clock.offsetSeconds = it.timeTravelOffset }
         }
@@ -112,7 +115,7 @@ class AppContainer(private val app: Application) {
                 combine(
                     db.favorites().observeIds(),
                     db.editions().observeLatest(),
-                    settings.settings.map { Triple(it.notifyFavorites, it.leadMinutes, it.timeTravelOffset) }.distinctUntilChanged(),
+                    settings.settings.map { it.leadMinutes to it.timeTravelOffset }.distinctUntilChanged(),
                 ) { _, _, _ -> }
                     .debounce(1_000)
                     .collect { runCatching { alarms.reschedule() }.onFailure { Log.e(TAG, "Alarm scheduling failed", it) } }

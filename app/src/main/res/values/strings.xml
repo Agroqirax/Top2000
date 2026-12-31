@@ -153,6 +153,13 @@
     <string name="channel_coming_up_body">A heads-up before a favourite song is broadcast</string>
     <string name="channel_new_list">New list</string>
     <string name="channel_new_list_body">When NPO publishes a new Top 2000</string>
+    <string name="channel_voting_open">Voting opens</string>
+    <string name="channel_voting_open_body">When you can vote for the Top 2000</string>
+    <string name="channel_voting_ends">Voting ends soon</string>
+    <string name="channel_voting_ends_body">A reminder the day before voting closes</string>
+    <string name="notify_voting_open">Vote for the Top 2000 of %1$d</string>
+    <string name="notify_voting_ends">Last chance to vote for the Top 2000 of %1$d</string>
+    <string name="notify_voting_until">Voting is open until %1$s</string>
     <string name="notify_soon_body">%1$s · around %2$s</string>
     <string name="notify_now_body">%1$s · starting about now</string>
     <string name="notify_on_air_body">%1$s · on air now</string>
@@ -163,17 +170,14 @@
         <item quantity="other">%1$d of your favourites are in it</item>
     </plurals>
     <string name="settings_notifications">Notifications</string>
-    <string name="settings_notify">Before my favourites</string>
-    <plurals name="settings_notify_body">
-        <item quantity="one">A notification %1$d minute before the planned start</item>
-        <item quantity="other">A notification %1$d minutes before the planned start</item>
-    </plurals>
-    <string name="settings_notify_body_start">A notification at the planned start</string>
-    <string name="settings_lead_time">How early</string>
+    <string name="settings_notify">Notifications</string>
+    <string name="settings_notify_favorites">favourites</string>
+    <string name="settings_notify_list">new list</string>
+    <string name="settings_notify_voting_open">voting opens</string>
+    <string name="settings_notify_voting_ends">voting ends soon</string>
+    <string name="settings_notify_off">Off</string>
+    <string name="settings_lead_time">Favourites: how early</string>
     <string name="settings_lead_time_minutes">Minutes before the planned start</string>
-    <string name="settings_notifications_blocked">Notifications are turned off</string>
-    <string name="settings_notifications_blocked_body">Allow notifications for this app in system
-        settings</string>
     <string name="settings_exact">Exact timing</string>
     <string name="settings_exact_body">Allow \"Alarms &amp; reminders\" so alerts and widgets are on
         time instead of up to ten minutes late</string>

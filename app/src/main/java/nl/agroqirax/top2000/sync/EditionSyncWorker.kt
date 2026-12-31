@@ -12,11 +12,13 @@ import nl.agroqirax.top2000.container
 import nl.agroqirax.top2000.data.repo.SyncOutcome
 import java.util.concurrent.TimeUnit
 
-/** Daily check for a newly published edition (and refreshes of the current one). */
+/** Daily check for a newly published edition (and refreshes of the current one), and for voting. */
 class EditionSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = applicationContext.container
         container.awaitReady()
+        // Not again when the rest is tried again.
+        if (runAttemptCount == 0) container.voting.daily()
         return when (container.editions.sync(force = false)) {
             is SyncOutcome.Failed -> if (runAttemptCount < 3) Result.retry() else Result.failure()
             else -> Result.success()

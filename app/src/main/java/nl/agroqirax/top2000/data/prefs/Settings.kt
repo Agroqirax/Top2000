@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import nl.agroqirax.top2000.BuildConfig
+import nl.agroqirax.top2000.core.npo.VotingWindow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -60,9 +61,7 @@ data class AppSettings(
     val muteAds: Boolean = false,
     /** And during the news between them; only with [muteAds]. */
     val muteNews: Boolean = false,
-    /** Notify before favourites are broadcast. */
-    val notifyFavorites: Boolean = true,
-    /** Minutes before the planned start. */
+    /** Notify of favourites this many minutes before the planned start. */
     val leadMinutes: Int = 10,
     /** Debug option: seconds added to the real clock to replay a past broadcast. */
     val timeTravelOffset: Long,
@@ -79,7 +78,11 @@ class SettingsRepository(private val context: Context) {
         val videoQuality = stringPreferencesKey("video_quality")
         val muteAds = booleanPreferencesKey("mute_ads")
         val muteNews = booleanPreferencesKey("mute_news")
+        /** Until 0.3.2 the app had its own switch for these, besides the notification channel's. */
         val notifyFavorites = booleanPreferencesKey("notify_favorites")
+        val votingOpens = longPreferencesKey("voting_opens")
+        val votingCloses = longPreferencesKey("voting_closes")
+        val votingNotified = stringPreferencesKey("voting_notified")
         val leadMinutes = intPreferencesKey("lead_minutes")
         val notifiedUntil = longPreferencesKey("notified_until")
         val askedNotificationPermission = booleanPreferencesKey("asked_notification_permission")
@@ -114,7 +117,6 @@ class SettingsRepository(private val context: Context) {
                 ?: VideoQuality.AUTO,
             muteAds = p[Keys.muteAds] ?: false,
             muteNews = p[Keys.muteNews] ?: false,
-            notifyFavorites = p[Keys.notifyFavorites] ?: true,
             leadMinutes = p[Keys.leadMinutes] ?: 10,
             timeTravelOffset = p[Keys.timeTravelOffset] ?: 0L,
         )
@@ -127,8 +129,27 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVideoQuality(value: VideoQuality) = edit { it[Keys.videoQuality] = value.name }
     suspend fun setMuteAds(value: Boolean) = edit { it[Keys.muteAds] = value }
     suspend fun setMuteNews(value: Boolean) = edit { it[Keys.muteNews] = value }
-    suspend fun setNotifyFavorites(value: Boolean) = edit { it[Keys.notifyFavorites] = value }
     suspend fun setLeadMinutes(value: Int) = edit { it[Keys.leadMinutes] = value }
+
+    /** True once, when favourites' notifications were turned off with the app's old switch. */
+    suspend fun takeFavoritesTurnedOff(): Boolean {
+        val off = context.dataStore.data.first()[Keys.notifyFavorites] == false
+        if (off) edit { it.remove(Keys.notifyFavorites) }
+        return off
+    }
+
+    /** The last voting times NPO announced. */
+    suspend fun votingWindow(): VotingWindow? = context.dataStore.data.first().let { p ->
+        VotingWindow(p[Keys.votingOpens] ?: return null, p[Keys.votingCloses] ?: return null)
+    }
+    suspend fun setVotingWindow(value: VotingWindow) = edit {
+        it[Keys.votingOpens] = value.opens
+        it[Keys.votingCloses] = value.closes
+    }
+
+    /** Which voting notification came last (see VotingReminders). */
+    suspend fun votingNotified(): String? = context.dataStore.data.first()[Keys.votingNotified]
+    suspend fun setVotingNotified(value: String) = edit { it[Keys.votingNotified] = value }
 
     /** Planned time (clock seconds) up to which favourite alerts have been posted. */
     suspend fun notifiedUntil(): Long = context.dataStore.data.first()[Keys.notifiedUntil] ?: 0L

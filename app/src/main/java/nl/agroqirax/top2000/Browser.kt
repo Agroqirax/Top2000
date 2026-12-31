@@ -16,9 +16,7 @@ import androidx.core.net.toUri
 fun Context.openInBrowser(url: String) {
     val newTask = if (this is Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
     val view = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(newTask)
-    val inBrowser = Intent(view).apply {
-        selector = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-    }
+    val inBrowser = browserIntent(url).addFlags(newTask)
     try {
         startActivity(inBrowser)
     } catch (_: ActivityNotFoundException) {
@@ -31,6 +29,11 @@ fun Context.openInBrowser(url: String) {
             // Nothing can show it.
         }
     }
+}
+
+/** Opens [url] in the browser, also when this app claims it: see [openInBrowser]. */
+fun browserIntent(url: String): Intent = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).apply {
+    selector = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
 }
 
 /**

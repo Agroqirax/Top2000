@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -24,11 +25,15 @@ import coil3.toBitmap
 import kotlinx.coroutines.withTimeoutOrNull
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.browserIntent
+import nl.agroqirax.top2000.core.npo.AMSTERDAM
+import nl.agroqirax.top2000.core.npo.VotingWindow
 import nl.agroqirax.top2000.core.npo.CoverUrls
 import nl.agroqirax.top2000.data.covers.CoverRepository
 import nl.agroqirax.top2000.data.AppClock
 import nl.agroqirax.top2000.data.db.AlertRow
 import java.text.DateFormat
+import java.time.Instant
 import java.util.Date
 
 /** Notification channels and the notifications the app posts. */
@@ -43,9 +48,29 @@ class Notifications(private val context: Context, private val clock: AppClock, p
                     .apply { description = context.getString(R.string.channel_coming_up_body) },
                 NotificationChannel(CHANNEL_NEW_LIST, context.getString(R.string.channel_new_list), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = context.getString(R.string.channel_new_list_body) },
+                NotificationChannel(CHANNEL_VOTING_OPEN, context.getString(R.string.channel_voting_open), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_voting_open_body) },
+                NotificationChannel(CHANNEL_VOTING_ENDS, context.getString(R.string.channel_voting_ends), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_voting_ends_body) },
             ),
         )
     }
+
+    /**
+     * For who turned them off with the app's old switch. An app may turn a channel down (not up),
+     * as long as the user hasn't changed it in Android's settings.
+     */
+    fun turnOffFavorites() {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_COMING_UP, context.getString(R.string.channel_coming_up), NotificationManager.IMPORTANCE_NONE)
+                .apply { description = context.getString(R.string.channel_coming_up_body) },
+        )
+    }
+
+    /** The kinds of notifications that are turned on in Android's settings. */
+    fun enabledChannels(): List<String> =
+        if (!canPost()) emptyList()
+        else CHANNELS.filter { manager.getNotificationChannel(it)?.importance != NotificationManager.IMPORTANCE_NONE }
 
     fun canPost(): Boolean =
         manager.areNotificationsEnabled() && (
@@ -59,7 +84,7 @@ class Notifications(private val context: Context, private val clock: AppClock, p
      * again then, silently, and it goes away by itself [ON_AIR_SECONDS] later. [youtubeId] is only what's cached: an alarm doesn't wait for the network.
      */
     suspend fun favoriteSoon(alert: AlertRow, youtubeId: String? = null) {
-        if (!canPost()) return
+        if (CHANNEL_COMING_UP !in enabledChannels()) return
         val now = clock.now()
         val minutes = ((alert.plannedTime - now + 30) / 60).coerceAtLeast(0)
         // Notification times are real time; the clock may be time-travelling in debug builds.
@@ -123,6 +148,30 @@ class Notifications(private val context: Context, private val clock: AppClock, p
         post(TAG_NEW_LIST, year, notification)
     }
 
+    /** Voting is open, or ends soon; tapping it opens NPO's voting page. False when it can't be shown. */
+    fun voting(notice: VotingWindow.Notice, window: VotingWindow): Boolean {
+        val open = notice == VotingWindow.Notice.OPEN
+        val channel = if (open) CHANNEL_VOTING_OPEN else CHANNEL_VOTING_ENDS
+        if (channel !in enabledChannels()) return false
+        val closes = Instant.ofEpochSecond(window.closes)
+        val until = DateUtils.formatDateTime(
+            context, closes.toEpochMilli(),
+            DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or DateUtils.FORMAT_SHOW_TIME,
+        )
+        val year = closes.atZone(AMSTERDAM).year
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_vote)
+            .setContentTitle(context.getString(if (open) R.string.notify_voting_open else R.string.notify_voting_ends, year))
+            .setContentText(context.getString(R.string.notify_voting_until, until))
+            .setTimeoutAfter(closes.toEpochMilli() - System.currentTimeMillis())
+            .setAutoCancel(true)
+            .setContentIntent(activityIntent(VOTING_ID, browserIntent(VotingWindow.url(year))))
+            .build()
+        // The same one for both: that it ends soon replaces that it's open.
+        post(TAG_VOTING, year, notification)
+        return true
+    }
+
     /**
      * Callers check [canPost] first; the permission can still be revoked in between, and then
      * the notification is dropped.
@@ -156,10 +205,15 @@ class Notifications(private val context: Context, private val clock: AppClock, p
     companion object {
         const val CHANNEL_COMING_UP = "coming_up"
         const val CHANNEL_NEW_LIST = "new_list"
+        const val CHANNEL_VOTING_OPEN = "voting_open"
+        const val CHANNEL_VOTING_ENDS = "voting_ends"
+        private val CHANNELS = listOf(CHANNEL_COMING_UP, CHANNEL_NEW_LIST, CHANNEL_VOTING_OPEN, CHANNEL_VOTING_ENDS)
         private const val GROUP_COMING_UP = "coming_up"
         private const val TAG_COMING_UP = "coming_up"
         private const val TAG_NEW_LIST = "new_list"
+        private const val TAG_VOTING = "voting"
         private const val NEW_LIST_ID = 1_000_000
+        private const val VOTING_ID = 1_000_001
         private const val LISTEN_OFFSET = 10_000
         private const val OPEN_OFFSET = 20_000
         private const val COVER_TIMEOUT_MS = 5_000L

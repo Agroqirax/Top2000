@@ -27,6 +27,8 @@ const val COUNTDOWN_EARLY_SECONDS = 5L
  * accurate to a minute or two. One alarm at a time: when it fires, every alert that is due is
  * posted and the next alarm is set. A second alarm, at each favourite's start, turns the countdown
  * in its notification into "on air now": Android's countdowns go on below zero by themselves.
+ * Also with these notifications turned off, as that's up to Android and can change at any time: then
+ * nothing is posted.
  */
 class FavoriteAlarms(
     private val context: Context,
@@ -48,7 +50,7 @@ class FavoriteAlarms(
     suspend fun onAlarm() = mutex.withLock {
         val s = settings.settings.first()
         val edition = db.editions().latest()
-        if (s.notifyFavorites && edition != null) {
+        if (edition != null) {
             val now = clock.now()
             val lead = s.leadMinutes * 60L
             var until = validNotifiedUntil(now, lead)
@@ -90,7 +92,7 @@ class FavoriteAlarms(
     private suspend fun scheduleNext() {
         val s = settings.settings.first()
         val edition = db.editions().latest()
-        if (!s.notifyFavorites || edition == null) return cancel()
+        if (edition == null) return cancel()
         val now = clock.now()
         val lead = s.leadMinutes * 60L
         val after = maxOf(validNotifiedUntil(now, lead), now - STALE_SECONDS)
