@@ -42,16 +42,16 @@ class Notifications(private val context: Context, private val clock: AppClock, p
 
     fun createChannels() {
         val system = context.getSystemService(NotificationManager::class.java)
+        // From a debug build of 2026-12-31, never released: can go once that's been updated.
+        listOf("voting_open", "voting_ends").forEach(system::deleteNotificationChannel)
         system.createNotificationChannels(
             listOf(
                 NotificationChannel(CHANNEL_COMING_UP, context.getString(R.string.channel_coming_up), NotificationManager.IMPORTANCE_HIGH)
                     .apply { description = context.getString(R.string.channel_coming_up_body) },
                 NotificationChannel(CHANNEL_NEW_LIST, context.getString(R.string.channel_new_list), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = context.getString(R.string.channel_new_list_body) },
-                NotificationChannel(CHANNEL_VOTING_OPEN, context.getString(R.string.channel_voting_open), NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = context.getString(R.string.channel_voting_open_body) },
-                NotificationChannel(CHANNEL_VOTING_ENDS, context.getString(R.string.channel_voting_ends), NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = context.getString(R.string.channel_voting_ends_body) },
+                NotificationChannel(CHANNEL_VOTING, context.getString(R.string.channel_voting), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_voting_body) },
             ),
         )
     }
@@ -151,15 +151,14 @@ class Notifications(private val context: Context, private val clock: AppClock, p
     /** Voting is open, or ends soon; tapping it opens NPO's voting page. False when it can't be shown. */
     fun voting(notice: VotingWindow.Notice, window: VotingWindow): Boolean {
         val open = notice == VotingWindow.Notice.OPEN
-        val channel = if (open) CHANNEL_VOTING_OPEN else CHANNEL_VOTING_ENDS
-        if (channel !in enabledChannels()) return false
+        if (CHANNEL_VOTING !in enabledChannels()) return false
         val closes = Instant.ofEpochSecond(window.closes)
         val until = DateUtils.formatDateTime(
             context, closes.toEpochMilli(),
             DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or DateUtils.FORMAT_SHOW_TIME,
         )
         val year = closes.atZone(AMSTERDAM).year
-        val notification = NotificationCompat.Builder(context, channel)
+        val notification = NotificationCompat.Builder(context, CHANNEL_VOTING)
             .setSmallIcon(R.drawable.ic_vote)
             .setContentTitle(context.getString(if (open) R.string.notify_voting_open else R.string.notify_voting_ends, year))
             .setContentText(context.getString(R.string.notify_voting_until, until))
@@ -205,9 +204,8 @@ class Notifications(private val context: Context, private val clock: AppClock, p
     companion object {
         const val CHANNEL_COMING_UP = "coming_up"
         const val CHANNEL_NEW_LIST = "new_list"
-        const val CHANNEL_VOTING_OPEN = "voting_open"
-        const val CHANNEL_VOTING_ENDS = "voting_ends"
-        private val CHANNELS = listOf(CHANNEL_COMING_UP, CHANNEL_NEW_LIST, CHANNEL_VOTING_OPEN, CHANNEL_VOTING_ENDS)
+        const val CHANNEL_VOTING = "voting"
+        private val CHANNELS = listOf(CHANNEL_COMING_UP, CHANNEL_NEW_LIST, CHANNEL_VOTING)
         private const val GROUP_COMING_UP = "coming_up"
         private const val TAG_COMING_UP = "coming_up"
         private const val TAG_NEW_LIST = "new_list"

@@ -153,10 +153,8 @@
     <string name="channel_coming_up_body">A heads-up before a favourite song is broadcast</string>
     <string name="channel_new_list">New list</string>
     <string name="channel_new_list_body">When NPO publishes a new Top 2000</string>
-    <string name="channel_voting_open">Voting opens</string>
-    <string name="channel_voting_open_body">When you can vote for the Top 2000</string>
-    <string name="channel_voting_ends">Voting ends soon</string>
-    <string name="channel_voting_ends_body">A reminder the day before voting closes</string>
+    <string name="channel_voting">Voting</string>
+    <string name="channel_voting_body">When voting for the Top 2000 opens, and the day before it closes</string>
     <string name="notify_voting_open">Vote for the Top 2000 of %1$d</string>
     <string name="notify_voting_ends">Last chance to vote for the Top 2000 of %1$d</string>
     <string name="notify_voting_until">Voting is open until %1$s</string>
@@ -173,8 +171,7 @@
     <string name="settings_notify">Notifications</string>
     <string name="settings_notify_favorites">favourites</string>
     <string name="settings_notify_list">new list</string>
-    <string name="settings_notify_voting_open">voting opens</string>
-    <string name="settings_notify_voting_ends">voting ends soon</string>
+    <string name="settings_notify_voting">voting</string>
     <string name="settings_notify_off">Off</string>
     <string name="settings_lead_time">Favourites: how early</string>
     <string name="settings_lead_time_minutes">Minutes before the planned start</string>

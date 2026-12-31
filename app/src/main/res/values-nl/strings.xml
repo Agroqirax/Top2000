@@ -130,10 +130,8 @@
     <string name="channel_coming_up_body">Een seintje voordat een favoriet nummer wordt gedraaid</string>
     <string name="channel_new_list">Nieuwe lijst</string>
     <string name="channel_new_list_body">Als NPO een nieuwe Top 2000 publiceert</string>
-    <string name="channel_voting_open">Stemmen geopend</string>
-    <string name="channel_voting_open_body">Als je kunt stemmen voor de Top 2000</string>
-    <string name="channel_voting_ends">Stemmen sluit bijna</string>
-    <string name="channel_voting_ends_body">Een herinnering op de dag voordat het stemmen sluit</string>
+    <string name="channel_voting">Stemmen</string>
+    <string name="channel_voting_body">Als je kunt stemmen voor de Top 2000, en de dag voordat het stemmen sluit</string>
     <string name="notify_voting_open">Stem voor de Top 2000 van %1$d</string>
     <string name="notify_voting_ends">Laatste kans om te stemmen voor de Top 2000 van %1$d</string>
     <string name="notify_voting_until">Stemmen kan tot %1$s</string>
@@ -150,8 +148,7 @@
     <string name="settings_notify">Meldingen</string>
     <string name="settings_notify_favorites">favorieten</string>
     <string name="settings_notify_list">nieuwe lijst</string>
-    <string name="settings_notify_voting_open">stemmen geopend</string>
-    <string name="settings_notify_voting_ends">stemmen sluit bijna</string>
+    <string name="settings_notify_voting">stemmen</string>
     <string name="settings_notify_off">Uit</string>
     <string name="settings_lead_time">Favorieten: hoe vroeg</string>
     <string name="settings_lead_time_minutes">Minuten voor de geplande start</string>

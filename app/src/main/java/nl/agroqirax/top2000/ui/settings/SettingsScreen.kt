@@ -229,6 +229,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () 
                     },
                     supportingContent = { Text(stringResource(R.string.settings_language_body)) },
                     leadingContent = { AppIcon(R.drawable.ic_language, null) },
+                    trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
                 ) { Text(stringResource(R.string.settings_language)) }
             }
 
@@ -301,6 +302,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () 
                 onClick = onImport,
                 supportingContent = { Text(stringResource(R.string.settings_import_body)) },
                 leadingContent = { AppIcon(R.drawable.ic_upload, null) },
+                trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
             ) { Text(stringResource(R.string.import_title)) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LinkSettings()
             if (state.editions.isNotEmpty()) {
@@ -331,6 +333,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onImport: () -> Unit, onOpenDebug: () 
                 ListItem(
                     onClick = onOpenDebug,
                     leadingContent = { AppIcon(R.drawable.ic_equalizer, null) },
+                    trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
                 ) { Text(stringResource(R.string.settings_debug_live)) }
                 ListItem(
                     onClick = vm::notifyNextNow,
@@ -420,8 +423,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
                 when (it) {
                     Notifications.CHANNEL_COMING_UP -> stringResource(R.string.settings_notify_favorites)
                     Notifications.CHANNEL_NEW_LIST -> stringResource(R.string.settings_notify_list)
-                    Notifications.CHANNEL_VOTING_OPEN -> stringResource(R.string.settings_notify_voting_open)
-                    Notifications.CHANNEL_VOTING_ENDS -> stringResource(R.string.settings_notify_voting_ends)
+                    Notifications.CHANNEL_VOTING -> stringResource(R.string.settings_notify_voting)
                     else -> null
                 }
             }
@@ -431,6 +433,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
             )
         },
         leadingContent = { AppIcon(R.drawable.ic_notifications, null) },
+        trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
     ) { Text(stringResource(R.string.settings_notify)) }
     if (Notifications.CHANNEL_COMING_UP in enabled.orEmpty()) {
         Choice(
@@ -453,6 +456,7 @@ private fun NotificationSettings(s: AppSettings, vm: SettingsViewModel) {
             },
             supportingContent = { Text(stringResource(R.string.settings_exact_body)) },
             leadingContent = { AppIcon(R.drawable.ic_schedule, null) },
+            trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
         ) { Text(stringResource(R.string.settings_exact)) }
     }
 }
@@ -491,7 +495,7 @@ private fun LinkSettings() {
             )
         },
         leadingContent = { AppIcon(R.drawable.ic_open_in_new, null) },
-        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+        trailingContent = { AppIcon(R.drawable.ic_chevron_right, null) },
     ) { Text(stringResource(R.string.settings_links)) }
 }
 
