@@ -60,6 +60,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import nl.agroqirax.top2000.R
@@ -328,6 +329,9 @@ private fun TouchApp(launchRequest: LaunchRequest?, onLaunchHandled: () -> Unit,
                             backStack = backStack,
                             onBack = back,
                             modifier = Modifier.fillMaxSize().blockFocusWhen(lyricsOpen),
+                            // The default for a back gesture only shrinks the page, without fading it: after a
+                            // very short swipe it hangs over the page below before it vanishes.
+                            predictivePopTransitionSpec = { defaultPopTransitionSpec<NavKey>().invoke(this) },
                             entryDecorators = listOf(
                                 rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
                                 rememberViewModelStoreNavEntryDecorator<NavKey>(),

@@ -1,0 +1,1 @@
+• Fixed: after a very short back swipe the page shrank and lingered instead of fading out
