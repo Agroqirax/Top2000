@@ -363,7 +363,8 @@ private class LivingRoomUi(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d(12))) {
                 val row = np.row
                 val line = listOfNotNull(np.artist ?: nowLabel(np), row?.releaseYear?.toString()).joinToString(" · ")
-                Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).marquee())
+                state.muted?.let { MutedLine(it, MaterialTheme.typography.bodyLarge.copy(fontSize = (22 * s).sp, lineHeight = lineHeight(22)), Modifier.weight(1f, fill = false)) }
+                    ?: Text(line, fontSize = (22 * s).sp, lineHeight = lineHeight(22), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).marquee())
                 // Sized to go with the line it ends.
                 if (row != null) DeltaChip(row.position, row.previousPosition, row.isReentry, scale = 1.4f * s)
             }

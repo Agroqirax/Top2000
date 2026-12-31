@@ -46,6 +46,9 @@ Signing key certificate hash:
 - **Songs and artists**: release year, position over the years, the story behind the song from
   nporadio2.nl, a 30-second preview, and links to YouTube Music, Spotify and other
   apps. Compare multiple songs.
+- **Mute the ads**: optionally fades out the ads around the hour, and the news between them too. The
+  app recognises the jingles before and after the ads on the device, in the sound it already
+  downloads (turn it on under _Settings → Listening_).
 - **Media controls**: the notification and lock screen show the song's progress and a heart to
   add the song on air to your favourites. Tapping them opens the player.
 - **Android TV**: living-room mode, with the song on air in large type and lyrics or what's next. It

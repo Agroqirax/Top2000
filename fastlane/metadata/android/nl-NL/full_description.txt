@@ -4,6 +4,7 @@ Een onofficiële, open-source app bij de <b>NPO Radio 2 Top 2000</b>: het jaarli
 • Het nummer dat nu op de radio is, met de positie, op zijn plek in de lijst
 • Luister naar de livestream, ook op de achtergrond, of kijk naar de visual radio
 • Songteksten die meelopen met het nummer, ook als je op tv of radio luistert
+• Dempt desgewenst de reclame rond het hele uur, en ook het nieuws als je wilt
 • Mediabediening met een hartje om het nummer dat nu speelt aan je favorieten toe te voegen
 • Op Android TV: woonkamermodus, het nummer van nu in grote letters
 

@@ -4,6 +4,7 @@ An unofficial, open-source companion for the <b>NPO Radio 2 Top 2000</b>: the ye
 • The song on air now, with its position, at its place in the list
 • Listen to the live stream, also in the background, or watch the visual radio
 • Lyrics that follow along with the song, also while you listen on a TV or radio
+• Optionally mutes the ads around the hour, and the news too if you like
 • Media controls with a heart to add the song on air to your favourites
 • On Android TV: living-room mode, the song on air in large type
 

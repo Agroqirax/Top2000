@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -42,13 +43,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import nl.agroqirax.top2000.R
+import nl.agroqirax.top2000.core.ads.Muted
 import nl.agroqirax.top2000.core.live.LiveDelay
+import nl.agroqirax.top2000.playback.label
 import nl.agroqirax.top2000.core.live.OnAir
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -113,6 +118,18 @@ internal fun nowLabel(np: NowPlaying): String = when {
     else -> stringResource(R.string.station_name)
 }
 
+/** That the sound is off for the ads, in place of the artist (or presenters): it isn't broken. */
+@Composable
+internal fun MutedLine(muted: Muted, style: TextStyle, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+            AppIcon(R.drawable.ic_volume_off, null, Modifier.size(with(LocalDensity.current) { style.fontSize.toDp() * 1.2f }))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(muted.label), style = style, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /**
  * Progress as the lower edge of a player in one row: from side to side, cut off by its rounded
  * corners. It lies over the space below the cover, so what's in the row stays in the middle.
@@ -153,7 +170,7 @@ fun MiniPlayer(state: PlayerState, now: () -> Long, onToggle: () -> Unit, onOpen
                     val title = np.title ?: stringResource(R.string.station_name)
                     val prefix = position?.let { "$it · " }.orEmpty()
                     FitText(prefix + title, prefix + SongTitle.short(title), MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                    Text(
+                    state.muted?.let { MutedLine(it, MaterialTheme.typography.bodySmall) } ?: Text(
                         np.artist ?: stringResource(R.string.action_listen_live),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

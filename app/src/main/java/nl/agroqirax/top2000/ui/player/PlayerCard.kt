@@ -67,6 +67,8 @@ import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
 import nl.agroqirax.top2000.data.prefs.ColorSource
 import nl.agroqirax.top2000.data.prefs.ThemeMode
+import nl.agroqirax.top2000.core.ads.Muted
+import nl.agroqirax.top2000.playback.label
 import nl.agroqirax.top2000.ui.components.AppIcon
 import nl.agroqirax.top2000.ui.components.CoverImage
 import nl.agroqirax.top2000.ui.components.DeltaChip
@@ -181,7 +183,7 @@ internal fun PlayerCard(ui: PlayerUi, modifier: Modifier = Modifier, showTimes: 
         val stage = newYear
         when {
             stage != null && !videoShown -> Column(Modifier.fillMaxSize()) {
-                PlayArea(ui, Modifier.weight(1f).fillMaxWidth()) { NewYearPanel(stage, livingRoom = false) }
+                PlayArea(ui, Modifier.weight(1f).fillMaxWidth(), mutedAt = Alignment.TopCenter) { NewYearPanel(stage, livingRoom = false) }
                 Controls(ui, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 12.dp, vertical = 4.dp))
             }
 
@@ -265,10 +267,11 @@ private fun Video(ui: PlayerUi, width: Dp) {
 /**
  * The cover or the video ([content]), which plays and pauses with a tap, as on YouTube: while it
  * plays nothing covers it; a tap shows the new state in the middle, which fades out again once it
- * plays. Paused, the play sign stays, so it's clear what a tap does.
+ * plays. Paused, the play sign stays, so it's clear what a tap does. Muted for the ads, it says so
+ * there, or at [mutedAt] where the middle is taken.
  */
 @Composable
-private fun PlayArea(ui: PlayerUi, modifier: Modifier, indicatorHeight: Dp? = null, content: @Composable BoxScope.() -> Unit) {
+private fun PlayArea(ui: PlayerUi, modifier: Modifier, indicatorHeight: Dp? = null, mutedAt: Alignment = Alignment.Center, content: @Composable BoxScope.() -> Unit) {
     val video = ui.video
     val status = shownPlayback(ui.state.playback, video)
     val failed = video.status == VisualRadioPlayer.Status.FAILED
@@ -298,7 +301,20 @@ private fun PlayArea(ui: PlayerUi, modifier: Modifier, indicatorHeight: Dp? = nu
             Box(
                 Modifier.align(Alignment.TopCenter).then(if (indicatorHeight != null) Modifier.height(indicatorHeight) else Modifier.fillMaxHeight()),
                 contentAlignment = Alignment.Center,
-            ) { PlaybackIndicator(status) }
+            ) {
+                val muted = ui.state.muted.takeIf { status == PlaybackStatus.PLAYING }
+                if (muted != null) MutedSign(muted, Modifier.align(mutedAt).padding(12.dp)) else PlaybackIndicator(status)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MutedSign(muted: Muted, modifier: Modifier = Modifier) {
+    Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.65f), contentColor = Color.White, modifier = modifier) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppIcon(R.drawable.ic_volume_off, null)
+            Text(stringResource(muted.label), style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
     }
 }
@@ -496,7 +512,7 @@ internal fun CompactPlayer(
                     val title = np.title ?: stringResource(R.string.station_name)
                     val prefix = position?.let { "$it · " }.orEmpty()
                     FitText(prefix + title, prefix + SongTitle.short(title), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                    Text(
+                    ui.state.muted?.let { MutedLine(it, MaterialTheme.typography.bodyMedium) } ?: Text(
                         np.artist ?: nowLabel(np),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

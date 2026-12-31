@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import nl.agroqirax.top2000.AppContainer
+import nl.agroqirax.top2000.core.ads.Muted
 import nl.agroqirax.top2000.data.db.TimelineRow
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -20,6 +21,8 @@ data class PlayerState(
     val nowPlaying: NowPlaying = NowPlaying(),
     val playback: PlaybackStatus = PlaybackStatus.STOPPED,
     val isFavorite: Boolean = false,
+    /** What the sound is off for, while it plays. */
+    val muted: Muted? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,7 +34,8 @@ class PlayerViewModel(private val container: AppContainer) : ViewModel() {
         now,
         container.nowPlaying.playback,
         now.flatMapLatest { np -> np.trackId?.let(favorites::observeIsFavorite) ?: flowOf(false) },
-    ) { np, pb, fav -> PlayerState(np, pb, fav) }
+        container.adMute.muted,
+    ) { np, pb, fav, muted -> PlayerState(np, pb, fav, muted) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerState())
 
     fun toggle() = container.player.toggle()

@@ -48,6 +48,7 @@ import nl.agroqirax.top2000.AppContainer
 import nl.agroqirax.top2000.MainActivity
 import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.container
+import nl.agroqirax.top2000.core.ads.Muted
 import nl.agroqirax.top2000.core.npo.CoverUrls
 import nl.agroqirax.top2000.data.live.NowPlaying
 import nl.agroqirax.top2000.data.live.PlaybackStatus
@@ -168,7 +169,7 @@ class PlaybackService : MediaSessionService() {
             }
         }
         lifecycleScope.launch {
-            container.nowPlaying.state.map { now -> songTimes(now).let { it to metadataFor(now, it) } }
+            combine(container.nowPlaying.state, container.adMute.muted) { now, muted -> songTimes(now).let { it to metadataFor(now, it, muted) } }
                 .distinctUntilChanged()
                 .collect { (song, metadata) ->
                     // The song first: the metadata update below reads the duration from the player.
@@ -368,13 +369,14 @@ class PlaybackService : MediaSessionService() {
         return start * 1000..end * 1000
     }
 
-    private fun metadataFor(now: NowPlaying, song: LongRange?): MediaMetadata {
+    private fun metadataFor(now: NowPlaying, song: LongRange?, muted: Muted?): MediaMetadata {
         val station = getString(R.string.station_name)
         val position = now.position.takeIf { now.onAir?.pending == false }
         return MediaMetadata.Builder()
             .setTitle(now.title ?: station)
             .setArtist(
                 when {
+                    muted != null -> getString(muted.label)
                     now.artist == null -> null
                     position != null -> "#$position · ${now.artist}"
                     else -> now.artist

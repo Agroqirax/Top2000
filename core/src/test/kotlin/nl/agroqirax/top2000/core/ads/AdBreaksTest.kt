@@ -19,7 +19,7 @@ class AdBreaksTest {
     )
 
     private fun silent(time: String, jingles: List<Jingle> = eleven, songs: List<Long> = emptyList(), news: Boolean = false) =
-        AdBreaks.silent(at(time), jingles, songs, news)
+        AdBreaks.mutedAt(at(time), jingles, songs, news) != null
 
     @Test
     fun `silent for the ads and the sponsors around them, not for the news`() {
@@ -38,6 +38,12 @@ class AdBreaksTest {
         for (time in listOf("22:58:33", "23:00:19", "23:01:00", "23:02:17", "23:03:00", "23:04:42")) assertTrue(silent(time, news = true), time)
         assertFalse(silent("22:58:31", news = true))
         assertFalse(silent("23:04:44", news = true))
+    }
+
+    @Test
+    fun `says what it's silent for`() {
+        fun muted(time: String) = AdBreaks.mutedAt(at(time), eleven, emptyList(), news = true)
+        assertEquals(listOf(Muted.ADS, Muted.NEWS, Muted.ADS, null), listOf("22:59:00", "23:01:00", "23:03:00", "23:05:00").map(::muted))
     }
 
     @Test

@@ -132,6 +132,8 @@
     <string name="player_coming_up">Coming up</string>
     <string name="player_on_radio2">Now on NPO Radio 2</string>
     <string name="player_expected_at">Expected around %1$s</string>
+    <string name="player_ads_muted">Ads muted</string>
+    <string name="player_news_muted">News muted</string>
     <string name="settings_stream_quality">Stream quality</string>
     <string name="settings_stream_normal">Normal</string>
     <string name="settings_stream_high">High</string>

@@ -11,13 +11,16 @@ data class Jingle(val kind: Kind, val at: Long) {
     }
 }
 
+/** What the radio is silent for. */
+enum class Muted { ADS, NEWS }
+
 /**
  * When to be silent for the ads around the hour, from the jingles before and after them.
  *
- * NPO Radio 2 has ads, the news and ads again (measured 2026-12-30, 21:00 to 0:00): the first ads
- * start 1:20 to 2:50 before the hour and end within 20 s of it; the second ones start 2:12 to 2:18
- * after it and end 3:45 to 4:37 after it. That varies too much to go by the clock, so the clock only
- * says when to listen. After the midnight news there were no ads.
+ * NPO Radio 2 has ads, the news and ads again (measured 2026-12-30, 21:00 to 0:00, and 2026-12-31,
+ * 11:00 to 13:00): the first ads start 1:20 to 4:55 before the hour and end within half a minute of
+ * it; the second ones start 2:01 to 2:20 after it and end 3:45 to 6:40 after it. That varies too much
+ * to go by the clock, so the clock only says when to listen. After the midnight news there were no ads.
  *
  * All times are epoch ms on NPO's clock.
  */
@@ -43,8 +46,8 @@ object AdBreaks {
     private const val NEWS_END = 2 * 60_000L + 45_000L
 
     /**
-     * Longer than this, their last jingle must have been missed. The longest measured took 2:49, but
-     * that was only one evening, so this is generous: usually a new song ends the silence before it.
+     * Longer than this, their last jingle must have been missed. The longest measured took 4:38 (in
+     * the daytime; 2:49 in the evening). Usually a new song ends the silence before it.
      */
     private const val LONGEST = 6 * 60_000L
 
@@ -52,39 +55,39 @@ object AdBreaks {
     fun near(at: Long): Boolean = sinceHour(at) in FROM..UNTIL
 
     /**
-     * Whether to be silent at [at], for the ads and, with [news], the news between them.
+     * What to be silent for at [at], if anything: the ads and, with [news], the news between them.
      *
      * @param jingles those found so far, also ahead of [at].
      * @param songs when songs started. Only used while the jingle after the ads hasn't been found:
      *   a song means they're over.
      */
-    fun silent(at: Long, jingles: List<Jingle>, songs: List<Long>, news: Boolean): Boolean {
+    fun mutedAt(at: Long, jingles: List<Jingle>, songs: List<Long>, news: Boolean): Muted? {
         val since = sinceHour(at)
-        if (since !in FROM..UNTIL) return false
+        if (since !in FROM..UNTIL) return null
         val hour = at - since
         val (before, after) = jingles.filter { it.at - hour in FROM..UNTIL }.sortedBy { it.at }.partition { it.at < hour + NEWS }
         val first = Break.of(before)
         val second = Break.of(after)
         val quiet = buildList {
-            first?.let { add(Quiet(it.start(SPONSOR_BEFORE), it.close?.plus(INTO_NEWS), it.latestEnd)) }
-            second?.let { add(Quiet(it.start(0), it.close?.plus(SPONSOR_AFTER), it.latestEnd)) }
+            first?.let { add(Quiet(Muted.ADS, it.start(SPONSOR_BEFORE), it.close?.plus(INTO_NEWS), it.latestEnd)) }
+            second?.let { add(Quiet(Muted.ADS, it.start(0), it.close?.plus(SPONSOR_AFTER), it.latestEnd)) }
             if (news && first != null) {
                 // From the first ads up to the second ones, or to where those would have been.
                 val from = first.close ?: first.start(0)
-                add(Quiet(from, second?.start(0), hour + NEWS_END))
+                add(Quiet(Muted.NEWS, from, second?.start(0), hour + NEWS_END))
             }
         }
-        return quiet.any { q ->
+        return quiet.firstOrNull { q ->
             when {
                 at < q.from -> false
                 q.end != null -> at < q.end
                 else -> at < q.latestEnd && songs.none { it > q.from && it <= at }
             }
-        }
+        }?.what
     }
 
     /** [end] is null until it's known; then [latestEnd] counts. */
-    private class Quiet(val from: Long, val end: Long?, val latestEnd: Long)
+    private class Quiet(val what: Muted, val from: Long, val end: Long?, val latestEnd: Long)
 
     private class Break(val open: Long?, val close: Long?) {
         /** Without the first jingle (missed, or tuned in later), any time before the last one is in the ads. */

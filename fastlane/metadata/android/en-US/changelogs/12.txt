@@ -1,0 +1,2 @@
+• The player shows when the ads or the news are muted, so it doesn't look broken
+• Fixed: switching to the video, or to another quality, during muted ads was briefly loud

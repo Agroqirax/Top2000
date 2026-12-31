@@ -7,7 +7,9 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -15,13 +17,17 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import nl.agroqirax.top2000.R
 import nl.agroqirax.top2000.core.ads.AdBreaks
 import nl.agroqirax.top2000.core.ads.AudioSegments
 import nl.agroqirax.top2000.core.ads.Downsampler
 import nl.agroqirax.top2000.core.ads.Jingle
 import nl.agroqirax.top2000.core.ads.JingleFinder
+import nl.agroqirax.top2000.core.ads.Muted
 import nl.agroqirax.top2000.core.live.LiveDelay
 import nl.agroqirax.top2000.core.live.Play
 import nl.agroqirax.top2000.data.prefs.SettingsRepository
@@ -45,6 +51,19 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
     @Volatile
     private var news = false
 
+    private val _muted = MutableStateFlow<Muted?>(null)
+
+    /** What the player that's heard is silent for now, to show that it isn't broken. */
+    val muted: StateFlow<Muted?> = _muted.asStateFlow()
+    private var mutedBy: PlayerVolume? = null
+
+    /** [by] is silent for [what], or no longer. While one player takes over from another, the last one to say so counts. */
+    internal fun report(by: PlayerVolume, what: Muted?) {
+        if (what == null && mutedBy !== by) return
+        mutedBy = by.takeIf { what != null }
+        _muted.value = what
+    }
+
     /** Found by any player, so one that takes over during the ads knows of them too. */
     private var jingles = emptyList<Jingle>()
 
@@ -65,11 +84,11 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
         }
     }
 
-    /** Whether to be silent for what's heard at [at], epoch ms on NPO's clock. */
-    fun silentAt(at: Long): Boolean {
-        if (!mayBeAds(at)) return false
+    /** What to be silent for in what's heard at [at], epoch ms on NPO's clock; null for nothing. */
+    fun mutedAt(at: Long): Muted? {
+        if (!mayBeAds(at)) return null
         val found = synchronized(this) { jingles }
-        return found.isNotEmpty() && AdBreaks.silent(at, found, plays.value.map { it.start * 1000 }, news)
+        return if (found.isEmpty()) null else AdBreaks.mutedAt(at, found, plays.value.map { it.start * 1000 }, news)
     }
 
     fun mayBeAds(at: Long): Boolean = ads && AdBreaks.near(at)
@@ -239,6 +258,14 @@ class AdMute(settings: SettingsRepository, scope: CoroutineScope, private val pl
     }
 }
 
+/** "Ads muted", for where the player shows it. */
+@get:StringRes
+val Muted.label: Int
+    get() = when (this) {
+        Muted.ADS -> R.string.player_ads_muted
+        Muted.NEWS -> R.string.player_news_muted
+    }
+
 /**
  * The volume of one of the app's radio players: off while another one is heard ([on]), and faded
  * out for the ads (see [AdMute]). Lives as long as [player] does; [scope] must be on its thread.
@@ -255,29 +282,41 @@ class PlayerVolume(
     var on: Boolean = false
         set(value) {
             field = value
-            apply()
+            // Straight to where it should be: taking over during the ads, it starts silent.
+            update(fade = false)
         }
 
     /** 1 is normal, 0 silent for the ads. */
     private var level = 1f
 
     init {
-        apply()
+        update(fade = false)
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                // Before it's heard, and as it starts: nothing to fade then.
+                if (!player.isPlaying || events.contains(Player.EVENT_IS_PLAYING_CHANGED)) update(fade = false)
+            }
+        })
         scope.launch {
-            while (!player.isReleased) {
-                val heard = heardAt()
-                val target = if (heard != null && adMute.silentAt(heard)) 0f else 1f
-                val step = STEP_MS / FADE_MS.toFloat()
-                level = when {
-                    // Nothing to fade while it isn't heard: a player taking over during the ads starts silent.
-                    !on || !player.isPlaying -> target
-                    target > level -> minOf(target, level + step)
-                    else -> maxOf(target, level - step)
-                }
-                apply()
-                delay(if (level != target || heard != null && adMute.mayBeAds(heard)) STEP_MS else IDLE_MS)
+            try {
+                while (!player.isReleased) delay(update(fade = on && player.isPlaying))
+            } finally {
+                adMute.report(this@PlayerVolume, null)
             }
         }
+    }
+
+    /** Sets the volume for what plays now, a step at a time with [fade]; returns after how long to do so again. */
+    private fun update(fade: Boolean): Long {
+        if (player.isReleased) return IDLE_MS
+        val heard = heardAt()
+        val muted = heard?.let(adMute::mutedAt)
+        val target = if (muted != null) 0f else 1f
+        level = if (fade) target.coerceIn(level - FADE_STEP, level + FADE_STEP) else target
+        val volume = if (on) level else 0f
+        if (player.volume != volume) player.volume = volume
+        adMute.report(this, muted.takeIf { on && player.isPlaying })
+        return if (level != target || heard != null && adMute.mayBeAds(heard)) STEP_MS else IDLE_MS
     }
 
     /** The moment of the broadcast that's playing, epoch ms on NPO's clock. */
@@ -286,14 +325,11 @@ class PlayerVolume(
         return System.currentTimeMillis() - offset + LiveDelay.STAMPS_BEHIND_NPO_MS - lateMs
     }
 
-    private fun apply() {
-        val volume = if (on) level else 0f
-        if (!player.isReleased && player.volume != volume) player.volume = volume
-    }
-
     private companion object {
-        const val FADE_MS = 2_000L
         const val STEP_MS = 50L
+
+        /** In two seconds from normal to silent. */
+        const val FADE_STEP = STEP_MS / 2_000f
         const val IDLE_MS = 1_000L
     }
 }

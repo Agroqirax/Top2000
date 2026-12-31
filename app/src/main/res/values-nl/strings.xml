@@ -112,6 +112,8 @@
     <string name="player_coming_up">Zo meteen</string>
     <string name="player_on_radio2">Nu op NPO Radio 2</string>
     <string name="player_expected_at">Verwacht rond %1$s</string>
+    <string name="player_ads_muted">Reclame gedempt</string>
+    <string name="player_news_muted">Nieuws gedempt</string>
     <string name="settings_stream_quality">Streamkwaliteit</string>
     <string name="settings_stream_normal">Normaal</string>
     <string name="settings_stream_high">Hoog</string>
